@@ -159,7 +159,22 @@ schermo. Più riquadri nello stesso punto vengono impilati.
 
 ### Fase 2 – Dati veri
 - [ ] Leggere le statistiche di wfb-ng (prima da un PC con adattatore RTL8812, poi sul VRX)
-- [ ] Leggere la telemetria MSP/MAVLink del flight controller
+- [ ] Leggere la telemetria MSP/MAVLink del flight controller. **Deve funzionare con tutti e tre:**
+
+      | Flight controller | Protocollo | Note |
+      |---|---|---|
+      | Betaflight | MSP | niente navigazione: casa e GPS solo se c'è il GPS (GPS Rescue) |
+      | INAV | MSP (+ estensioni INAV) | modi di navigazione: POSHOLD, RTH, WP, CRUISE, ALTHOLD... |
+      | ArduCopter | MAVLink | modi come numeri da tradurre in nomi: STABILIZE, LOITER, RTL, LAND, AUTO... |
+
+      L'interfaccia usa già una struttura dati unica (`src/data/ichnusa_data.h`): per ogni
+      flight controller serve solo un lettore che la riempia. Il protocollo si riconosce da solo
+      dai primi pacchetti, oppure si sceglie nel menu. Già fatto: i colori dei modi di volo
+      riconoscono i nomi di tutti e tre (bianco = pilotato a mano, giallo = il drone vola da
+      solo, rosso = emergenza) e la tabella numero → nome dei modi ArduCopter è pronta
+      (`src/data/fc_modes.c`). Da fare: voltaggio/celle quando il FC non manda il numero di celle.
+
+      ![Modi di volo ArduCopter nell'OSD](docs/modi-arducopter.png)
 
 ### Fase 3 – Sul VRX
 - [ ] Cross-compilare `ichnusa-ui` per il SoC del VRX

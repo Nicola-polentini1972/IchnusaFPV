@@ -31,7 +31,8 @@ add_library(ichnusa_ui STATIC
     src/ui/osd.c
     src/ui/menu.c
     src/ui/settings_store.c
-    src/data/fake_source.c)
+    src/data/fake_source.c
+    src/data/fc_modes.c)
 target_include_directories(ichnusa_ui PUBLIC src)
 target_link_libraries(ichnusa_ui PUBLIC lvgl)
 target_compile_options(ichnusa_ui PRIVATE -Wall -Wextra)

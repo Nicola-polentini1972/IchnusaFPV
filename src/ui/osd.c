@@ -13,6 +13,7 @@
  * quindi nei testi a schermo niente lettere accentate.
  */
 #include "ui/osd.h"
+#include "data/fc_modes.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -297,15 +298,14 @@ static void create_mode_panel(lv_obj_t *parent)
 
 /* colore della modalità: normale per i modi di volo manuali/assistiti,
  * giallo per i modi automatici (il drone vola da solo), rosso per le emergenze */
+/* colore del modo di volo: nomi di Betaflight, INAV e ArduCopter (data/fc_modes.c) */
 static lv_color_t mode_color(const char *m)
 {
-    static const char *const bad[] = {"FAILSAFE", "TURTLE"};
-    static const char *const warn[] = {"RTH", "GPS RESCUE", "RESCUE", "POSHOLD", "ALTHOLD", "CRUISE", "LAUNCH", "WP"};
-    for (unsigned i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
-        if (strcmp(m, bad[i]) == 0) return COL_BAD;
-    for (unsigned i = 0; i < sizeof(warn) / sizeof(warn[0]); i++)
-        if (strcmp(m, warn[i]) == 0) return COL_WARN;
-    return COL_TEXT;
+    switch (ichnusa_mode_kind(m)) {
+    case FC_MODE_DANGER:   return COL_BAD;
+    case FC_MODE_ASSISTED: return COL_WARN;
+    default:               return COL_TEXT;
+    }
 }
 
 /* REC: riquadro a sé con pallino rosso + scritta; compare solo mentre si registra */
