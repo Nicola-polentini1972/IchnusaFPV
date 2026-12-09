@@ -269,6 +269,14 @@ ichnusa-mode ruby     # al prossimo avvio: Ruby FPV
 sudo reboot
 ```
 
+L'unità aria (RunCam WiFiLink, SSC338Q + IMX415) è passata da Ruby a OpenIPC wfb-ng con
+`sysupgrade` e il firmware `ssc338q_wfbng_runcam-wifilink-nor.tgz` (il bootloader non viene toccato).
+Ha la nostra `drone.key`, canale 161, video 1920x1080 a 60 fps in H.265, link adattivo (alink)
+e OSD msposd. Con il VRX in modalità `wfbng` il video arriva sull'HDMI senza pacchetti persi.
+
+Le statistiche del collegamento si leggono dal servizio wfb-ng del VRX (porta 8003, msgpack):
+saranno la fonte dei dati veri per `ichnusa-ui` al posto di `fake_source.c`.
+
 Il VRX non ha una batteria per l'orologio: la sincronizzazione dell'ora da Internet (NTP)
 è stata attivata, altrimenti i download da HTTPS falliscono. Debian 11 non è più supportato:
 i pacchetti vengono da `archive.debian.org`.
