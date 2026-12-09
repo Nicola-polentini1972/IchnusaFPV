@@ -4,10 +4,10 @@ Interfaccia grafica propria (OSD, menu, statistiche) per il ricevitore **RunCam 
 su base **OpenIPC**. L'air unit **RunCam WiFiLink 2** resta con il firmware OpenIPC originale:
 radio, video e FEC sono quelli già collaudati, noi scriviamo solo quello che si vede a schermo.
 
-**Versione attuale: 1.4.0**
+**Versione attuale: 1.5.0**
 
 La versione compare in basso nella schermata di avvio e nel menu. Si cambia in un solo
-posto, la riga `project(ichnusa_ui VERSION 1.4.0 LANGUAGES C)` in `CMakeLists.txt`, poi si
+posto, la riga `project(ichnusa_ui VERSION 1.5.0 LANGUAGES C)` in `CMakeLists.txt`, poi si
 ricompila. Ricordarsi di aggiornare anche il numero qui sopra.
 
 Regola per il numero MAGGIORE.MINORE.CORREZIONE:
@@ -26,15 +26,17 @@ Regola per il numero MAGGIORE.MINORE.CORREZIONE:
 ## Architettura (VRX)
 
 ```
- radio ─► wfb-ng ──► stream video ──► PixelPilot (decodifica) ──► livello video   ┐
-            │                                                                     ├─► HDMI
-            └─► statistiche link (RSSI, pacchetti persi, FEC) ┐                   │
- telemetria FC (MSP/MAVLink, via wfb-ng) ─────────────────────┼─► [ichnusa-ui] ─► livello OSD
-                                                              ┘    (LVGL, trasparente)
+ radio ─► wfb-ng ──► stream video ──► PixelPilot (decodifica) ──► piano video      ┐
+            │                              │                                       ├─► HDMI
+            └─► statistiche link ─► [interfaccia Ichnusa dentro PixelPilot] ─► piano OSD
+                (porta 8003)            (LVGL 9.2.2, trasparente)            ┘
 ```
 
-`ichnusa-ui` è un programma separato: non tocca il link radio né il video, legge i dati
-e disegna OSD e menu sopra l'immagine. Se si blocca, il video continua a funzionare.
+PixelPilot possiede lo schermo (DRM) e disegna già un OSD con LVGL 9.2.2, la stessa versione
+dell'interfaccia Ichnusa. Per questo l'interfaccia viene compilata **dentro** PixelPilot
+(`pixelpilot-ichnusa`): PixelPilot pensa al video, OSD e menu sono quelli di Ichnusa.
+La modifica a PixelPilot è piccola e si applica con `vrx/pixelpilot/apply-ichnusa.py`;
+senza la variabile `ICHNUSA_UI` PixelPilot funziona come l'originale.
 
 Il codice è diviso in modo che la stessa interfaccia giri sia sul PC (simulatore) sia sul VRX:
 
@@ -42,8 +44,10 @@ Il codice è diviso in modo che la stessa interfaccia giri sia sul PC (simulator
 src/ui/      interfaccia LVGL, uguale su PC e VRX
 src/data/    struttura dati comune + sorgenti dati
                fake_source.c   dati finti per il simulatore
-               (futuro) wfb_source.c, msp_source.c   dati veri sul VRX
+               wfb_source.c    statistiche vere del link da wfb-ng (sul VRX)
+               (futuro) msp_source.c / mavlink   telemetria del flight controller
 sim/         programma principale per PC (finestra SDL2)
+vrx/         file per il VRX (avvio, configurazione, collegamento con PixelPilot)
 lv_conf.h    configurazione LVGL
 ```
 
@@ -190,7 +194,7 @@ schermo. Più riquadri nello stesso punto vengono impilati.
 - [ ] Rifinire grafica e layout
 
 ### Fase 2 – Dati veri
-- [ ] Leggere le statistiche di wfb-ng (prima da un PC con adattatore RTL8812, poi sul VRX)
+- [x] Leggere le statistiche di wfb-ng sul VRX (`src/data/wfb_source.c`)
 - [ ] Leggere la telemetria MSP/MAVLink del flight controller. **Deve funzionare con tutti e tre:**
 
       | Flight controller | Protocollo | Note |
@@ -209,13 +213,13 @@ schermo. Più riquadri nello stesso punto vengono impilati.
       ![Modi di volo ArduCopter nell'OSD](docs/modi-arducopter.png)
 
 ### Fase 3 – Sul VRX
-- [ ] Cross-compilare `ichnusa-ui` per il SoC del VRX
-- [ ] Disegnare su livello trasparente sopra il video (DRM/KMS o framebuffer)
-- [ ] Leggere i tasti fisici del VRX
-- [ ] Avvio automatico, con ritorno all'interfaccia originale se `ichnusa-ui` non parte
+- [x] Compilare l'interfaccia sul VRX (dentro PixelPilot, direttamente sul Radxa)
+- [x] Disegnare su livello trasparente sopra il video (piano OSD DRM di PixelPilot)
+- [x] Leggere i tasti fisici del VRX (joystick GPIO) e una tastiera USB
+- [x] Avvio automatico (`ichnusa-wfbng-start`), con ritorno a PixelPilot originale
 
 ### Fase 4 – Funzioni
-- [ ] **Abbinamento unità aria ↔ VRX**: nuova coppia di chiavi wfb-ng (`wfb_keygen`), `gs.key`
+- [x] **Abbinamento unità aria ↔ VRX**: nuova coppia di chiavi wfb-ng (`wfb_keygen`), `gs.key`
       sul VRX e `drone.key` sull'unità aria (verificare sul dispositivo la funzione "bind" di
       OpenIPC). Le chiavi di fabbrica sono uguali per tutti i dispositivi OpenIPC.
 - [ ] **Riconoscimento automatico del modello**: dalla chiave di abbinamento, oppure dal nome
@@ -276,6 +280,29 @@ e OSD msposd. Con il VRX in modalità `wfbng` il video arriva sull'HDMI senza pa
 
 Le statistiche del collegamento si leggono dal servizio wfb-ng del VRX (porta 8003, msgpack):
 saranno la fonte dei dati veri per `ichnusa-ui` al posto di `fake_source.c`.
+
+#### Interfaccia Ichnusa sul VRX
+
+Compilazione (sul VRX, un file alla volta: con 1 GB di RAM `-j4` lo blocca):
+
+```
+python3 ~/ichnusa/vrx/pixelpilot/apply-ichnusa.py ~/PixelPilot_rk
+cd ~/PixelPilot_rk
+cmake -B build-ichnusa -DCMAKE_BUILD_TYPE=Release -DICHNUSA_DIR=$HOME/ichnusa -DICHNUSA_VERSION=1.5.0
+cmake --build build-ichnusa -j1
+sudo install -m 755 build-ichnusa/pixelpilot /usr/local/bin/pixelpilot-ichnusa
+```
+
+| Tasto | Joystick del VRX | Tastiera USB |
+|---|---|---|
+| su / giù / sinistra / destra | joystick | frecce (o w s a d) |
+| apri menu / conferma | centro | Invio |
+| indietro | REC | Esc (o q) |
+
+Le impostazioni e i modelli sono in `/etc/ichnusa/`. Per tornare all'OSD originale di
+PixelPilot: `echo pixelpilot | sudo tee /etc/ichnusa/ui` e riavviare.
+Per ora i dati del flight controller (batteria, GPS, modi di volo) sono a zero:
+la telemetria è il prossimo passo.
 
 Il VRX non ha una batteria per l'orologio: la sincronizzazione dell'ora da Internet (NTP)
 è stata attivata, altrimenti i download da HTTPS falliscono. Debian 11 non è più supportato:

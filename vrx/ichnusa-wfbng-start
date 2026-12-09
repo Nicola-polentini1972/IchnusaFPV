@@ -1,13 +1,25 @@
 #!/bin/sh
 # Avvia il ricevitore wfb-ng e il video (PixelPilot) al posto di Ruby.
 # Viene lanciato da /root/.profile sulla console tty1 quando ichnusa-mode = wfbng.
+#
+# Interfaccia sopra il video (file /etc/ichnusa/ui):
+#   ichnusa     OSD e menu Ichnusa (predefinita, se pixelpilot-ichnusa esiste)
+#   pixelpilot  OSD e menu originali di PixelPilot
 
 systemctl start wifibroadcast@gs
 
-# PixelPilot riceve il video da wfb-ng su UDP 5600 e lo mostra sull'HDMI.
-# Se si chiude, ripartiamo dopo 2 secondi.
+UI=$(cat /etc/ichnusa/ui 2>/dev/null || echo ichnusa)
+
 while true; do
-  /usr/local/bin/pixelpilot --codec auto --osd --osd-config /etc/pixelpilot-osd.json
+  if [ "$UI" = "ichnusa" ] && [ -x /usr/local/bin/pixelpilot-ichnusa ]; then
+    # PixelPilot disegna il video; OSD e menu sono i nostri.
+    # L'OSD di PixelPilot resta attivo ma senza elementi (pixelpilot-vuoto.json).
+    ICHNUSA_UI=1 ICHNUSA_CONF=/etc/ichnusa/ichnusa.conf \
+      /usr/local/bin/pixelpilot-ichnusa --codec auto --osd \
+      --osd-config /etc/ichnusa/pixelpilot-vuoto.json
+  else
+    /usr/local/bin/pixelpilot --codec auto --osd --osd-config /etc/pixelpilot-osd.json
+  fi
   echo "PixelPilot si e' chiuso, riparto tra 2 secondi..."
   sleep 2
 done
