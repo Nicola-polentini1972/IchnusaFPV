@@ -4,10 +4,10 @@ Interfaccia grafica propria (OSD, menu, statistiche) per il ricevitore **RunCam 
 su base **OpenIPC**. L'air unit **RunCam WiFiLink 2** resta con il firmware OpenIPC originale:
 radio, video e FEC sono quelli già collaudati, noi scriviamo solo quello che si vede a schermo.
 
-**Versione attuale: 0.2.0** (in sviluppo: si arriverà alla 1.0.0 quando l'interfaccia girerà sul VRX vero).
+**Versione attuale: 1.2.0**
 
 La versione compare in basso nella schermata di avvio e nel menu. Si cambia in un solo
-posto, la riga `project(ichnusa_ui VERSION 0.2.0 LANGUAGES C)` in `CMakeLists.txt`, poi si
+posto, la riga `project(ichnusa_ui VERSION 1.2.0 LANGUAGES C)` in `CMakeLists.txt`, poi si
 ricompila. Ricordarsi di aggiornare anche il numero qui sopra.
 
 Regola per il numero MAGGIORE.MINORE.CORREZIONE:
