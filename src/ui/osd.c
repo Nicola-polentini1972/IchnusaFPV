@@ -786,7 +786,7 @@ static void update_rec(const ichnusa_data_t *d)
     static const char *const where[REC_MODE_COUNT] = {"", "ARIA", "VRX", "ARIA+VRX"};
     /* accanto al tempo volo lo spazio è poco: solo "REC" */
     if (rec_beside()) lv_label_set_text(rec_lbl, "REC");
-    else label_printf(rec_lbl, "REC %s", where[cfg->rec_mode]);
+    else label_printf(rec_lbl, "REC %s", where[ichnusa_rec_where(cfg)]);
     int32_t dot = lv_font_get_line_height(lv_obj_get_style_text_font(rec_lbl, 0)) / 2;
     lv_obj_set_size(rec_dot, dot, dot);
     bool on = (lv_tick_get() / 500) % 2 == 0;

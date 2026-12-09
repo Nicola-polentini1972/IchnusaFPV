@@ -7,6 +7,7 @@
 #define ICHNUSA_SETTINGS_H
 
 #include <stdbool.h>
+#include "ui/rec_control.h"
 
 /* Riquadri dell'OSD che si possono spostare */
 typedef enum {
@@ -160,11 +161,19 @@ typedef enum { REC_START_ARM, REC_START_ALWAYS, REC_START_COUNT } rec_start_t;
 static const char *const ICHNUSA_REC_START_NAMES[REC_START_COUNT] = { "ALL'ARMO", "SEMPRE" };
 static const char *const ICHNUSA_REC_START_KEYS[REC_START_COUNT] = { "arm", "always" };
 
-/* true se in questo momento si deve registrare */
+/* true se in questo momento si deve registrare: in automatico (all'armo o
+ * sempre) oppure a mano con il tasto REC del VRX (rec_control.c) */
 static inline bool ichnusa_rec_active(const ichnusa_settings_t *s, bool armed)
 {
-    if (s->rec_mode == REC_OFF) return false;
-    return s->rec_start == REC_START_ALWAYS || armed;
+    bool automatic = s->rec_mode != REC_OFF && (s->rec_start == REC_START_ALWAYS || armed);
+    return rec_control_apply(automatic);
+}
+
+/* dove si registra: REGISTRA SU, oppure il VRX se è SPENTA ma si è premuto REC */
+static inline int ichnusa_rec_where(const ichnusa_settings_t *s)
+{
+    if (s->rec_mode == REC_OFF && rec_control_forced_on()) return REC_VRX;
+    return s->rec_mode;
 }
 
 /* Il microfono registra solo insieme al video: è attivo quando è abilitato
@@ -174,8 +183,8 @@ static inline bool ichnusa_mic_active(const ichnusa_settings_t *s, bool armed)
     return s->mic_enabled && ichnusa_rec_active(s, armed);
 }
 
-static inline bool ichnusa_rec_air(const ichnusa_settings_t *s) { return s->rec_mode == REC_AIR || s->rec_mode == REC_BOTH; }
-static inline bool ichnusa_rec_vrx(const ichnusa_settings_t *s) { return s->rec_mode == REC_VRX || s->rec_mode == REC_BOTH; }
+static inline bool ichnusa_rec_air(const ichnusa_settings_t *s) { return ichnusa_rec_where(s) == REC_AIR || ichnusa_rec_where(s) == REC_BOTH; }
+static inline bool ichnusa_rec_vrx(const ichnusa_settings_t *s) { return ichnusa_rec_where(s) == REC_VRX || ichnusa_rec_where(s) == REC_BOTH; }
 
 /* Nomi dei riquadri (menu e file impostazioni), nello stesso ordine di osd_element_t */
 static const char *const ICHNUSA_OSD_ELEMENT_NAMES[OSD_EL_COUNT] = {

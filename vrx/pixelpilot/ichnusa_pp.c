@@ -10,7 +10,7 @@
  * Tasti:
  *  - joystick del RunCam WiFiLink-RX (pin GPIO come "RuncamVRX" in
  *    /etc/pixelpilot.yaml): su/giù/sinistra/destra, centro = INVIO,
- *    tasto REC = INDIETRO (ESC);
+ *    tasto REC = INDIETRO (ESC) nel menu, avvia/ferma la registrazione a menu chiuso;
  *  - tastiera collegata al VRX (console tty1): frecce, INVIO, ESC,
  *    oppure w a s d, q = INDIETRO.
  */

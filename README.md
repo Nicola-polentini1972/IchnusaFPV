@@ -141,6 +141,11 @@ IMPOSTAZIONI
 └── ESCI
 ```
 
+**Tasto REC del VRX** (pin 32): a menu chiuso avvia o ferma la registrazione a mano, dove dice
+REGISTRA SU (con SPENTA registra sul VRX). Avviata col tasto, continua finché non si ripreme
+REC, anche dopo armo e disarmo; fermata col tasto mentre registrava in automatico, riparte da
+sola al prossimo armo (`src/ui/rec_control.c`). A menu aperto REC resta il tasto INDIETRO.
+
 Quando si registra (dall'armo al disarmo, oppure sempre se AVVIO = SEMPRE), compare il riquadro
 **REC** rosso lampeggiante, che dice dove si sta registrando (ARIA, VRX, ARIA+VRX).
 È un elemento a sé: si sposta e si nasconde come gli altri. Di base sta in ALTO CENTRO

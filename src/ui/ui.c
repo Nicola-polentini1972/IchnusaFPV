@@ -54,7 +54,10 @@ static void on_menu_closed(void)
 }
 
 /* Tutti i tasti arrivano a questo oggetto invisibile, che li smista:
- * a menu chiuso, INVIO apre il menu; a menu aperto, i tasti vanno al menu. */
+ * a menu chiuso, INVIO apre il menu e REC (ESC: sul VRX è lo stesso tasto)
+ * avvia/ferma la registrazione; a menu aperto, i tasti vanno al menu. */
+static bool last_armed;   /* dall'ultimo ui_update: serve a sapere se si registra */
+
 static void key_event_cb(lv_event_t *e)
 {
     uint32_t key = lv_event_get_key(e);
@@ -62,6 +65,8 @@ static void key_event_cb(lv_event_t *e)
         menu_handle_key(key);
     } else if (key == LV_KEY_ENTER) {
         menu_open();
+    } else if (key == LV_KEY_ESC) {
+        rec_control_toggle(ichnusa_rec_active(&settings, last_armed));
     }
 }
 
@@ -219,5 +224,6 @@ void ui_revert_channel(int channel_idx)
 
 void ui_update(const ichnusa_data_t *d)
 {
+    last_armed = d->armed;
     osd_update(d);
 }
