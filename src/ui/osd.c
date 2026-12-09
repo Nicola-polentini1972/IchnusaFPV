@@ -726,7 +726,9 @@ void osd_update(const ichnusa_data_t *d)
     /* --- statistiche link --- */
 
     label_printf(bitrate_lbl, "%.1f Mbps", d->bitrate_mbps);
-    label_printf(mcs_lbl, "MCS %u  -  %s", d->mcs, cfg->adaptive_link ? "ADATTIVO" : "FISSO");
+    /* con il link adattivo l'MCS arriva dalla radio; fisso e' quello scelto nel menu */
+    label_printf(mcs_lbl, "MCS %u  -  %s", cfg->adaptive_link ? d->mcs : (unsigned)cfg->mcs,
+                 cfg->adaptive_link ? "ADATTIVO" : "FISSO");
     label_printf(channel_lbl, "%s%d   CH %d  -  %d MHz",
                  ICHNUSA_RESOLUTIONS[cfg->resolution_idx].name, ICHNUSA_FPS[cfg->fps_idx],
                  ICHNUSA_CHANNELS[cfg->channel_idx][0], ICHNUSA_CHANNELS[cfg->channel_idx][1]);

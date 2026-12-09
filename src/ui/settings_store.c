@@ -165,6 +165,10 @@ bool settings_load(ichnusa_settings_t *s, const char *path)
         else if (strcmp(key, "record") == 0) load_rec_mode(s, val);
         else if (strcmp(key, "record_start") == 0) load_rec_start(s, val);
         else if (strcmp(key, "adaptive_link") == 0) parse_bool(val, &s->adaptive_link);
+        else if (strcmp(key, "mcs") == 0) {
+            int m = atoi(val);
+            if (m >= 0 && m <= ICHNUSA_MCS_MAX) s->mcs = m;
+        }
         else if (strcmp(key, "mic") == 0) parse_bool(val, &s->mic_enabled);
         else if (strcmp(key, "audio_hdmi") == 0) parse_bool(val, &s->audio_hdmi);
         else if (strcmp(key, "mic_volume") == 0) {
@@ -229,6 +233,7 @@ bool settings_save(const ichnusa_settings_t *s, const char *path)
     fprintf(f, "record=%s\n", ICHNUSA_REC_MODE_KEYS[s->rec_mode]);
     fprintf(f, "record_start=%s\n", ICHNUSA_REC_START_KEYS[s->rec_start]);
     fprintf(f, "adaptive_link=%d\n", s->adaptive_link ? 1 : 0);
+    fprintf(f, "mcs=%d\n", s->mcs);
     fprintf(f, "mic=%d\n", s->mic_enabled ? 1 : 0);
     fprintf(f, "mic_volume=%d\n", s->mic_volume);
     fprintf(f, "audio_hdmi=%d\n", s->audio_hdmi ? 1 : 0);

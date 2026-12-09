@@ -114,7 +114,7 @@ Struttura del menu:
 ```
 IMPOSTAZIONI
 ├── VIDEO          risoluzione, fps, esposizione max (automatica)
-├── COLLEGAMENTO   canale, link adattivo, bitrate video (massimo se adattivo)
+├── COLLEGAMENTO   canale, link adattivo, MCS (solo con link adattivo spento), bitrate video (massimo se adattivo)
 ├── OSD            trasparenza, colore testo, dimensione
 │   ├── ELEMENTI VISIBILI   (due pagine: 1/2 riquadri principali, 2/2 il resto)
 │   └── POSIZIONE ELEMENTI
@@ -172,7 +172,11 @@ schermo. Più riquadri nello stesso punto vengono impilati.
 - [ ] **Link adattivo di OpenIPC** (alink): con il link adattivo attivo bitrate, MCS e potenza
       cambiano da soli in base al segnale, quindi BITRATE VIDEO nel menu diventa un limite
       massimo e non un valore fisso. Già fatto nell'interfaccia: voce LINK ADATTIVO in
-      COLLEGAMENTO e riga MCS nell'OSD. Manca: leggere MCS/bitrate veri e inviare la scelta all'air unit
+      COLLEGAMENTO e riga MCS nell'OSD. Con il link adattivo spento si sceglie un MCS fisso
+      (da 0 a 7, voce MCS; predefinito 3): più alto = più velocità ma serve segnale più forte.
+      Manca: leggere MCS/bitrate veri e inviare la scelta all'air unit (`mcs_index` di wfb-ng)
+
+      ![MCS: AUTO con il link adattivo, a scelta senza](docs/mcs.png)
 - [ ] Registrazione video su microSD
 - [ ] Temi e layout OSD personalizzabili
 

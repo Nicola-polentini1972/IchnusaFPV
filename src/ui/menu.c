@@ -11,7 +11,7 @@
  *
  *   IMPOSTAZIONI
  *     VIDEO          risoluzione, fps, esposizione
- *     COLLEGAMENTO   canale, link adattivo, bitrate
+ *     COLLEGAMENTO   canale, link adattivo, MCS (solo senza link adattivo), bitrate
  *     OSD            trasparenza, colore, dimensione,
  *                    ELEMENTI VISIBILI, POSIZIONE ELEMENTI
  *     REGISTRAZIONE  SD unità aria / VRX / entrambi
@@ -87,6 +87,18 @@ static void br_text(char *b, int n)
 }
 static void al_change(int dir) { (void)dir; cfg->adaptive_link = !cfg->adaptive_link; }
 static void al_text(char *b, int n) { snprintf(b, n, "%s", cfg->adaptive_link ? "SI" : "NO"); }
+
+/* MCS fisso: si sceglie solo con il link adattivo spento, altrimenti lo decide lui */
+static void mcs_change(int dir)
+{
+    if (cfg->adaptive_link) return;
+    cfg->mcs = wrap(cfg->mcs + dir, ICHNUSA_MCS_MAX + 1);
+}
+static void mcs_text(char *b, int n)
+{
+    if (cfg->adaptive_link) snprintf(b, n, "AUTO");
+    else snprintf(b, n, "MCS %d", cfg->mcs);
+}
 
 /* Quanti valori di ICHNUSA_FPS sono ammessi alla risoluzione scelta
  * (la tabella fps è in ordine crescente). */
@@ -269,6 +281,7 @@ static const menu_item_t video_items[] = {
 static const menu_item_t link_items[] = {
     {"CANALE",          ch_change,  ch_text,  NULL, -1},
     {"LINK ADATTIVO",   al_change,  al_text,  NULL, -1},
+    {"MCS",             mcs_change, mcs_text, NULL, -1},
     {"BITRATE VIDEO",   br_change,  br_text,  NULL, -1},
     {"INDIETRO",        NULL,       NULL,     NULL, -1},
 };
@@ -366,6 +379,8 @@ static const menu_item_t *item(int i)
 
 static bool is_readonly(int i)
 {
+    /* MCS con il link adattivo acceso: grigio e non selezionabile */
+    if (item(i)->change == mcs_change && cfg->adaptive_link) return true;
     return item(i)->change == NULL && item(i)->value_text != NULL;
 }
 
@@ -407,6 +422,8 @@ static void refresh(void)
     for (int i = 0; i < pages[page].count; i++) {
         bool sel = (i == selected);
         lv_obj_set_style_bg_opa(row_obj[i], sel ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        /* nome grigio se la voce non si puo' cambiare (per MCS dipende dal link adattivo) */
+        lv_obj_set_style_text_color(name_lbl[i], is_readonly(i) ? lv_color_hex(0x8090A0) : lv_color_white(), 0);
         if (item(i)->value_text) {
             item(i)->value_text(buf, sizeof(buf));
             if (sel && !is_readonly(i)) {
