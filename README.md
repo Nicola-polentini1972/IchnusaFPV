@@ -225,20 +225,52 @@ schermo. Più riquadri nello stesso punto vengono impilati.
       OpenIPC). Le chiavi di fabbrica sono uguali per tutti i dispositivi OpenIPC.
 - [ ] **Riconoscimento automatico del modello**: dalla chiave di abbinamento, oppure dal nome
       del drone (craft name di Betaflight/INAV, SYSID di ArduCopter). Il menu MODELLI è già fatto.
-- [ ] Impostazioni del link (canale, potenza, bitrate) inviate all'air unit
-- [ ] **Potenza di uscita in milliwatt**: voce POTENZA in COLLEGAMENTO già fatta (25, 50, 100,
-      200, 350, 500 mW, massimo 500; predefinita 25 mW, il limite UE per i 5,8 GHz; sopra compare
-      "!"; con il link adattivo il valore è un massimo: "MAX 200 mW"). Salvata per modello
-      (`txpower_mw=` nel file del modello). Manca: la tabella mW → valore `txpower` di
-      `/etc/wfb.yaml` per la radio RTL8812EU del WiFiLink, e l'invio all'air unit.
+- [x] **Il menu comanda l'unità aria.** Il VRX manda ogni secondo all'unità aria una riga
+      con tutto lo stato voluto (`src/ui/air_settings.c` → `src/data/air_source.c`, porta TCP
+      5611 nel tunnel wfb-ng); sull'unità aria `air/ichnusa-cmd` applica solo quello che è
+      cambiato e risponde "OK". Video, radio, registrazione e audio partono alla chiusura del
+      menu (non a ogni passo di SINISTRA/DESTRA); pit e avvio/pausa della registrazione subito.
+
+      | Voce | Sull'unità aria |
+      |---|---|
+      | RISOLUZIONE, FPS, ESPOSIZIONE MAX | `majestic.yaml` + riavvio completo della camera (~5 s senza video; al volo il sensore restava a ~25 fps). Se la camera non riparte si torna ai valori di prima |
+      | BITRATE VIDEO | fisso (`video0.bitrate`, al volo) o, con il link adattivo, massimo nei profili di alink (colonna 8 di `/etc/txprofiles.conf`, originale in `.ichnusa-orig`) |
+      | POTENZA | `iw set txpower fixed` in mBm (= 1000·log10 mW) e `wfb.yaml` (`txpower` = mBm/50) |
+      | MODALITA PIT | 50 mBm (0,5 dBm) da disarmato, non salvata. Se il VRX tace 10 s o la connessione cade torna la potenza di volo |
+      | LINK ADATTIVO, MCS | avvia/ferma `alink_drone` (anche in `/etc/rc.local`); MCS fisso con `wfb_tx_cmd 8000 set_radio` e `mcs_index`. alink non tocca più la potenza (`allow_set_power=0`) |
+      | REGISTRA SU (SD ARIA), AVVIO | `records.enabled`; all'armo `records/resume` (nuovo file), al disarmo `records/standdown` (rinnovata ogni 5 min: majestic la toglie dopo 10) |
+      | MICROFONO, VOLUME | `audio.enabled`, `audio.volume` |
+      | CANALE | `iw set channel`; salvato in `wfb.yaml` solo quando il VRX risponde sul canale nuovo. Senza VRX per 30 s torna al canale di prima |
+
+      Sul VRX: CANALE con `/usr/local/bin/ichnusa-set-channel` (riavvia wfb-ng, 3 s dopo l'unità
+      aria; senza risposta in 40 s torna indietro e rimette la voce del menu); REGISTRA SU (VRX)
+      con il DVR di PixelPilot (`--dvr-template`, SIGUSR1) in `/home/radxa/Video`; AUDIO SU HDMI
+      con `--audio --audio-device rockchiphdmi0` (file `/etc/ichnusa/audio-hdmi`, riavvio
+      dell'interfaccia quando cambia). I canali sono 149–165: 169 e 173 sono disabilitati sulla
+      radio del VRX (regione 'BO').
+
+      Installazione sull'unità aria: copiare `air/ichnusa-cmd`, `air/ichnusa-txpower` in
+      `/usr/bin` e `air/S99ichnusa-txpower` in `/etc/init.d` (eseguibili).
+      Da sapere: il tunnel di ritorno perde circa il 20% dei pacchetti anche a piena potenza.
+- [x] **Potenza di uscita in milliwatt**: voce POTENZA in COLLEGAMENTO (25, 50, 100, 200, 350,
+      500 mW, massimo 500; predefinita 25 mW, il limite UE per i 5,8 GHz; sopra compare "!").
+      Salvata per modello (`txpower_mw=`). La tabella dell'adattatore `bl-m8812eu2` dice che
+      non è stata misurata con strumenti: la potenza vera all'antenna può essere diversa.
 
       ![Potenza di uscita in mW nel menu COLLEGAMENTO](docs/potenza.png)
-- [ ] **Modalità PIT** (COLLEGAMENTO → MODALITA PIT, predefinita SI, salvata per modello come
+- [x] **Modalità PIT** (COLLEGAMENTO → MODALITA PIT, predefinita SI, salvata per modello come
       `pit_mode=`): con i motori disarmati la radio va alla potenza minima, per non disturbare
       ai box; appena il FC dice ARMATO torna alla potenza scelta. Nell'OSD, sotto le statistiche,
       compare in giallo "PIT - POTENZA MINIMA", altrimenti "POTENZA 25 mW". Se la telemetria del
       FC si perde resta l'ultimo stato conosciuto, così in volo la potenza non crolla mai.
-      Calcolo in `src/ui/link_power.c`. Manca: l'invio all'air unit insieme alla potenza.
+      Calcolo in `src/ui/link_power.c`; sull'unità aria la radio scende davvero a 0,5 dBm.
+- [x] **Potenza reale nell'OSD**: con i motori armati la riga mostra la potenza che la radio
+      sta usando davvero (es. "POTENZA 100 mW"; "POTENZA --" se il dato non arriva).
+      Sull'unità aria `air/ichnusa-txpower` (in `/usr/bin`, avviato da
+      `/etc/init.d/S99ichnusa-txpower`) legge ogni secondo il driver
+      (`/proc/net/rtl88*/wlan0/txpwr_total_dbm`) e la dà sulla porta TCP 5610; il VRX si
+      collega nel tunnel wfb-ng (10.5.0.10) da `src/data/air_source.c`. È la potenza impostata
+      nel driver, non misurata con uno strumento.
 
       ![Modalità PIT: potenza minima con i motori disarmati](docs/pit.png)
 - [ ] **Link adattivo di OpenIPC** (alink): con il link adattivo attivo bitrate, MCS e potenza
@@ -246,10 +278,11 @@ schermo. Più riquadri nello stesso punto vengono impilati.
       massimo e non un valore fisso. Già fatto nell'interfaccia: voce LINK ADATTIVO in
       COLLEGAMENTO e riga MCS nell'OSD. Con il link adattivo spento si sceglie un MCS fisso
       (da 0 a 7, voce MCS; predefinito 3): più alto = più velocità ma serve segnale più forte.
-      Manca: leggere MCS/bitrate veri e inviare la scelta all'air unit (`mcs_index` di wfb-ng)
+      L'MCS vero arriva da wfb-ng; la scelta va all'unità aria (vedi sopra). Manca: la parte di
+      terra di alink sul VRX: senza, alink sull'unità aria probabilmente non adatta niente.
 
       ![MCS: AUTO con il link adattivo, a scelta senza](docs/mcs.png)
-- [ ] Registrazione video su microSD
+- [x] Registrazione video: SD dell'unità aria e/o VRX (menu REGISTRAZIONE)
 - [ ] Temi e layout OSD personalizzabili
 
 ## Dual boot con Ruby FPV

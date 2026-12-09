@@ -24,4 +24,11 @@ lv_group_t *ui_input_group(void);
 /* Da chiamare quando arrivano dati nuovi */
 void ui_update(const ichnusa_data_t *d);
 
+/* Impostazioni del modello attivo (quelle che il menu sta cambiando) */
+#include "ui/settings.h"
+const ichnusa_settings_t *ui_settings(void);
+
+/* Rimette il canale scelto prima (cambio canale non riuscito) e salva */
+void ui_revert_channel(int channel_idx);
+
 #endif /* ICHNUSA_UI_H */

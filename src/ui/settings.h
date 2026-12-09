@@ -52,10 +52,11 @@ typedef struct {
     bool audio_hdmi;       /* audio ricevuto anche sull'uscita HDMI del VRX */
 } ichnusa_settings_t;
 
-/* Canali Wi-Fi nella banda SRD 5725-5875 MHz (uso libero in UE, max 25 mW EIRP) */
+/* Canali Wi-Fi nella banda SRD 5725-5875 MHz (uso libero in UE, max 25 mW EIRP).
+ * 169 e 173 sono nella banda ma la radio del VRX (regione 'BO') li ha disabilitati:
+ * restano solo quelli che vanno bene a tutte e due le radio. */
 static const int ICHNUSA_CHANNELS[][2] = {
-    {149, 5745}, {153, 5765}, {157, 5785}, {161, 5805},
-    {165, 5825}, {169, 5845}, {173, 5865},
+    {149, 5745}, {153, 5765}, {157, 5785}, {161, 5805}, {165, 5825},
 };
 #define ICHNUSA_CHANNEL_COUNT ((int)(sizeof(ICHNUSA_CHANNELS) / sizeof(ICHNUSA_CHANNELS[0])))
 
@@ -68,7 +69,8 @@ static const int ICHNUSA_BITRATES[] = {4, 8, 12, 16, 20, 25};
 /* Potenza di uscita della radio dell'air unit, in milliwatt.
  * Il driver RTL8812EU non usa i mW: la conversione nel valore "txpower" di
  * /etc/wfb.yaml si farà con una tabella misurata per la radio del WiFiLink.
- * Con il link adattivo il valore scelto è il massimo (alink la abbassa da solo).
+ * È fissa anche con il link adattivo: sull'unità aria alink non la cambia
+ * (allow_set_power=0), la decidono il menu e la modalità pit.
  * In UE, nella banda 5725-5875 MHz, il limite è 25 mW EIRP: sopra il menu avvisa. */
 static const int ICHNUSA_TXPOWERS_MW[] = {25, 50, 100, 200, 350, 500};   /* massimo 500 mW */
 #define ICHNUSA_TXPOWER_COUNT ((int)(sizeof(ICHNUSA_TXPOWERS_MW) / sizeof(ICHNUSA_TXPOWERS_MW[0])))

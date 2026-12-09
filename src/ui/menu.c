@@ -102,9 +102,9 @@ static void pwr_change(int dir)
 static void pwr_text(char *b, int n)
 {
     int mw = ICHNUSA_TXPOWERS_MW[cfg->txpower_idx];
-    /* "!" = sopra il limite di legge UE per i 5,8 GHz */
-    snprintf(b, n, "%s%d mW%s", cfg->adaptive_link ? "MAX " : "", mw,
-             mw > ICHNUSA_TXPOWER_LEGAL_MW ? "  !" : "");
+    /* "!" = sopra il limite di legge UE per i 5,8 GHz. Potenza fissa anche con
+     * il link adattivo: sull'unità aria alink non la tocca (allow_set_power=0) */
+    snprintf(b, n, "%d mW%s", mw, mw > ICHNUSA_TXPOWER_LEGAL_MW ? "  !" : "");
 }
 
 /* modalità pit: potenza minima con i motori disarmati */

@@ -33,6 +33,7 @@ add_library(ichnusa_ui STATIC
     src/ui/settings_store.c
     src/ui/models.c
     src/ui/link_power.c
+    src/ui/air_settings.c
     src/data/fake_source.c
     src/data/fc_modes.c)
 target_include_directories(ichnusa_ui PUBLIC src)

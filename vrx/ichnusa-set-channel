@@ -1,0 +1,14 @@
+#!/bin/sh
+# Ichnusa FPV - cambia il canale wfb-ng del VRX e riavvia il ricevitore.
+#   ichnusa-set-channel 157
+# Lo lancia l'interfaccia (menu COLLEGAMENTO -> CANALE) dopo averlo detto
+# all'unità aria; se il collegamento non riparte, l'interfaccia lo rilancia
+# con il canale di prima.
+case "$1" in
+    149|153|157|161|165) ;;
+    *) echo "canale non valido: $1" >&2; exit 1 ;;
+esac
+sed -i "s/^wifi_channel = .*/wifi_channel = $1     # scelto dal menu Ichnusa (COLLEGAMENTO -> CANALE)/" /etc/wifibroadcast.cfg
+systemctl restart wifibroadcast@gs
+echo "ichnusa: VRX sul canale $1" | systemd-cat -t ichnusa 2>/dev/null
+exit 0

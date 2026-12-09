@@ -24,6 +24,8 @@ typedef struct {
                                               col link adattivo cambia da sola  */
     uint32_t pkts_fec_recovered;           /* pacchetti riparati dal FEC        */
     uint32_t pkts_lost;                    /* pacchetti persi definitivamente   */
+    bool     txpower_ok;                   /* arriva la potenza dall'air unit?  */
+    float    txpower_dbm;                  /* potenza di uscita reale, dBm      */
 
     /* --- flight controller (MSP / MAVLink) --- */
     bool     fc_ok;                        /* arriva telemetria dal FC?          */

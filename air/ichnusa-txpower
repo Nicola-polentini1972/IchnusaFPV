@@ -1,0 +1,12 @@
+#!/bin/sh
+# Ichnusa FPV - unità aria: potenza di uscita reale della radio.
+# Lanciato da nc per ogni VRX che si collega alla porta 5610 (vedi
+# S99ichnusa-txpower). Una riga al secondo: "TXPWR <dBm>", la potenza che il
+# driver RTL8812EU usa adesso per le velocità MCS (alink la può cambiare).
+# Legge e basta: non cambia nessuna impostazione della radio.
+while :; do
+    f=$(ls /proc/net/rtl88*/wlan0/txpwr_total_dbm 2>/dev/null | head -n 1)
+    v=$(awk '/ MCS0 1T /{print $3; exit}' "$f" 2>/dev/null)
+    echo "TXPWR ${v:-NA}" || exit 0
+    sleep 1
+done

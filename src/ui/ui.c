@@ -9,7 +9,7 @@
 #include <string.h>
 
 static ichnusa_settings_t settings = {
-    .channel_idx = 0,
+    .channel_idx = 3,     /* 161 = 5805 MHz, il canale predefinito di OpenIPC */
     .bitrate_idx = 2,
     .resolution_idx = 0, /* 720p    */
     .fps_idx = 3,        /* 120 fps */
@@ -194,6 +194,18 @@ void ui_init(const char *path)
 lv_group_t *ui_input_group(void)
 {
     return group;
+}
+
+const ichnusa_settings_t *ui_settings(void)
+{
+    return &settings;
+}
+
+void ui_revert_channel(int channel_idx)
+{
+    if (channel_idx < 0 || channel_idx >= ICHNUSA_CHANNEL_COUNT) return;
+    settings.channel_idx = channel_idx;
+    models_save();
 }
 
 void ui_update(const ichnusa_data_t *d)

@@ -19,9 +19,13 @@
 #include "ui/ui.h"
 #include "data/ichnusa_data.h"
 #include "data/fc_source.h"
+#include "data/air_source.h"
+#include "ui/air_settings.h"
+#include "ui/menu.h"
 
 #include <gpiod.h>
 #include <glob.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -216,18 +220,144 @@ static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
 
 static ichnusa_data_t data;
 
+/* --- registrazione sul VRX (DVR di PixelPilot) ---------------------------
+ * PixelPilot registra quando riceve SIGUSR1 (lo stesso segnale ferma), ma solo
+ * se è partito con --dvr-template: lo script di avvio lo passa e mette
+ * ICHNUSA_DVR=1. Senza, SIGUSR1 chiuderebbe il programma: non si manda. */
+extern int dvr_enabled;    /* PixelPilot: 1 mentre registra */
+
+static void update_vrx_record(const ichnusa_settings_t *cfg)
+{
+    static int have_dvr = -1;
+    if (have_dvr < 0) have_dvr = getenv("ICHNUSA_DVR") != NULL;
+    if (!have_dvr) return;
+    bool want = ichnusa_rec_vrx(cfg) && ichnusa_rec_active(cfg, data.armed);
+    if (want != (dvr_enabled != 0)) raise(SIGUSR1);   /* il gestore cambia dvr_enabled subito */
+}
+
+/* --- canale radio ---------------------------------------------------------
+ * Cambio in tre passi, con ritorno automatico:
+ *  1. il canale nuovo va nella riga di stato: l'unità aria lo riceve e cambia;
+ *  2. dopo 3 s cambia anche il VRX (ichnusa-set-channel riavvia wfb-ng);
+ *  3. se entro 40 s l'unità aria non si sente più, il VRX torna al canale di
+ *     prima e rimette la voce del menu. L'unità aria fa lo stesso dopo 30 s se
+ *     non riceve niente sul canale nuovo: così si ritrovano sempre.
+ * Si cambia solo con l'unità aria collegata (bisogna poterglielo dire). */
+#define WFB_CFG "/etc/wifibroadcast.cfg"
+
+static int read_vrx_channel(void)
+{
+    FILE *f = fopen(WFB_CFG, "r");
+    if (!f) return -1;
+    char line[256];
+    int ch = -1;
+    while (fgets(line, sizeof(line), f))
+        if (sscanf(line, "wifi_channel = %d", &ch) == 1) break;
+    fclose(f);
+    return ch;
+}
+
+static int channel_index(int ch)
+{
+    for (int i = 0; i < ICHNUSA_CHANNEL_COUNT; i++)
+        if (ICHNUSA_CHANNELS[i][0] == ch) return i;
+    return -1;
+}
+
+static void run_set_channel(int ch)
+{
+    char cmd[96];
+    snprintf(cmd, sizeof(cmd), "/usr/local/bin/ichnusa-set-channel %d >/dev/null 2>&1 &", ch);
+    if (system(cmd) != 0) fprintf(stderr, "ichnusa: cambio canale non avviato\n");
+}
+
+static void update_channel(const ichnusa_settings_t *cfg, bool menu_open)
+{
+    enum { IDLE, TELL_AIR, WAIT_LINK };
+    static int phase = IDLE, vrx_ch = -1, old_ch, new_ch;
+    static uint32_t t;
+    uint32_t now = lv_tick_get();
+
+    if (vrx_ch < 0) vrx_ch = read_vrx_channel();
+    int want = ICHNUSA_CHANNELS[cfg->channel_idx][0];
+
+    switch (phase) {
+    case IDLE:
+        if (menu_open || vrx_ch <= 0 || want == vrx_ch || !air_source_cmd_ok()) return;
+        old_ch = vrx_ch; new_ch = want; t = now; phase = TELL_AIR;
+        printf("ichnusa: canale %d -> %d\n", old_ch, new_ch);
+        return;
+    case TELL_AIR:
+        if (now - t < 3000) return;
+        run_set_channel(new_ch);
+        vrx_ch = new_ch; t = now; phase = WAIT_LINK;
+        return;
+    case WAIT_LINK:
+        /* dopo 8 s il canale vecchio è sicuramente perso: se l'unità aria
+         * risponde ai comandi, è sul canale nuovo e l'ha confermato anche lei
+         * (la potenza da sola non basta: arriva su un'altra connessione) */
+        if (now - t > 8000 && air_source_cmd_ok()) {
+            printf("ichnusa: canale %d confermato\n", new_ch);
+            phase = IDLE;
+        } else if (now - t > 40000) {
+            printf("ichnusa: canale %d senza collegamento, torno al %d\n", new_ch, old_ch);
+            run_set_channel(old_ch);
+            vrx_ch = old_ch;
+            ui_revert_channel(channel_index(old_ch));
+            phase = IDLE;
+        }
+        return;
+    }
+}
+
+/* --- audio del microfono sull'HDMI --------------------------------------
+ * PixelPilot lo suona solo se è partito con --audio: lo script di avvio legge
+ * /etc/ichnusa/audio-hdmi (1/0). Se nel menu cambia, si scrive il file e si
+ * chiude PixelPilot: lo script lo riavvia subito con la scelta nuova
+ * (circa 3 s senza video, solo quando si cambia questa voce). */
+#define AUDIO_HDMI_FILE "/etc/ichnusa/audio-hdmi"
+
+static void update_audio_hdmi(const ichnusa_settings_t *cfg, bool menu_open)
+{
+    static int started_with = -1;       /* come è partito PixelPilot */
+    if (started_with < 0) {
+        FILE *f = fopen(AUDIO_HDMI_FILE, "r");
+        int c = f ? fgetc(f) : '1';
+        if (f) fclose(f);
+        started_with = c != '0';
+    }
+    if (menu_open || (int)cfg->audio_hdmi == started_with) return;
+    FILE *f = fopen(AUDIO_HDMI_FILE, "w");
+    if (!f) return;
+    fprintf(f, "%d\n", cfg->audio_hdmi ? 1 : 0);
+    fclose(f);
+    printf("ichnusa: audio HDMI %s, riavvio PixelPilot\n", cfg->audio_hdmi ? "acceso" : "spento");
+    exit(0);
+}
+
 static void data_timer_cb(lv_timer_t *t)
 {
     (void)t;
     data_source_update(&data, lv_tick_get());   /* link radio (wfb-ng) */
     fc_source_update(&data);                     /* flight controller   */
+    air_source_update(&data);                    /* potenza air unit    */
     ui_update(&data);
+
+    /* impostazioni del menu verso l'unità aria */
+    char line[256];
+    air_settings_line(line, sizeof(line), ui_settings(), &data, menu_is_open());
+    air_source_set_state(line);
+
+    update_vrx_record(ui_settings());
+    update_channel(ui_settings(), menu_is_open());
+    update_audio_hdmi(ui_settings(), menu_is_open());
 }
 
 void ichnusa_pp_start(const char *config_path)
 {
     data_source_init();
     fc_source_init();
+    air_source_init();
 
     ui_init(config_path);
     ui_show_splash(2500);

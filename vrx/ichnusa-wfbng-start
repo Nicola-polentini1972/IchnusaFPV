@@ -10,13 +10,21 @@ systemctl start wifibroadcast@gs
 
 UI=$(cat /etc/ichnusa/ui 2>/dev/null || echo ichnusa)
 
+# Registrazioni del VRX (menu REGISTRAZIONE -> VRX): un file per volo
+DVR_DIR=/home/radxa/Video
+mkdir -p "$DVR_DIR"
+
 while true; do
   if [ "$UI" = "ichnusa" ] && [ -x /usr/local/bin/pixelpilot-ichnusa ]; then
     # PixelPilot disegna il video; OSD e menu sono i nostri.
     # L'OSD di PixelPilot resta attivo ma senza elementi (pixelpilot-vuoto.json).
-    ICHNUSA_UI=1 ICHNUSA_CONF=/etc/ichnusa/ichnusa.conf \
+    # Audio del microfono sull'HDMI: menu AUDIO -> AUDIO SU HDMI (file scritto dall'interfaccia)
+    AUDIO=""
+    [ "$(cat /etc/ichnusa/audio-hdmi 2>/dev/null || echo 1)" = "0" ] || AUDIO="--audio --audio-device rockchiphdmi0"
+    ICHNUSA_UI=1 ICHNUSA_DVR=1 ICHNUSA_CONF=/etc/ichnusa/ichnusa.conf \
       /usr/local/bin/pixelpilot-ichnusa --codec auto --osd \
-      --osd-config /etc/ichnusa/pixelpilot-vuoto.json
+      --osd-config /etc/ichnusa/pixelpilot-vuoto.json \
+      --dvr-template "$DVR_DIR/ichnusa_%Y-%m-%d_%H-%M-%S.mp4" $AUDIO
   else
     /usr/local/bin/pixelpilot --codec auto --osd --osd-config /etc/pixelpilot-osd.json
   fi

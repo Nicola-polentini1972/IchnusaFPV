@@ -32,6 +32,11 @@ def patch(path, func):
 
 def cmake(text):
     if "ICHNUSA_DIR" in text:
+        # blocco già presente: aggiunge solo i sorgenti nuovi (es. air_source.c)
+        fc = "        ${ICHNUSA_DIR}/src/data/fc_source.c\n"
+        air = "        ${ICHNUSA_DIR}/src/data/air_source.c\n"
+        if air not in text and fc in text:
+            text = text.replace(fc, fc + air)
         return text
     anchor = "add_executable(${PROJECT_NAME} ${SOURCE_FILES})"
     if text.count(anchor) != 1:
@@ -44,6 +49,7 @@ def cmake(text):
     target_sources(${PROJECT_NAME} PRIVATE ${ICHNUSA_UI_SRC}
         ${ICHNUSA_DIR}/src/data/wfb_source.c
         ${ICHNUSA_DIR}/src/data/fc_source.c
+        ${ICHNUSA_DIR}/src/data/air_source.c
         ${ICHNUSA_DIR}/src/data/fc_modes.c
         ${ICHNUSA_DIR}/vrx/pixelpilot/ichnusa_pp.c)
     target_include_directories(${PROJECT_NAME} PRIVATE ${ICHNUSA_DIR}/src ${ICHNUSA_DIR}/vrx/pixelpilot)

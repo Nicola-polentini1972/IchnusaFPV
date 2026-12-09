@@ -827,8 +827,11 @@ void osd_update(const ichnusa_data_t *d)
     /* potenza: in modalita' pit (motori disarmati) e' al minimo, in giallo */
     bool pit;
     int mw = link_power_target_mw(cfg, d, &pit);
+    (void)mw;
     if (pit) label_printf(power_lbl, "PIT  -  POTENZA MINIMA");
-    else label_printf(power_lbl, "POTENZA %s%d mW", cfg->adaptive_link ? "MAX " : "", mw);
+    else if (d->txpower_ok)   /* potenza vera che la radio sta usando adesso */
+        label_printf(power_lbl, "POTENZA %d mW", (int)lroundf(powf(10.0f, d->txpower_dbm / 10.0f)));
+    else label_printf(power_lbl, "POTENZA --");
     lv_obj_set_style_text_color(power_lbl, pit ? COL_WARN : COL_DIM, 0);
 
     /* --- volo --- */

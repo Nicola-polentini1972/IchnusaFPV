@@ -1,0 +1,255 @@
+#!/bin/sh
+# Ichnusa FPV - unità aria: applica le impostazioni scelte nel menu del VRX.
+#
+# Lanciato da nc per la connessione del VRX (porta TCP 5611, vedi
+# S99ichnusa-txpower). Il VRX manda ogni secondo una riga con TUTTO lo stato
+# voluto, per esempio:
+#   S size=1920x1080 fps=60 exp=16 bitrate=8000 txmbm=2000 pit=1 mcs=3 alink=1 recair=1 rec=0 mic=0 vol=50 ch=161
+# Si applica solo quello che è cambiato (majestic ricostruisce il video anche
+# se riceve lo stesso valore). Risponde "OK" a ogni riga.
+#
+# Sicurezza:
+#  - modalità pit: se il VRX tace per 10 s o la connessione cade, la pit si
+#    toglie subito e torna la potenza di volo (mai potenza minima in volo);
+#  - canale: se dopo il cambio non arriva niente dal VRX sul canale nuovo per
+#    30 s, si torna al canale di prima (il VRX fa lo stesso dopo 40 s);
+#  - risoluzione/fps: se dopo il cambio majestic non gira più, si torna ai
+#    valori di prima;
+#  - si accettano solo le chiavi conosciute e valori fatti di cifre e "x".
+
+ST=/tmp/ichnusa          # valori già applicati, un file per chiave
+PIT_MBM=50               # potenza minima della radio (tabella bl-m8812eu2, livello 0)
+TXPROF=/etc/txprofiles.conf
+TXPROF_ORIG=/etc/txprofiles.conf.ichnusa-orig
+mkdir -p "$ST"
+
+log() { logger -t ichnusa "$*"; }
+api() { curl -s -m10 "http://localhost/api/v1/set?$1" >/dev/null; }
+# valori applicati: variabili O_<chiave> (veloci) + file in $ST (restano tra una connessione e l'altra)
+mark() { eval "O_$1=\$2"; echo "$2" > "$ST/$1"; }
+load_state() { for f in "$ST"/*; do [ -f "$f" ] && eval "O_${f##*/}=\$(cat \"\$f\")"; done; }
+
+set_power() { iw dev wlan0 set txpower fixed "$1"; }
+
+# valori di partenza = quelli che l'unità aria usa già (solo la prima volta dopo l'accensione)
+init_state() {
+    [ -f "$ST/init" ] && return
+    mark size "$(cli -g .video0.size)"
+    mark fps "$(cli -g .video0.fps)"
+    mark exp "$(cli -g .isp.exposure)"
+    mark bitrate "$(cli -g .video0.bitrate)"
+    r=$(cli -g .records.enabled); [ "$r" = true ] && mark recair 1 || mark recair 0
+    a=$(cli -g .audio.enabled); [ "$a" = true ] && mark mic 1 || mark mic 0
+    v=$(cli -g .audio.volume); mark vol "${v:-50}"
+    t=$(wifibroadcast cli -g .wireless.txpower); mark txmbm $(( ${t:-40} * 50 ))
+    mark power $(( ${t:-40} * 50 ))
+    mark mcs "$(wifibroadcast cli -g .broadcast.mcs_index)"
+    grep -q '^alink_drone' /etc/rc.local && mark alink 1 || mark alink 0
+    mark rec 1               # majestic non è in pausa
+    mark pit_on 0
+    mark ch "$(wifibroadcast cli -g .wireless.channel)"
+    mark init 1
+}
+
+# toglie la pit: potenza di volo
+pit_off() {
+    if [ "$O_pit_on" = 1 ]; then
+        p=$O_txmbm
+        set_power "${p:-2000}"
+        mark power "${p:-2000}"
+        mark pit_on 0
+        log "pit tolta: potenza di volo $p mBm"
+    fi
+}
+trap 'pit_off; exit 0' EXIT INT TERM HUP
+
+# --- video ---
+apply_video() {
+    [ "$size" = "$O_size" ] && [ "$fps" = "$O_fps" ] && [ "$exp" = "$O_exp" ] && return
+    o_size=$O_size; o_fps=$O_fps; o_exp=$O_exp
+    # Riavvio completo della camera, non il cambio "al volo" dell'API: passando
+    # per esempio da 30 a 60 fps al volo il sensore restava con l'esposizione
+    # lunga dei 30 fps e dava circa 25 fps. Circa 5 s senza video.
+    cli -s .video0.size "$size"; cli -s .video0.fps "$fps"; cli -s .isp.exposure "$exp"
+    /etc/init.d/S95majestic restart >/dev/null 2>&1
+    log "video: $size $fps fps, esposizione max $exp ms (camera riavviata)"
+    sleep 10
+    if ! pidof majestic >/dev/null; then
+        log "majestic fermo con $size $fps fps: torno a $o_size $o_fps fps"
+        cli -s .video0.size "$o_size"; cli -s .video0.fps "$o_fps"; cli -s .isp.exposure "$o_exp"
+        /etc/init.d/S95majestic restart >/dev/null 2>&1
+        size=$o_size; fps=$o_fps; exp=$o_exp
+    fi
+    mark size "$size"; mark fps "$fps"; mark exp "$exp"
+}
+
+# --- bitrate: con il link adattivo è il massimo (colonna 8 di txprofiles: bitrate) ---
+cap_txprofiles() {
+    [ -f "$TXPROF_ORIG" ] || cp "$TXPROF" "$TXPROF_ORIG"
+    awk -v max="$1" '/^#/ || NF < 8 {print; next} { if ($8 + 0 > max) $8 = max; print }' \
+        "$TXPROF_ORIG" > "$TXPROF.tmp" && mv "$TXPROF.tmp" "$TXPROF"
+}
+restart_alink() {
+    killall alink_drone 2>/dev/null; sleep 1
+    alink_drone >/dev/null 2>&1 &
+}
+apply_bitrate() {
+    [ "$bitrate" = "$O_bitrate" ] && [ "$alink" = "$O_alink" ] && return
+    if [ "$alink" = 1 ]; then
+        cap_txprofiles "$bitrate"
+        [ "$alink" = "$O_alink" ] && restart_alink   # altrimenti lo avvia apply_radio
+        log "bitrate massimo $bitrate kbps (link adattivo)"
+    else
+        api "video0.bitrate=$bitrate"
+        log "bitrate fisso $bitrate kbps"
+    fi
+    mark bitrate "$bitrate"
+}
+
+# --- radio: link adattivo o MCS fisso ---
+apply_radio() {
+    if [ "$alink" != "$O_alink" ]; then
+        if [ "$alink" = 1 ]; then
+            sed -i '/^alink_drone/d' /etc/rc.local && sed -i -e '$i alink_drone &' /etc/rc.local
+            alink_drone >/dev/null 2>&1 &
+            log "link adattivo acceso"
+        else
+            sed -i '/^alink_drone/d' /etc/rc.local
+            killall alink_drone 2>/dev/null
+            mark mcs ""            # forza l'MCS fisso qui sotto
+            log "link adattivo spento"
+        fi
+        mark alink "$alink"
+    fi
+    if [ "$alink" = 0 ] && [ "$mcs" != "$O_mcs" ]; then
+        wfb_tx_cmd 8000 set_radio -B 20 -G long -S 1 -L 1 -M "$mcs" >/dev/null 2>&1
+        wifibroadcast cli -s .broadcast.mcs_index "$mcs"
+        api "video0.bitrate=$bitrate"        # alink poteva averlo cambiato
+        mark mcs "$mcs"
+        log "MCS fisso $mcs"
+    fi
+}
+
+# --- potenza: quella di volo si salva in wfb.yaml, la pit no ---
+apply_power() {
+    if [ "$txmbm" != "$O_txmbm" ]; then
+        wifibroadcast cli -s .wireless.txpower $(( txmbm / 50 ))
+        mark txmbm "$txmbm"
+        log "potenza di volo $txmbm mBm"
+    fi
+    if [ "$pit" = 1 ]; then want=$PIT_MBM; else want=$txmbm; fi
+    if [ "$want" != "$O_power" ]; then
+        set_power "$want"
+        mark power "$want"
+        [ "$pit" = 1 ] && log "pit: potenza minima $PIT_MBM mBm"
+    fi
+    mark pit_on "$pit"
+}
+
+# --- registrazione sulla SD dell'unità aria e microfono ---
+STANDDOWN_AT=0
+apply_record() {
+    q=""
+    if [ "$recair" != "$O_recair" ]; then
+        [ "$recair" = 1 ] && q="$q&records.enabled=true" || q="$q&records.enabled=false"
+        mark rec 1          # appena abilitata registra: sotto si mette in pausa se serve
+    fi
+    if [ "$mic" != "$O_mic" ]; then
+        [ "$mic" = 1 ] && q="$q&audio.enabled=true" || q="$q&audio.enabled=false"
+    fi
+    [ "$vol" != "$O_vol" ] && q="$q&audio.volume=$vol"
+    if [ -n "$q" ]; then
+        api "${q#&}"
+        mark recair "$recair"; mark mic "$mic"; mark vol "$vol"
+        log "registrazione SD $recair, microfono $mic volume $vol"
+        sleep 3
+    fi
+    [ "$recair" = 1 ] || return
+    now=$(cut -d. -f1 /proc/uptime)
+    if [ "$rec" = 1 ] && [ "$O_rec" != 1 ]; then
+        curl -s -m5 -X POST http://localhost/api/v1/records/resume >/dev/null
+        mark rec 1; log "registrazione: via (nuovo file)"
+    elif [ "$rec" = 0 ]; then
+        # la pausa di majestic finisce da sola dopo 10 minuti: si rinnova ogni 5
+        if [ "$O_rec" != 0 ] || [ $(( now - STANDDOWN_AT )) -ge 300 ]; then
+            curl -s -m5 -X POST http://localhost/api/v1/records/standdown >/dev/null
+            STANDDOWN_AT=$now
+            [ "$O_rec" != 0 ] && log "registrazione: pausa"
+            mark rec 0
+        fi
+    fi
+}
+
+# --- canale: si salva in wfb.yaml solo quando il VRX si sente sul canale nuovo ---
+set_channel() { iw dev wlan0 set channel "$1" HT20; }
+apply_channel() {
+    now=$(cut -d. -f1 /proc/uptime)
+    O_ch=$(cat "$ST/ch" 2>/dev/null)          # il controllo in sottofondo può averlo cambiato
+    if [ -f "$ST/ch_pending" ] && [ "$ch" = "$O_ch" ]; then
+        read -r p_old p_when < "$ST/ch_pending"
+        # righe arrivate più di 8 s dopo il cambio: il VRX è sul canale nuovo
+        if [ $(( now - p_when )) -ge 8 ]; then
+            rm -f "$ST/ch_pending"
+            wifibroadcast cli -s .wireless.channel "$ch"
+            log "canale $ch confermato"
+        fi
+    fi
+    [ "$ch" = "$O_ch" ] && return
+    [ -f "$ST/ch_pending" ] && return        # un cambio è già in corso
+    if [ -z "$O_ch" ]; then mark ch "$ch"; return; fi   # canale attuale sconosciuto: non si tocca la radio
+    if set_channel "$ch"; then
+        echo "$O_ch $now" > "$ST/ch_pending"
+        log "canale $O_ch -> $ch (ritorno automatico tra 30 s se il VRX non si sente)"
+        mark ch "$ch"
+        (
+            sleep 30
+            if [ -f "$ST/ch_pending" ]; then
+                read -r p_old p_when < "$ST/ch_pending"
+                [ -n "$p_old" ] && iw dev wlan0 set channel "$p_old" HT20
+                echo "$p_old" > "$ST/ch"
+                rm -f "$ST/ch_pending"
+                logger -t ichnusa "canale nuovo senza VRX: torno al $p_old"
+            fi
+        ) &
+    else
+        log "canale $ch non accettato dalla radio"
+    fi
+}
+
+valid() {   # $1 chiave, $2 valore
+    case "$1" in
+        size|fps|exp|bitrate|txmbm|pit|mcs|alink|recair|rec|mic|vol|ch) ;;
+        *) return 1 ;;
+    esac
+    case "$2" in
+        ''|*[!0-9x]*) return 1 ;;
+    esac
+    return 0
+}
+
+init_state
+load_state
+while :; do
+    if ! read -t 10 line; then break; fi     # 10 s senza notizie o connessione chiusa (il tunnel a volte si ferma qualche secondo)
+    # se nel frattempo ne sono arrivate altre conta solo l'ultima (lo stato è sempre completo)
+    while read -t 0.05 next; do line=$next; done
+    case "$line" in S\ *) ;; *) continue ;; esac
+    size=$O_size; fps=$O_fps; exp=$O_exp; bitrate=$O_bitrate
+    txmbm=$O_txmbm; pit=$O_pit_on; mcs=$O_mcs; alink=$O_alink
+    recair=$O_recair; rec=$O_rec; mic=$O_mic; vol=$O_vol; ch=$(cat "$ST/ch" 2>/dev/null)
+    for kv in ${line#S }; do
+        k=${kv%%=*}; v=${kv#*=}
+        valid "$k" "$v" && eval "$k=\$v"
+    done
+    case "$size" in 1280x720|1920x1080) ;; *) size=$O_size ;; esac
+    [ "$txmbm" -ge 50 ] 2>/dev/null && [ "$txmbm" -le 2700 ] || txmbm=$O_txmbm  # max 500 mW
+    [ "$mcs" -le 7 ] 2>/dev/null || mcs=$O_mcs
+    case "$ch" in 149|153|157|161|165) ;; *) ch=$(cat "$ST/ch" 2>/dev/null) ;; esac
+    apply_power          # per prima: la potenza è la più importante
+    apply_bitrate        # prima del radio: col link adattivo che si accende prepara i profili
+    apply_radio
+    apply_video
+    apply_record
+    apply_channel        # per ultimo: dopo il cambio il collegamento si ferma qualche secondo
+    echo OK || break
+done

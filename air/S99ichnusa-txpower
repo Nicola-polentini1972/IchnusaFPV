@@ -1,0 +1,31 @@
+#!/bin/sh
+# Ichnusa FPV - collegamento con il VRX:
+#   porta TCP 5610: invia la potenza di uscita reale (ichnusa-txpower)
+#   porta TCP 5611: riceve le impostazioni del menu (ichnusa-cmd)
+# Per toglierlo: rm /etc/init.d/S99ichnusa-txpower /usr/bin/ichnusa-txpower /usr/bin/ichnusa-cmd
+PIDFILE=/var/run/ichnusa-txpower.pid
+PIDFILE_CMD=/var/run/ichnusa-cmd.pid
+
+case "$1" in
+    start)
+        echo "Avvio ichnusa-txpower e ichnusa-cmd"
+        nc -ll -p 5610 -e /usr/bin/ichnusa-txpower >/dev/null 2>&1 &
+        echo $! > "$PIDFILE"
+        # il link adattivo non deve toccare la potenza: la decide il menu (e la pit)
+        sed -i 's/^allow_set_power=1/allow_set_power=0/' /etc/alink.conf
+        nc -ll -p 5611 -e /usr/bin/ichnusa-cmd >/dev/null 2>&1 &
+        echo $! > "$PIDFILE_CMD"
+        ;;
+    stop)
+        for f in "$PIDFILE" "$PIDFILE_CMD"; do
+            [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null
+            rm -f "$f"
+        done
+        ;;
+    restart)
+        "$0" stop; "$0" start
+        ;;
+    *)
+        echo "Uso: $0 {start|stop|restart}"
+        ;;
+esac

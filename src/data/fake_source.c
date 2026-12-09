@@ -60,6 +60,8 @@ void data_source_update(ichnusa_data_t *d, uint32_t now_ms)
     /* --- Volo: armato dopo 3 s --- */
     d->fc_ok = true;
     d->armed = t > 3.0f;
+    d->txpower_ok = true;
+    d->txpower_dbm = d->armed ? 20.0f : 0.5f;   /* 100 mW in volo, pit ai box */
     d->flight_time_s = d->armed ? (uint32_t)(t - 3.0f) : 0;
 
     /* modalità di volo: il pilota cambia modo durante il ciclo di 20 s;
