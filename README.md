@@ -6,6 +6,8 @@ radio, video e FEC sono quelli già collaudati, noi scriviamo solo quello che si
 
 **Versione attuale: 1.6.0**
 
+📖 **Installazione su unità aria e VRX: [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md)**
+
 La versione compare in basso nella schermata di avvio e nel menu. Si cambia in un solo
 posto, la riga `project(ichnusa_ui VERSION 1.6.0 LANGUAGES C)` in `CMakeLists.txt`, poi si
 ricompila. Ricordarsi di aggiornare anche il numero qui sopra.
