@@ -80,10 +80,21 @@ static void load_text_color(ichnusa_settings_t *s, const char *v)
         if (strcmp(ICHNUSA_TEXT_COLORS[i].name, v) == 0) s->text_color_idx = i;
 }
 
+/* SCALA OSD in %: solo valori del menu (50, 60 ... 150) */
+static void load_osd_scale(ichnusa_settings_t *s, const char *v)
+{
+    int pct = atoi(v);
+    if (pct >= ICHNUSA_OSD_SCALE_MIN && pct <= ICHNUSA_OSD_SCALE_MAX && pct % ICHNUSA_OSD_SCALE_STEP == 0)
+        s->osd_scale = pct;
+}
+
+/* chiave delle versioni fino alla 1.3.0: tre misure fisse, diventano una scala */
 static void load_osd_size(ichnusa_settings_t *s, const char *v)
 {
-    for (int i = 0; i < ICHNUSA_OSD_SIZE_COUNT; i++)
-        if (strcmp(ICHNUSA_OSD_SIZES[i], v) == 0) s->osd_size = i;
+    static const char *const names[] = {"PICCOLO", "MEDIO", "GRANDE"};
+    static const int pct[] = {80, 100, 130};
+    for (int i = 0; i < 3; i++)
+        if (strcmp(names[i], v) == 0) s->osd_scale = pct[i];
 }
 
 static void load_rec_start(ichnusa_settings_t *s, const char *v)
@@ -173,6 +184,7 @@ bool settings_load(ichnusa_settings_t *s, const char *path)
         else if (load_show(s, key, val)) { /* show_... */ }
         else if (strcmp(key, "osd_transparency") == 0) load_transparency(s, val);
         else if (strcmp(key, "text_color") == 0) load_text_color(s, val);
+        else if (strcmp(key, "osd_scale") == 0) load_osd_scale(s, val);
         else if (strcmp(key, "osd_size") == 0) load_osd_size(s, val);
         else if (strcmp(key, "record") == 0) load_rec_mode(s, val);
         else if (strcmp(key, "record_start") == 0) load_rec_start(s, val);
@@ -235,7 +247,7 @@ bool settings_save(const ichnusa_settings_t *s, const char *path)
         fprintf(f, "%s=%d\n", ICHNUSA_OSD_ELEMENT_SHOW_KEYS[e], s->show_el[e] ? 1 : 0);
     fprintf(f, "osd_transparency=%d\n", s->osd_transparency);
     fprintf(f, "text_color=%s\n", ICHNUSA_TEXT_COLORS[s->text_color_idx].name);
-    fprintf(f, "osd_size=%s\n", ICHNUSA_OSD_SIZES[s->osd_size]);
+    fprintf(f, "osd_scale=%d\n", s->osd_scale);
     for (int e = 0; e < OSD_EL_COUNT; e++)
         fprintf(f, "%s=%s\n", ICHNUSA_OSD_ELEMENT_KEYS[e], ICHNUSA_OSD_POS_NAMES[s->osd_pos[e]]);
     fprintf(f, "battery_warn=%d.%02d\n", s->warn_cell_cv / 100, s->warn_cell_cv % 100);

@@ -36,7 +36,7 @@ typedef struct {
     bool show_crosshair;   /* mirino al centro                    */
     int  osd_transparency; /* sfondo riquadri OSD: 0 = pieno, 100 = invisibile (passi di 25) */
     int  text_color_idx;   /* indice in ICHNUSA_TEXT_COLORS       */
-    int  osd_size;         /* indice in ICHNUSA_OSD_SIZES         */
+    int  osd_scale;        /* SCALA OSD in %, da ICHNUSA_OSD_SCALE_MIN a _MAX a passi di _STEP */
     int  osd_pos[OSD_EL_COUNT]; /* posizione di ogni riquadro, indice in ICHNUSA_OSD_POS_NAMES */
     int  warn_cell_cv;     /* allarme batteria, centesimi di V per cella (350 = 3.50 V) */
     int  warn_alt_idx;     /* allarme altezza massima, indice in ICHNUSA_ALT_LIMITS */
@@ -110,8 +110,10 @@ static const ichnusa_text_color_t ICHNUSA_TEXT_COLORS[] = {
 #define ICHNUSA_TEXT_COLOR_COUNT ((int)(sizeof(ICHNUSA_TEXT_COLORS) / sizeof(ICHNUSA_TEXT_COLORS[0])))
 
 /* Dimensione dell'OSD: i font e le spaziature corrispondenti sono in osd.c */
-static const char *const ICHNUSA_OSD_SIZES[] = {"PICCOLO", "MEDIO", "GRANDE"};
-#define ICHNUSA_OSD_SIZE_COUNT ((int)(sizeof(ICHNUSA_OSD_SIZES) / sizeof(ICHNUSA_OSD_SIZES[0])))
+/* SCALA OSD: ingrandisce o rimpicciolisce tutto l'OSD (scritte, riquadri, mirino...) */
+#define ICHNUSA_OSD_SCALE_MIN  50
+#define ICHNUSA_OSD_SCALE_MAX  150
+#define ICHNUSA_OSD_SCALE_STEP 10
 
 /* Registrazione video:
  *  - SD ARIA:  la camera salva il video originale sulla microSD dell'unità aria

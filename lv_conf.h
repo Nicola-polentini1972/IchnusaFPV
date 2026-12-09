@@ -25,19 +25,26 @@
 #define LV_SDL_DIRECT_EXIT 1
 #endif
 
-/* Font usati dall'OSD, per le tre dimensioni (vedi osd.c, OSD_FONTS):
- *   PICCOLO 12/16/22/32   MEDIO 14/20/28/40   GRANDE 18/26/36/48 */
+/* Font usati dall'OSD: SCALA OSD (50 ... 150 %) sceglie per ogni scritta il font
+ * più vicino alla misura giusta tra questi (vedi osd.c, font_for) */
+#define LV_FONT_MONTSERRAT_10 1
 #define LV_FONT_MONTSERRAT_12 1
 #define LV_FONT_MONTSERRAT_14 1
 #define LV_FONT_MONTSERRAT_16 1
 #define LV_FONT_MONTSERRAT_18 1
 #define LV_FONT_MONTSERRAT_20 1
 #define LV_FONT_MONTSERRAT_22 1
+#define LV_FONT_MONTSERRAT_24 1
 #define LV_FONT_MONTSERRAT_26 1
 #define LV_FONT_MONTSERRAT_28 1
+#define LV_FONT_MONTSERRAT_30 1
 #define LV_FONT_MONTSERRAT_32 1
+#define LV_FONT_MONTSERRAT_34 1
 #define LV_FONT_MONTSERRAT_36 1
+#define LV_FONT_MONTSERRAT_38 1
 #define LV_FONT_MONTSERRAT_40 1
+#define LV_FONT_MONTSERRAT_42 1
+#define LV_FONT_MONTSERRAT_44 1
 #define LV_FONT_MONTSERRAT_48 1
 #define LV_FONT_DEFAULT &lv_font_montserrat_20
 

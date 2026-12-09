@@ -159,8 +159,13 @@ static bool tc_color(lv_color_t *c)
     return true;
 }
 
-static void sz_change(int dir) { cfg->osd_size = wrap(cfg->osd_size + dir, ICHNUSA_OSD_SIZE_COUNT); }
-static void sz_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_OSD_SIZES[cfg->osd_size]); }
+/* SCALA OSD: si ferma ai limiti invece di fare il giro (da 150 % a 50 % sarebbe un salto) */
+static void sz_change(int dir)
+{
+    int v = cfg->osd_scale + dir * ICHNUSA_OSD_SCALE_STEP;
+    if (v >= ICHNUSA_OSD_SCALE_MIN && v <= ICHNUSA_OSD_SCALE_MAX) cfg->osd_scale = v;
+}
+static void sz_text(char *b, int n) { snprintf(b, n, "%d %%", cfg->osd_scale); }
 
 static void rec_change(int dir) { cfg->rec_mode = wrap(cfg->rec_mode + dir, REC_MODE_COUNT); }
 static void rec_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_REC_MODE_NAMES[cfg->rec_mode]); }
@@ -388,7 +393,7 @@ static const menu_item_t link_items[] = {
 static const menu_item_t osd_items[] = {
     {"TRASPARENZA",        tr_change, tr_text, NULL,     -1},
     {"COLORE TESTO",       tc_change, tc_text, tc_color, -1},
-    {"DIMENSIONE",         sz_change, sz_text, NULL,     -1},
+    {"SCALA OSD",          sz_change, sz_text, NULL,     -1},
     {"ELEMENTI VISIBILI",  NULL,      NULL,    NULL,     PAGE_VISIBLE},
     {"POSIZIONE ELEMENTI", NULL,      NULL,    NULL,     PAGE_POSITIONS},
     {"INDIETRO",           NULL,      NULL,    NULL,     -1},

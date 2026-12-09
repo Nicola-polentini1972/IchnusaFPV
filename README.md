@@ -125,7 +125,7 @@ IMPOSTAZIONI
 ├── MODELLI        modello attivo, rinomina, nuovo, elimina, abbina drone (solo sul VRX)
 ├── VIDEO          risoluzione, fps, esposizione max (automatica)
 ├── COLLEGAMENTO   canale, link adattivo, MCS (solo con link adattivo spento), bitrate video (massimo se adattivo)
-├── OSD            trasparenza, colore testo, dimensione
+├── OSD            trasparenza, colore testo, scala OSD (50 ... 150 %)
 │   ├── ELEMENTI VISIBILI   (due pagine: 1/2 riquadri principali, 2/2 il resto)
 │   └── POSIZIONE ELEMENTI
 ├── REGISTRAZIONE  dove (spenta / SD unità aria / VRX / entrambi)
@@ -158,6 +158,15 @@ impostazioni (canale, MCS, OSD, allarmi, registrazione...).
   (coppia di chiavi wfb-ng `gs.key` / `drone.key`) e a riconoscere il drone da solo.
 
 ![Menu MODELLI, RINOMINA e conferma di ELIMINA](docs/modelli.png)
+
+**SCALA OSD** (menu OSD) ingrandisce o rimpicciolisce tutto l'OSD insieme, dal 50 al 150 %
+a passi di 10: scritte, riquadri, barre del segnale, freccia di casa, REC, mirino, orizzonte,
+avvisi al centro e distanza dal bordo dello schermo. Per le scritte si usa il font Montserrat
+più vicino alla misura giusta (da 10 a 48 punti). Se a scala grande il riquadro REC non sta
+più accanto al tempo di volo, si mette da solo in fondo alla sua pila.
+Il vecchio valore `osd_size` (PICCOLO / MEDIO / GRANDE) diventa 80 / 100 / 130 %.
+
+![SCALA OSD a 50 %, 100 % e 150 %](docs/scala-osd.png)
 
 Nel sottomenu **ELEMENTI VISIBILI** si sceglie quali riquadri mostrare, più orizzonte e mirino
 (gli avvisi al centro, come "SEGNALE PERSO", restano sempre attivi).

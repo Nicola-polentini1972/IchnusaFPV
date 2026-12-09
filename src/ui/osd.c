@@ -53,7 +53,7 @@ typedef enum {
     ROLE_STATUS, /* colore di stato (verde/giallo/rosso): non cambia */
 } text_role_t;
 
-/* Grandezza di ogni scritta: il font vero dipende da DIMENSIONE OSD */
+/* Grandezza di ogni scritta: il font vero dipende da SCALA OSD */
 typedef enum {
     SZ_SMALL,  /* titoli, dati secondari  */
     SZ_BODY,   /* valori normali          */
@@ -62,19 +62,41 @@ typedef enum {
     SZ_COUNT
 } text_size_t;
 
-/* [dimensione OSD][grandezza scritta] -> font (devono essere attivi in lv_conf.h) */
-static const lv_font_t *const OSD_FONTS[ICHNUSA_OSD_SIZE_COUNT][SZ_COUNT] = {
-    {&lv_font_montserrat_12, &lv_font_montserrat_16, &lv_font_montserrat_22, &lv_font_montserrat_32}, /* PICCOLO */
-    {&lv_font_montserrat_14, &lv_font_montserrat_20, &lv_font_montserrat_28, &lv_font_montserrat_40}, /* MEDIO   */
-    {&lv_font_montserrat_18, &lv_font_montserrat_26, &lv_font_montserrat_36, &lv_font_montserrat_48}, /* GRANDE  */
-};
-/* spaziature, angoli e barre in percentuale rispetto a MEDIO */
-static const int OSD_SCALE_PCT[ICHNUSA_OSD_SIZE_COUNT] = {80, 100, 130};
+/* misura in pixel di ogni grandezza di scritta a SCALA OSD 100 % */
+static const int32_t BASE_FONT_PX[SZ_COUNT] = {14, 20, 28, 40};
 
+/* font disponibili (devono essere attivi in lv_conf.h), dal più piccolo */
+static const struct { int32_t px; const lv_font_t *font; } FONTS[] = {
+    {10, &lv_font_montserrat_10}, {12, &lv_font_montserrat_12}, {14, &lv_font_montserrat_14},
+    {16, &lv_font_montserrat_16}, {18, &lv_font_montserrat_18}, {20, &lv_font_montserrat_20},
+    {22, &lv_font_montserrat_22}, {24, &lv_font_montserrat_24}, {26, &lv_font_montserrat_26},
+    {28, &lv_font_montserrat_28}, {30, &lv_font_montserrat_30}, {32, &lv_font_montserrat_32},
+    {34, &lv_font_montserrat_34}, {36, &lv_font_montserrat_36}, {38, &lv_font_montserrat_38},
+    {40, &lv_font_montserrat_40}, {42, &lv_font_montserrat_42}, {44, &lv_font_montserrat_44},
+    {48, &lv_font_montserrat_48},
+};
+
+/* tutte le misure dell'OSD (spazi, angoli, barre, mirino...) seguono SCALA OSD */
 static int32_t scaled(int32_t v)
 {
-    return v * OSD_SCALE_PCT[cfg->osd_size] / 100;
+    return (v * cfg->osd_scale + 50) / 100;
 }
+
+/* il font più vicino alla misura giusta per questa grandezza di scritta */
+static const lv_font_t *font_for(text_size_t size)
+{
+    int32_t want = scaled(BASE_FONT_PX[size]);
+    int best = 0;
+    for (int i = 1; i < (int)(sizeof(FONTS) / sizeof(FONTS[0])); i++) {
+        int32_t d = FONTS[i].px - want, bd = FONTS[best].px - want;
+        if ((d < 0 ? -d : d) < (bd < 0 ? -bd : bd)) best = i;
+    }
+    return FONTS[best].font;
+}
+
+#define MAX_ROWS 16
+static lv_obj_t *rows[MAX_ROWS];      /* righe orizzontali: spazio tra le colonne */
+static int row_count;
 
 #define MAX_LABELS 32
 static lv_obj_t *labels[MAX_LABELS];
@@ -82,7 +104,7 @@ static text_role_t label_roles[MAX_LABELS];
 static text_size_t label_sizes[MAX_LABELS];
 static int label_count;
 static int applied_text_color = -1;    /* ultimo colore applicato */
-static int applied_size = -1;          /* ultima dimensione applicata */
+static int applied_scale = -1;         /* ultima SCALA OSD applicata */
 
 /* widget aggiornati a ogni frame */
 static lv_obj_t *rssi_bar[ICHNUSA_ANTENNAS];
@@ -133,7 +155,7 @@ static lv_obj_t *panel_create(lv_obj_t *parent, osd_element_t el)
     lv_obj_set_size(p, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_style_bg_color(p, COL_PANEL, 0);
     lv_obj_set_style_bg_opa(p, LV_OPA_50, 0); /* poi impostata da apply_transparency() */
-    lv_obj_set_style_radius(p, scaled(10), 0);   /* aggiornati da apply_osd_size() */
+    lv_obj_set_style_radius(p, scaled(10), 0);   /* aggiornati da apply_osd_scale() */
     lv_obj_set_style_pad_all(p, scaled(12), 0);
     lv_obj_set_style_pad_row(p, scaled(4), 0);
     lv_obj_set_flex_flow(p, LV_FLEX_FLOW_COLUMN);
@@ -197,7 +219,7 @@ static void outline_event_cb(lv_event_t *e)
 
 static lv_obj_t *label_create(lv_obj_t *parent, text_size_t size, text_role_t role)
 {
-    const lv_font_t *font = OSD_FONTS[cfg->osd_size][size];
+    const lv_font_t *font = font_for(size);
     lv_obj_t *l = lv_label_create(parent);
     lv_obj_add_event_cb(l, outline_event_cb, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
     lv_obj_add_event_cb(l, outline_event_cb, LV_EVENT_REFR_EXT_DRAW_SIZE, NULL);
@@ -221,8 +243,9 @@ static lv_obj_t *row_create(lv_obj_t *parent)
     lv_obj_set_size(r, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(r, 10, 0);
+    lv_obj_set_style_pad_column(r, scaled(10), 0);
     lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    if (row_count < MAX_ROWS) rows[row_count++] = r;
     return r;
 }
 
@@ -413,30 +436,20 @@ static void create_center(lv_obj_t *parent)
     lv_obj_set_pos(horizon, 0, 0);
     lv_obj_set_size(horizon, scr_w, scr_h);
 
-    /* Mirino fisso al centro: due trattini e un punto */
-    static lv_point_precise_t left[2], right[2];
-    int32_t cx = scr_w / 2, cy = scr_h / 2;
-    left[0] = (lv_point_precise_t){cx - 50, cy};
-    left[1] = (lv_point_precise_t){cx - 15, cy};
-    right[0] = (lv_point_precise_t){cx + 15, cy};
-    right[1] = (lv_point_precise_t){cx + 50, cy};
-
+    /* Mirino fisso al centro: due trattini e un punto (misure in apply_crosshair) */
     lv_obj_t *l = line_create(parent, COL_WARN, 4);
     crosshair[0] = l;
     lv_obj_set_pos(l, 0, 0);
     lv_obj_set_size(l, scr_w, scr_h);
-    lv_line_set_points(l, left, 2);
 
     lv_obj_t *r = line_create(parent, COL_WARN, 4);
     crosshair[1] = r;
     lv_obj_set_pos(r, 0, 0);
     lv_obj_set_size(r, scr_w, scr_h);
-    lv_line_set_points(r, right, 2);
 
     lv_obj_t *dot = lv_obj_create(parent);
     crosshair[2] = dot;
     lv_obj_remove_style_all(dot);
-    lv_obj_set_size(dot, 8, 8);
     lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(dot, COL_WARN, 0);
     lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
@@ -447,12 +460,40 @@ static void create_center(lv_obj_t *parent)
     lv_obj_set_style_text_color(warn_lbl, COL_BAD, 0);
     lv_obj_set_style_bg_color(warn_lbl, COL_PANEL, 0);
     lv_obj_set_style_bg_opa(warn_lbl, LV_OPA_60, 0);
-    lv_obj_set_style_pad_hor(warn_lbl, 16, 0);
-    lv_obj_set_style_pad_ver(warn_lbl, 6, 0);
-    lv_obj_set_style_radius(warn_lbl, 8, 0);
-    lv_obj_align(warn_lbl, LV_ALIGN_CENTER, 0, -140);
     lv_obj_add_flag(warn_lbl, LV_OBJ_FLAG_HIDDEN);
+    /* misure di mirino, orizzonte e avvisi: apply_osd_scale() */
 }
+
+/* mirino: lunghezza dei trattini, spessore e punto seguono SCALA OSD */
+static void apply_crosshair(void)
+{
+    static lv_point_precise_t left[2], right[2];
+    int32_t cx = scr_w / 2, cy = scr_h / 2;
+    int32_t outer = scaled(50), inner = scaled(15);
+    int32_t w = scaled(4) < 2 ? 2 : scaled(4);
+    left[0] = (lv_point_precise_t){cx - outer, cy};
+    left[1] = (lv_point_precise_t){cx - inner, cy};
+    right[0] = (lv_point_precise_t){cx + inner, cy};
+    right[1] = (lv_point_precise_t){cx + outer, cy};
+    lv_line_set_points(crosshair[0], left, 2);
+    lv_line_set_points(crosshair[1], right, 2);
+    lv_obj_set_style_line_width(crosshair[0], w, 0);
+    lv_obj_set_style_line_width(crosshair[1], w, 0);
+    int32_t dot = scaled(8) < 4 ? 4 : scaled(8);
+    lv_obj_set_size(crosshair[2], dot, dot);
+    lv_obj_align(crosshair[2], LV_ALIGN_CENTER, 0, 0);
+}
+
+/* avviso al centro (SEGNALE PERSO...): margini, angoli e distanza dal mirino */
+static void apply_warning_box(void)
+{
+    lv_obj_set_style_pad_hor(warn_lbl, scaled(16), 0);
+    lv_obj_set_style_pad_ver(warn_lbl, scaled(6), 0);
+    lv_obj_set_style_radius(warn_lbl, scaled(8), 0);
+    lv_obj_align(warn_lbl, LV_ALIGN_CENTER, 0, -scaled(140));
+}
+
+static void apply_osd_scale(void);
 
 void osd_create(lv_obj_t *parent, const ichnusa_settings_t *settings)
 {
@@ -460,7 +501,6 @@ void osd_create(lv_obj_t *parent, const ichnusa_settings_t *settings)
     text_col = lv_color_hex(ICHNUSA_TEXT_COLORS[cfg->text_color_idx].rgb);
     dim_col = lv_color_mix(text_col, lv_color_black(), 180); /* ~70% di luminosità */
     applied_text_color = cfg->text_color_idx;
-    applied_size = cfg->osd_size;
     lv_display_t *disp = lv_obj_get_display(parent);
     scr_w = lv_display_get_horizontal_resolution(disp);
     scr_h = lv_display_get_vertical_resolution(disp);
@@ -474,6 +514,7 @@ void osd_create(lv_obj_t *parent, const ichnusa_settings_t *settings)
     create_home_panel(parent);
     create_rec_panel(parent);
     create_mode_panel(parent);
+    apply_osd_scale();     /* misure di mirino, orizzonte e avvisi (applied_scale = -1) */
 }
 
 /* ------------------------------------------------------------------------- */
@@ -508,16 +549,22 @@ static void apply_text_color(void)
     lv_obj_set_style_line_color(horizon, text_col, 0);
 }
 
-/* Dimensione OSD: cambia il font di ogni scritta secondo la sua grandezza,
- * e spaziature/angoli dei riquadri e barre RSSI in proporzione. */
-static void apply_osd_size(void)
+/* SCALA OSD: cambia il font di ogni scritta secondo la sua grandezza e, in
+ * proporzione, spaziature e angoli dei riquadri, barre RSSI, mirino, orizzonte,
+ * avvisi e distanze dal bordo. La freccia di casa e il pallino del REC seguono
+ * già da soli la misura del loro testo. */
+static void apply_osd_scale(void)
 {
-    if (cfg->osd_size == applied_size) return;
-    applied_size = cfg->osd_size;
+    if (cfg->osd_scale == applied_scale) return;
+    applied_scale = cfg->osd_scale;
     for (int i = 0; i < label_count; i++) {
-        lv_obj_set_style_text_font(labels[i], OSD_FONTS[applied_size][label_sizes[i]], 0);
+        lv_obj_set_style_text_font(labels[i], font_for(label_sizes[i]), 0);
         lv_obj_refresh_ext_draw_size(labels[i]);
     }
+    for (int i = 0; i < row_count; i++) lv_obj_set_style_pad_column(rows[i], scaled(10), 0);
+    apply_crosshair();
+    apply_warning_box();
+    lv_obj_set_style_line_width(horizon, scaled(3) < 2 ? 2 : scaled(3), 0);
     for (int i = 0; i < panel_count; i++) {
         lv_obj_set_style_radius(panels[i], scaled(10), 0);
         lv_obj_set_style_pad_all(panels[i], scaled(12), 0);
@@ -528,8 +575,8 @@ static void apply_osd_size(void)
 
 /* --- Posizione dei riquadri ------------------------------------------------ */
 
-#define OSD_MARGIN 20   /* distanza dal bordo dello schermo */
-#define OSD_GAP    10   /* spazio tra riquadri impilati     */
+#define OSD_MARGIN scaled(20)   /* distanza dal bordo dello schermo */
+#define OSD_GAP    scaled(10)   /* spazio tra riquadri impilati     */
 
 /* stesso ordine di ICHNUSA_OSD_POS_NAMES in settings.h */
 static const lv_align_t OSD_POS_ALIGN[ICHNUSA_OSD_POS_COUNT] = {
@@ -556,15 +603,55 @@ static bool layout_valid;
 
 /* tiene REC attaccato al tempo volo (chiamata a ogni aggiornamento: la
  * larghezza del tempo volo cambia un poco con le cifre) */
+/* il riquadro REC esce dallo schermo o copre un altro riquadro visibile? */
+static bool rec_collides(void)
+{
+    lv_obj_t *rec = el_panel[OSD_EL_REC];
+    lv_obj_update_layout(rec);
+    lv_area_t r;
+    lv_obj_get_coords(rec, &r);
+    if (r.x1 < 0 || r.y1 < 0 || r.x2 >= scr_w || r.y2 >= scr_h) return true;
+    for (int e = 0; e < OSD_EL_COUNT; e++) {
+        if (e == OSD_EL_REC || lv_obj_has_flag(el_panel[e], LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t o;
+        lv_obj_get_coords(el_panel[e], &o);
+        if (r.x1 <= o.x2 && o.x1 <= r.x2 && r.y1 <= o.y2 && o.y1 <= r.y2) return true;
+    }
+    return false;
+}
+
+/* REC accanto al tempo di volo: a sinistra (a destra se il tempo di volo è sul
+ * bordo sinistro). Se lì non c'è posto (es. SCALA OSD grande) prova l'altro
+ * lato, e se non c'è nemmeno lì si mette in fondo alla pila del tempo di volo. */
 static void place_rec_beside(void)
 {
     if (!rec_beside() || lv_obj_has_flag(el_panel[OSD_EL_REC], LV_OBJ_FLAG_HIDDEN)) return;
+    lv_obj_t *rec = el_panel[OSD_EL_REC], *flight = el_panel[OSD_EL_FLIGHT];
     int pos = cfg->osd_pos[OSD_EL_FLIGHT];
     bool on_left_edge = (pos == POS_TOP_LEFT || pos == POS_LEFT || pos == POS_BOTTOM_LEFT);
-    if (on_left_edge)
-        lv_obj_align_to(el_panel[OSD_EL_REC], el_panel[OSD_EL_FLIGHT], LV_ALIGN_OUT_RIGHT_MID, OSD_GAP, 0);
-    else
-        lv_obj_align_to(el_panel[OSD_EL_REC], el_panel[OSD_EL_FLIGHT], LV_ALIGN_OUT_LEFT_MID, -OSD_GAP, 0);
+    for (int side = 0; side < 2; side++) {
+        bool right = on_left_edge ? side == 0 : side == 1;
+        if (right) lv_obj_align_to(rec, flight, LV_ALIGN_OUT_RIGHT_MID, OSD_GAP, 0);
+        else lv_obj_align_to(rec, flight, LV_ALIGN_OUT_LEFT_MID, -OSD_GAP, 0);
+        if (!rec_collides()) return;
+    }
+
+    /* in fondo alla pila: sotto l'ultimo riquadro (sopra il primo se la pila è in basso) */
+    bool bottom = pos >= POS_BOTTOM_LEFT;
+    lv_obj_t *end = flight;
+    lv_area_t ea;
+    lv_obj_get_coords(end, &ea);
+    for (int e = 0; e < OSD_EL_COUNT; e++) {
+        if (e == OSD_EL_REC || cfg->osd_pos[e] != pos || lv_obj_has_flag(el_panel[e], LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t a;
+        lv_obj_get_coords(el_panel[e], &a);
+        if (bottom ? a.y1 < ea.y1 : a.y2 > ea.y2) { end = el_panel[e]; ea = a; }
+    }
+    lv_align_t al = bottom ? LV_ALIGN_OUT_TOP_MID : LV_ALIGN_OUT_BOTTOM_MID;
+    if (on_left_edge) al = bottom ? LV_ALIGN_OUT_TOP_LEFT : LV_ALIGN_OUT_BOTTOM_LEFT;
+    else if (pos == POS_TOP_RIGHT || pos == POS_RIGHT || pos == POS_BOTTOM_RIGHT)
+        al = bottom ? LV_ALIGN_OUT_TOP_RIGHT : LV_ALIGN_OUT_BOTTOM_RIGHT;
+    lv_obj_align_to(rec, end, al, 0, bottom ? -OSD_GAP : OSD_GAP);
 }
 
 static void apply_positions(void)
@@ -575,7 +662,7 @@ static void apply_positions(void)
         key.pos[e] = cfg->osd_pos[e];
         key.hidden[e] = lv_obj_has_flag(el_panel[e], LV_OBJ_FLAG_HIDDEN);
     }
-    key.size = cfg->osd_size;
+    key.size = cfg->osd_scale;
     key.rec_parts[0] = !lv_obj_has_flag(rec_row, LV_OBJ_FLAG_HIDDEN);
     key.rec_parts[1] = !lv_obj_has_flag(mic_lbl, LV_OBJ_FLAG_HIDDEN);
     if (layout_valid && memcmp(&key, &applied_layout, sizeof(key)) == 0) return;
@@ -641,7 +728,7 @@ static void update_horizon(const ichnusa_data_t *d)
     lv_obj_remove_flag(horizon, LV_OBJ_FLAG_HIDDEN);
 
     const float px_per_deg = 6.0f;   /* quanto si sposta la linea per grado di pitch */
-    const float half_len = 220.0f;   /* metà lunghezza della linea                   */
+    const float half_len = (float)scaled(220);   /* metà lunghezza della linea (segue SCALA OSD) */
     float a = d->roll_deg * 3.14159265f / 180.0f;
     float cx = (float)scr_w / 2.0f;
     float cy = (float)scr_h / 2.0f + d->pitch_deg * px_per_deg;
@@ -773,7 +860,7 @@ void osd_update(const ichnusa_data_t *d)
 
     apply_transparency();
     apply_text_color();
-    apply_osd_size();
+    apply_osd_scale();
     apply_positions();
     lv_obj_update_layout(lv_obj_get_parent(el_panel[0]));
     place_rec_beside();
