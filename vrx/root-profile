@@ -1,0 +1,24 @@
+# ~/.profile: executed by Bourne-compatible login shells.
+
+if [ "$BASH" ]; then
+  if [ -f ~/.bashrc ]; then
+    . ~/.bashrc
+  fi
+fi
+
+mesg n 2> /dev/null || true
+
+PATH="/usr/sbin:/usr/local/sbin:$PATH"
+
+# Ichnusa: scelta del sistema all'avvio (vedi: ichnusa-mode)
+MODE=$(cat /etc/ichnusa/mode 2>/dev/null || echo ruby)
+
+if [ "$MODE" = "wfbng" ]; then
+  echo "Launching wfb-ng..."
+  /usr/local/bin/ichnusa-wfbng-start
+else
+  echo "Launching Ruby..."
+  cd /home/radxa/ruby
+  ./ruby_start
+  echo "Launching Ruby complete."
+fi

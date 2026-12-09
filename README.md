@@ -238,6 +238,41 @@ Con questa direzione l'air unit non viene modificata. Sul VRX lo spazio è abbon
 si può tenere Ruby (o l'interfaccia originale) e scegliere all'avvio quale interfaccia lanciare.
 Air unit e VRX devono comunque usare lo stesso sistema (OpenIPC o Ruby) per avere il link.
 
+### Stato reale (dicembre 2026)
+
+Il VRX è un **Radxa ZERO 3** (RK3566, 1 GB RAM, eMMC 29 GB) con Debian 11 e Ruby FPV,
+con due radio RTL8812EU. Accanto a Ruby sono installati, compilati direttamente sul VRX:
+
+| Programma | Versione | Dove |
+|---|---|---|
+| wfb-ng (ricevitore) | 26.11 | servizio `wifibroadcast@gs`, spento finché non si sceglie wfb-ng |
+| PixelPilot_rk (video) | 1.3 | `/usr/local/bin/pixelpilot` |
+
+Le chiavi wfb-ng (`/etc/gs.key` sul VRX, `drone.key` per l'unità aria) sono state generate sul VRX.
+Una copia è sul PC in `backup/`, che non va su GitHub.
+
+La cartella [vrx/](vrx/) contiene i file installati sul VRX:
+
+| File | Sul VRX | A cosa serve |
+|---|---|---|
+| `ichnusa-mode` | `/usr/local/bin/` | sceglie il sistema all'avvio |
+| `ichnusa-wfbng-start` | `/usr/local/bin/` | avvia wfb-ng e PixelPilot |
+| `root-profile` | `/root/.profile` | all'accensione lancia Ruby o wfb-ng secondo la scelta |
+| `wifibroadcast.cfg` | `/etc/` | canale (161) e destinazioni di video e telemetria |
+
+Per cambiare sistema, dal VRX:
+
+```
+ichnusa-mode          # mostra la scelta attuale
+ichnusa-mode wfbng    # al prossimo avvio: wfb-ng + PixelPilot
+ichnusa-mode ruby     # al prossimo avvio: Ruby FPV
+sudo reboot
+```
+
+Il VRX non ha una batteria per l'orologio: la sincronizzazione dell'ora da Internet (NTP)
+è stata attivata, altrimenti i download da HTTPS falliscono. Debian 11 non è più supportato:
+i pacchetti vengono da `archive.debian.org`.
+
 ## Note legali
 
 In Italia/UE la banda 5,8 GHz per uso libero ha limiti di potenza (SRD, 25 mW EIRP).

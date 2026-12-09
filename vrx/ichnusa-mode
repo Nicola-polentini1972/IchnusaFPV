@@ -1,0 +1,21 @@
+#!/bin/sh
+# ichnusa-mode: sceglie quale sistema parte all'accensione del VRX.
+#   ichnusa-mode          mostra la scelta attuale
+#   ichnusa-mode ruby     al prossimo avvio parte Ruby FPV
+#   ichnusa-mode wfbng    al prossimo avvio parte wfb-ng + PixelPilot
+CONF=/etc/ichnusa/mode
+
+case "$1" in
+  ruby|wfbng)
+    sudo mkdir -p /etc/ichnusa
+    echo "$1" | sudo tee "$CONF" >/dev/null
+    echo "Al prossimo avvio parte: $1  (riavvia con: sudo reboot)"
+    ;;
+  "")
+    cat "$CONF" 2>/dev/null || echo ruby
+    ;;
+  *)
+    echo "uso: ichnusa-mode [ruby|wfbng]"
+    exit 1
+    ;;
+esac

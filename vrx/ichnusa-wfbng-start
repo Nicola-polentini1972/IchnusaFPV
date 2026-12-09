@@ -1,0 +1,13 @@
+#!/bin/sh
+# Avvia il ricevitore wfb-ng e il video (PixelPilot) al posto di Ruby.
+# Viene lanciato da /root/.profile sulla console tty1 quando ichnusa-mode = wfbng.
+
+systemctl start wifibroadcast@gs
+
+# PixelPilot riceve il video da wfb-ng su UDP 5600 e lo mostra sull'HDMI.
+# Se si chiude, ripartiamo dopo 2 secondi.
+while true; do
+  /usr/local/bin/pixelpilot --codec auto --osd --osd-config /etc/pixelpilot-osd.json
+  echo "PixelPilot si e' chiuso, riparto tra 2 secondi..."
+  sleep 2
+done
