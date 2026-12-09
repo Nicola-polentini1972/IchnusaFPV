@@ -12,7 +12,7 @@
  *   IMPOSTAZIONI
  *     MODELLI        un profilo per drone: scegli, rinomina, nuovo, elimina
  *     VIDEO          risoluzione, fps, esposizione
- *     COLLEGAMENTO   canale, potenza (mW), link adattivo, MCS (solo senza link adattivo), bitrate
+ *     COLLEGAMENTO   canale, potenza (mW), modalità pit, link adattivo, MCS (solo senza link adattivo), bitrate
  *     OSD            trasparenza, colore, dimensione,
  *                    ELEMENTI VISIBILI, POSIZIONE ELEMENTI
  *     REGISTRAZIONE  SD unità aria / VRX / entrambi
@@ -106,6 +106,10 @@ static void pwr_text(char *b, int n)
     snprintf(b, n, "%s%d mW%s", cfg->adaptive_link ? "MAX " : "", mw,
              mw > ICHNUSA_TXPOWER_LEGAL_MW ? "  !" : "");
 }
+
+/* modalità pit: potenza minima con i motori disarmati */
+static void pit_change(int dir) { (void)dir; cfg->pit_mode = !cfg->pit_mode; }
+static void pit_text(char *b, int n) { snprintf(b, n, "%s", cfg->pit_mode ? "SI" : "NO"); }
 
 static void al_change(int dir) { (void)dir; cfg->adaptive_link = !cfg->adaptive_link; }
 static void al_text(char *b, int n) { snprintf(b, n, "%s", cfg->adaptive_link ? "SI" : "NO"); }
@@ -402,6 +406,7 @@ static const menu_item_t video_items[] = {
 static const menu_item_t link_items[] = {
     {"CANALE",          ch_change,  ch_text,  NULL, -1},
     {"POTENZA",         pwr_change, pwr_text, NULL, -1},
+    {"MODALITA PIT",    pit_change, pit_text, NULL, -1},
     {"LINK ADATTIVO",   al_change,  al_text,  NULL, -1},
     {"MCS",             mcs_change, mcs_text, NULL, -1},
     {"BITRATE VIDEO",   br_change,  br_text,  NULL, -1},

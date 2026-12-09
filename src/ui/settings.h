@@ -46,6 +46,7 @@ typedef struct {
     bool adaptive_link;    /* link adattivo OpenIPC: bitrate/MCS automatici, il bitrate è un massimo */
     int  mcs;              /* MCS fisso, 0 ... ICHNUSA_MCS_MAX: usato solo con il link adattivo spento */
     int  txpower_idx;      /* potenza di uscita dell'air unit, indice in ICHNUSA_TXPOWERS_MW */
+    bool pit_mode;         /* MODALITA PIT: potenza minima finché i motori non sono armati */
     bool mic_enabled;      /* audio del microfono aria nelle registrazioni */
     int  mic_volume;       /* volume microfono, 0 ... 100 %       */
     bool audio_hdmi;       /* audio ricevuto anche sull'uscita HDMI del VRX */

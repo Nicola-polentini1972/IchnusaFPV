@@ -58,6 +58,7 @@ void data_source_update(ichnusa_data_t *d, uint32_t now_ms)
     if (fade > 0.7f) d->pkts_lost += (uint32_t)(fade * 5.0f);
 
     /* --- Volo: armato dopo 3 s --- */
+    d->fc_ok = true;
     d->armed = t > 3.0f;
     d->flight_time_s = d->armed ? (uint32_t)(t - 3.0f) : 0;
 

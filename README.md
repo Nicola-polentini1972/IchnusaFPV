@@ -128,7 +128,7 @@ Struttura del menu:
 IMPOSTAZIONI
 ├── MODELLI        modello attivo, rinomina, nuovo, elimina, abbina drone (solo sul VRX)
 ├── VIDEO          risoluzione, fps, esposizione max (automatica)
-├── COLLEGAMENTO   canale, potenza in mW, link adattivo, MCS (solo con link adattivo spento), bitrate video (massimo se adattivo)
+├── COLLEGAMENTO   canale, potenza in mW, modalità pit, link adattivo, MCS (solo con link adattivo spento), bitrate video (massimo se adattivo)
 ├── OSD            trasparenza, colore testo, scala OSD (50 ... 150 %)
 │   ├── ELEMENTI VISIBILI   (due pagine: 1/2 riquadri principali, 2/2 il resto)
 │   └── POSIZIONE ELEMENTI
@@ -233,6 +233,14 @@ schermo. Più riquadri nello stesso punto vengono impilati.
       `/etc/wfb.yaml` per la radio RTL8812EU del WiFiLink, e l'invio all'air unit.
 
       ![Potenza di uscita in mW nel menu COLLEGAMENTO](docs/potenza.png)
+- [ ] **Modalità PIT** (COLLEGAMENTO → MODALITA PIT, predefinita SI, salvata per modello come
+      `pit_mode=`): con i motori disarmati la radio va alla potenza minima, per non disturbare
+      ai box; appena il FC dice ARMATO torna alla potenza scelta. Nell'OSD, sotto le statistiche,
+      compare in giallo "PIT - POTENZA MINIMA", altrimenti "POTENZA 25 mW". Se la telemetria del
+      FC si perde resta l'ultimo stato conosciuto, così in volo la potenza non crolla mai.
+      Calcolo in `src/ui/link_power.c`. Manca: l'invio all'air unit insieme alla potenza.
+
+      ![Modalità PIT: potenza minima con i motori disarmati](docs/pit.png)
 - [ ] **Link adattivo di OpenIPC** (alink): con il link adattivo attivo bitrate, MCS e potenza
       cambiano da soli in base al segnale, quindi BITRATE VIDEO nel menu diventa un limite
       massimo e non un valore fisso. Già fatto nell'interfaccia: voce LINK ADATTIVO in

@@ -13,6 +13,7 @@
  * quindi nei testi a schermo niente lettere accentate.
  */
 #include "ui/osd.h"
+#include "ui/link_power.h"
 #include "data/fc_modes.h"
 
 #include <math.h>
@@ -121,7 +122,7 @@ static bool rec_beside(void)
 {
     return cfg->osd_pos[OSD_EL_REC] == cfg->osd_pos[OSD_EL_FLIGHT] && cfg->show_el[OSD_EL_FLIGHT];
 }
-static lv_obj_t *bitrate_lbl, *mcs_lbl, *channel_lbl, *pkts_lbl;
+static lv_obj_t *bitrate_lbl, *mcs_lbl, *channel_lbl, *pkts_lbl, *power_lbl;
 static lv_obj_t *volt_lbl, *cell_lbl, *amp_lbl;
 static lv_obj_t *alt_lbl, *spd_lbl, *gps_lbl;
 static lv_obj_t *home_lbl, *home_arrow_box, *home_arrow_head, *home_arrow_shaft;
@@ -303,6 +304,7 @@ static void create_stats_panel(lv_obj_t *parent)
     mcs_lbl = label_create(stats_panel, SZ_SMALL, ROLE_DIM);
     channel_lbl = label_create(stats_panel, SZ_SMALL, ROLE_DIM);
     pkts_lbl = label_create(stats_panel, SZ_SMALL, ROLE_DIM);
+    power_lbl = label_create(stats_panel, SZ_SMALL, ROLE_STATUS);
 }
 
 static void create_flight_panel(lv_obj_t *parent)
@@ -822,6 +824,12 @@ void osd_update(const ichnusa_data_t *d)
     label_printf(pkts_lbl, "FEC %lu   PERSI %lu",
                  (unsigned long)d->pkts_fec_recovered, (unsigned long)d->pkts_lost);
     lv_obj_set_style_text_color(pkts_lbl, d->pkts_lost > 0 ? COL_WARN : COL_DIM, 0);
+    /* potenza: in modalita' pit (motori disarmati) e' al minimo, in giallo */
+    bool pit;
+    int mw = link_power_target_mw(cfg, d, &pit);
+    if (pit) label_printf(power_lbl, "PIT  -  POTENZA MINIMA");
+    else label_printf(power_lbl, "POTENZA %s%d mW", cfg->adaptive_link ? "MAX " : "", mw);
+    lv_obj_set_style_text_color(power_lbl, pit ? COL_WARN : COL_DIM, 0);
 
     /* --- volo --- */
     label_printf(time_lbl, "%02lu:%02lu",
