@@ -34,6 +34,7 @@ add_library(ichnusa_ui STATIC
     src/ui/models.c
     src/ui/link_power.c
     src/ui/air_settings.c
+    src/ui/osd_log.c
     src/data/fake_source.c
     src/data/fc_modes.c)
 target_include_directories(ichnusa_ui PUBLIC src)
@@ -49,6 +50,11 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/logo_img.c)
     target_sources(ichnusa_ui PRIVATE src/ui/logo_img.c)
     target_compile_definitions(ichnusa_ui PRIVATE ICHNUSA_HAS_LOGO)
 endif()
+
+# --- OSD per la post produzione ---------------------------------------------
+# ridisegna l'OSD di una registrazione come video trasparente (serve ffmpeg)
+add_executable(ichnusa-osd-render tools/osd_render.c)
+target_link_libraries(ichnusa-osd-render PRIVATE ichnusa_ui)
 
 # --- Simulatore -------------------------------------------------------------
 add_executable(ichnusa-sim sim/main.c)

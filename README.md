@@ -179,6 +179,28 @@ Nel sottomenu **POSIZIONE ELEMENTI** ogni riquadro dell'OSD (segnale, tempo di v
 bitrate e canale, batteria, navigazione, casa, REC e MIC, modo volo) si sposta in uno degli 8 punti sul bordo dello
 schermo. Più riquadri nello stesso punto vengono impilati.
 
+## OSD per la post produzione
+
+Mentre si registra (sul VRX o sulla SD dell'unità aria) il VRX salva in
+`/home/radxa/Video`, con lo stesso nome del video del VRX:
+
+- `ichnusa_AAAA-MM-GG_hh-mm-ss.osd.csv`: i dati dell'OSD 10 volte al secondo
+  (si apre anche con un foglio di calcolo);
+- `ichnusa_AAAA-MM-GG_hh-mm-ss.osd.conf`: le impostazioni dell'OSD in quel momento.
+
+Sul PC `ichnusa-osd-render` (nella cartella `build`, serve ffmpeg) ridisegna lo
+stesso OSD come video **trasparente** (ProRes 4444 con alfa, `.osd.mov`):
+
+```powershell
+./build/ichnusa-osd-render.exe ichnusa_2026-12-09_21-03-12.osd.csv
+```
+
+Opzioni: `--fps 60`, `--size 1920x1080`, `--out FILE.mov`, `--start S` (salta i
+primi S secondi). Nel montaggio (DaVinci Resolve, Premiere, Final Cut) il `.mov`
+va sulla traccia sopra il video, allineato all'inizio; con il video della SD
+aria può servire spostarlo di qualche frazione di secondo. Il `.mov` è grande
+(circa 13 MB al secondo): si può cancellare dopo il montaggio.
+
 ## Roadmap
 
 ### Fase 0 – Sicurezza e informazioni

@@ -31,4 +31,7 @@ const ichnusa_settings_t *ui_settings(void);
 /* Rimette il canale scelto prima (cambio canale non riuscito) e salva */
 void ui_revert_channel(int channel_idx);
 
+/* Solo l'OSD con queste impostazioni, per ridisegnare una registrazione */
+void ui_init_playback(const ichnusa_settings_t *s);
+
 #endif /* ICHNUSA_UI_H */

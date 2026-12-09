@@ -191,6 +191,14 @@ void ui_init(const char *path)
     lv_group_focus_obj(input);
 }
 
+/* Solo l'OSD, con impostazioni date (niente menu, modelli o file): serve al
+ * programma che ridisegna l'OSD di una registrazione (tools/osd_render.c) */
+void ui_init_playback(const ichnusa_settings_t *s)
+{
+    settings = *s;
+    osd_create(lv_screen_active(), &settings);
+}
+
 lv_group_t *ui_input_group(void)
 {
     return group;

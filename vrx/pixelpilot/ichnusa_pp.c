@@ -22,6 +22,7 @@
 #include "data/air_source.h"
 #include "ui/air_settings.h"
 #include "ui/menu.h"
+#include "ui/osd_log.h"
 
 #include <gpiod.h>
 #include <glob.h>
@@ -235,6 +236,23 @@ static void update_vrx_record(const ichnusa_settings_t *cfg)
     if (want != (dvr_enabled != 0)) raise(SIGUSR1);   /* il gestore cambia dvr_enabled subito */
 }
 
+/* --- file OSD per la post produzione --------------------------------------
+ * Mentre si registra (VRX o SD dell'unità aria) salva i dati dell'OSD accanto
+ * ai video del VRX: sul PC tools/osd_render.c li ridisegna come video
+ * trasparente. Cartella: ICHNUSA_OSD_DIR, altrimenti /home/radxa/Video. */
+static void update_osd_log(const ichnusa_settings_t *cfg)
+{
+    static const char *dir;
+    if (!dir) {
+        dir = getenv("ICHNUSA_OSD_DIR");
+        if (!dir || !*dir) dir = "/home/radxa/Video";
+    }
+    bool rec = (ichnusa_rec_vrx(cfg) || ichnusa_rec_air(cfg)) && ichnusa_rec_active(cfg, data.armed);
+    osd_log_update(cfg, &data, rec, lv_tick_get(), dir,
+                   lv_display_get_horizontal_resolution(NULL),
+                   lv_display_get_vertical_resolution(NULL));
+}
+
 /* --- canale radio ---------------------------------------------------------
  * Cambio in tre passi, con ritorno automatico:
  *  1. il canale nuovo va nella riga di stato: l'unità aria lo riceve e cambia;
@@ -349,6 +367,7 @@ static void data_timer_cb(lv_timer_t *t)
     air_source_set_state(line);
 
     update_vrx_record(ui_settings());
+    update_osd_log(ui_settings());
     update_channel(ui_settings(), menu_is_open());
     update_audio_hdmi(ui_settings(), menu_is_open());
 }
