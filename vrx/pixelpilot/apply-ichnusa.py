@@ -43,6 +43,7 @@ def cmake(text):
     file(GLOB ICHNUSA_UI_SRC ${ICHNUSA_DIR}/src/ui/*.c)
     target_sources(${PROJECT_NAME} PRIVATE ${ICHNUSA_UI_SRC}
         ${ICHNUSA_DIR}/src/data/wfb_source.c
+        ${ICHNUSA_DIR}/src/data/fc_source.c
         ${ICHNUSA_DIR}/src/data/fc_modes.c
         ${ICHNUSA_DIR}/vrx/pixelpilot/ichnusa_pp.c)
     target_include_directories(${PROJECT_NAME} PRIVATE ${ICHNUSA_DIR}/src ${ICHNUSA_DIR}/vrx/pixelpilot)

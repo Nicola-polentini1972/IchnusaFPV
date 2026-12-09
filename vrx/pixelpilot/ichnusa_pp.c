@@ -18,6 +18,7 @@
 
 #include "ui/ui.h"
 #include "data/ichnusa_data.h"
+#include "data/fc_source.h"
 
 #include <gpiod.h>
 #include <glob.h>
@@ -218,13 +219,15 @@ static ichnusa_data_t data;
 static void data_timer_cb(lv_timer_t *t)
 {
     (void)t;
-    data_source_update(&data, lv_tick_get());
+    data_source_update(&data, lv_tick_get());   /* link radio (wfb-ng) */
+    fc_source_update(&data);                     /* flight controller   */
     ui_update(&data);
 }
 
 void ichnusa_pp_start(const char *config_path)
 {
     data_source_init();
+    fc_source_init();
 
     ui_init(config_path);
     ui_show_splash(2500);

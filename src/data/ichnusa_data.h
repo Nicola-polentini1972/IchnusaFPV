@@ -26,6 +26,9 @@ typedef struct {
     uint32_t pkts_lost;                    /* pacchetti persi definitivamente   */
 
     /* --- flight controller (MSP / MAVLink) --- */
+    bool     fc_ok;                        /* arriva telemetria dal FC?          */
+    char     fc_variant[8];                /* "INAV", "BTFL", "ARDU"...          */
+    char     craft_name[17];               /* nome del drone impostato nel FC    */
     bool     armed;
     float    bat_voltage;                  /* tensione totale, V                */
     uint8_t  bat_cells;                    /* numero celle (es. 4 = 4S)         */

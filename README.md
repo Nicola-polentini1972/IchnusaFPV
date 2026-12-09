@@ -4,10 +4,10 @@ Interfaccia grafica propria (OSD, menu, statistiche) per il ricevitore **RunCam 
 su base **OpenIPC**. L'air unit **RunCam WiFiLink 2** resta con il firmware OpenIPC originale:
 radio, video e FEC sono quelli già collaudati, noi scriviamo solo quello che si vede a schermo.
 
-**Versione attuale: 1.5.0**
+**Versione attuale: 1.6.0**
 
 La versione compare in basso nella schermata di avvio e nel menu. Si cambia in un solo
-posto, la riga `project(ichnusa_ui VERSION 1.5.0 LANGUAGES C)` in `CMakeLists.txt`, poi si
+posto, la riga `project(ichnusa_ui VERSION 1.6.0 LANGUAGES C)` in `CMakeLists.txt`, poi si
 ricompila. Ricordarsi di aggiornare anche il numero qui sopra.
 
 Regola per il numero MAGGIORE.MINORE.CORREZIONE:
@@ -195,7 +195,8 @@ schermo. Più riquadri nello stesso punto vengono impilati.
 
 ### Fase 2 – Dati veri
 - [x] Leggere le statistiche di wfb-ng sul VRX (`src/data/wfb_source.c`)
-- [ ] Leggere la telemetria MSP/MAVLink del flight controller. **Deve funzionare con tutti e tre:**
+- [x] Leggere la telemetria MSP/MAVLink del flight controller (`src/data/fc_source.c`; provato con INAV,
+      Betaflight e ArduCopter ancora da provare su un drone vero). **Deve funzionare con tutti e tre:**
 
       | Flight controller | Protocollo | Note |
       |---|---|---|
@@ -262,7 +263,7 @@ La cartella [vrx/](vrx/) contiene i file installati sul VRX:
 | `ichnusa-mode` | `/usr/local/bin/` | sceglie il sistema all'avvio |
 | `ichnusa-wfbng-start` | `/usr/local/bin/` | avvia wfb-ng e PixelPilot |
 | `root-profile` | `/root/.profile` | all'accensione lancia Ruby o wfb-ng secondo la scelta |
-| `wifibroadcast.cfg` | `/etc/` | canale (161) e destinazioni di video e telemetria |
+| `wifibroadcast.cfg` | `/etc/` | canale (161), video verso PixelPilot, telemetria del FC sulla porta 14560 |
 
 Per cambiare sistema, dal VRX:
 
@@ -288,7 +289,7 @@ Compilazione (sul VRX, un file alla volta: con 1 GB di RAM `-j4` lo blocca):
 ```
 python3 ~/ichnusa/vrx/pixelpilot/apply-ichnusa.py ~/PixelPilot_rk
 cd ~/PixelPilot_rk
-cmake -B build-ichnusa -DCMAKE_BUILD_TYPE=Release -DICHNUSA_DIR=$HOME/ichnusa -DICHNUSA_VERSION=1.5.0
+cmake -B build-ichnusa -DCMAKE_BUILD_TYPE=Release -DICHNUSA_DIR=$HOME/ichnusa -DICHNUSA_VERSION=1.6.0
 cmake --build build-ichnusa -j1
 sudo install -m 755 build-ichnusa/pixelpilot /usr/local/bin/pixelpilot-ichnusa
 ```
@@ -301,8 +302,30 @@ sudo install -m 755 build-ichnusa/pixelpilot /usr/local/bin/pixelpilot-ichnusa
 
 Le impostazioni e i modelli sono in `/etc/ichnusa/`. Per tornare all'OSD originale di
 PixelPilot: `echo pixelpilot | sudo tee /etc/ichnusa/ui` e riavviare.
-Per ora i dati del flight controller (batteria, GPS, modi di volo) sono a zero:
-la telemetria è il prossimo passo.
+#### Telemetria del flight controller
+
+```
+ FC ──seriale ttyS2──► mavfwd (unità aria, -a 0: byte così come sono) ──wfb-ng──►
+ VRX: wfb-server, servizio "udp_proxy" in ascolto su 127.0.0.1:14560 ◄──► fc_source.c
+```
+
+- **INAV / Betaflight (MSP):** l'interfaccia chiede i dati 10 volte al secondo in formato
+  **MSPv2** (INAV risponde solo a MSPv2): nome del drone, batteria, assetto, altitudine, GPS,
+  casa, modi di volo (dai nomi dei box attivi: ANGLE, HORIZON, NAV RTH...).
+- **ArduCopter (MAVLink):** nessuna richiesta, ArduPilot manda da solo HEARTBEAT, SYS_STATUS,
+  ATTITUDE, GLOBAL_POSITION_INT... Il protocollo si riconosce dai pacchetti che arrivano.
+
+Sull'unità aria il router della telemetria è passato da **msposd** (manda solo alcuni messaggi,
+in una direzione) a **mavfwd** in modo grezzo:
+
+| File sull'unità aria | Modifica | Copia dell'originale |
+|---|---|---|
+| `/etc/wfb.yaml` | `router: mavfwd` | `/etc/wfb.yaml.prima-di-ichnusa` |
+| `/usr/bin/wifibroadcast` | `mavfwd ... -a 0` (invece di `-a 15`) | `/root/wifibroadcast.prima-di-ichnusa` |
+
+Sul VRX wfb-ng deve passare la telemetria senza toccarla: il servizio `mavlink` di wfb-ng
+scarterebbe tutto ciò che non è MAVLink (quindi MSP). Per questo `vrx/wifibroadcast.cfg`
+ridefinisce il profilo `gs` con `udp_proxy`.
 
 Il VRX non ha una batteria per l'orologio: la sincronizzazione dell'ora da Internet (NTP)
 è stata attivata, altrimenti i download da HTTPS falliscono. Debian 11 non è più supportato:
