@@ -6,3 +6,4 @@ ichnusa.model*.conf
 *.conf.tmp
 ichnusa.conf.tmp
 backup/
+prove/

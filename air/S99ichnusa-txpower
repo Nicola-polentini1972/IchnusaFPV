@@ -15,6 +15,23 @@ case "$1" in
         sed -i 's/^allow_set_power=1/allow_set_power=0/' /etc/alink.conf
         nc -ll -p 5611 -e /usr/bin/ichnusa-cmd >/dev/null 2>&1 &
         echo $! > "$PIDFILE_CMD"
+        # Con la registrazione SD abilitata majestic registra appena parte: in
+        # pausa subito, senza aspettare il VRX (decide lui quando registrare)
+        if [ "$(cli -g .records.enabled)" = true ]; then
+            (
+                i=0
+                while [ $i -lt 60 ]; do
+                    curl -s -m2 -X POST http://localhost/api/v1/records/standdown 2>/dev/null \
+                        | grep -q '"stoodDown":true' && break
+                    sleep 1; i=$((i + 1))
+                done
+                logger -t ichnusa "accensione: registrazione SD in pausa (dopo $i s)"
+                # majestic parte prima di questo script: i secondi già registrati
+                # finiscono in un file corto. Si cancellano solo i file che
+                # QUESTO majestic ha scritto prima della pausa (dal suo registro)
+                /usr/bin/ichnusa-cmd drop-boot-files
+            ) &
+        fi
         ;;
     stop)
         for f in "$PIDFILE" "$PIDFILE_CMD"; do

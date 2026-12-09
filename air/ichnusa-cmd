@@ -52,7 +52,7 @@ init_state() {
     mark power $(( ${t:-40} * 50 ))
     mark mcs "$(wifibroadcast cli -g .broadcast.mcs_index)"
     grep -q '^alink_drone' /etc/rc.local && mark alink 1 || mark alink 0
-    mark rec 1               # majestic non è in pausa
+    mark rec ""              # non si sa: S99ichnusa-txpower la mette in pausa all'accensione
     mark pit_on 0
     mark ch "$(wifibroadcast cli -g .wireless.channel)"
     mark init 1
@@ -82,6 +82,30 @@ lock() {
 }
 unlock() { read -r p 2>/dev/null < "$ST/lock/pid"; [ "$p" = $$ ] && rm -rf "$ST/lock"; }
 trap 'pit_off; unlock; exit 0' EXIT INT TERM HUP
+
+# pausa della registrazione SD; vero se majestic l'ha accettata
+rec_pause() {
+    curl -s -m2 -X POST http://localhost/api/v1/records/standdown 2>/dev/null | grep -q '"stoodDown":true'
+}
+
+# Majestic appena partito registra subito (prima che arrivi la pausa): cancella
+# i file che QUESTO processo majestic ha scritto, letti dal suo registro
+# ("Recording to: FILE"). Da chiamare solo subito dopo la pausa, quando nessuno
+# ha chiesto di registrare. Solo .mp4 sotto 100 MB (qualche secondo).
+drop_boot_files() {
+    pid=$(pidof majestic) || return
+    # elenco preso subito: un file aperto dopo (registrazione voluta) non c'è
+    files=$(logread | grep "majestic\[$pid\]: Recording to: " | sed 's/.*Recording to: //')
+    sleep 2                                    # majestic chiude il file
+    for f in $files; do
+        case "$f" in /mnt/*.mp4) ;; *) continue ;; esac
+        [ -f "$f" ] || continue
+        s=$(wc -c < "$f")
+        [ "$s" -lt 100000000 ] || continue
+        rm -f "$f" && log "cancellato $f ($s byte, registrato prima della pausa)"
+    done
+}
+if [ "$1" = drop-boot-files ]; then drop_boot_files; exit 0; fi
 
 # --- video ---
 # secondo flusso per la SD: acceso solo se si registra sull'unità aria
@@ -113,8 +137,20 @@ apply_video() {
     set_video1 "$recair"
     /etc/init.d/S95majestic restart >/dev/null 2>&1
     log "video: $size $fps fps, esposizione max $exp ms, flusso SD $recair a $recbr kbps (camera riavviata)"
-    # con due flussi majestic può metterci più di 10 s a ripartire
-    i=0; while [ $i -lt 20 ] && ! pidof majestic >/dev/null; do sleep 1; i=$((i + 1)); done
+    # con due flussi majestic può metterci più di 10 s a ripartire. Appena
+    # parte registra (la pausa di prima è persa): se non si deve registrare,
+    # in pausa appena risponde
+    i=0
+    while [ $i -lt 20 ]; do
+        if pidof majestic >/dev/null; then
+            [ "$recair" = 1 ] && [ "$rec" != 1 ] || break
+            rec_pause && { drop_boot_files; break; }
+        fi
+        sleep 1; i=$((i + 1))
+    done
+    if [ "$recair" = 1 ]; then
+        if [ "$rec" = 1 ]; then mark rec 1; else mark rec 0; STANDDOWN_AT=$(cut -d. -f1 /proc/uptime); fi
+    fi
     sleep 5                                  # e deve restare acceso
     if ! pidof majestic >/dev/null; then
         log "majestic fermo con $size $fps fps: torno a $o_size $o_fps fps senza flusso SD"
@@ -198,7 +234,6 @@ apply_record() {
     q=""
     if [ "$recair" != "$O_recair" ]; then
         [ "$recair" = 1 ] && q="$q&records.enabled=true" || q="$q&records.enabled=false"
-        mark rec 1          # appena abilitata registra: sotto si mette in pausa se serve
     fi
     if [ "$mic" != "$O_mic" ]; then
         [ "$mic" = 1 ] && q="$q&audio.enabled=true" || q="$q&audio.enabled=false"
@@ -209,6 +244,7 @@ apply_record() {
         mark recair "$recair"; mark mic "$mic"; mark vol "$vol"
         log "registrazione SD $recair, microfono $mic volume $vol"
         sleep 3
+        mark rec ""         # majestic ha ricostruito il video: registra, sotto si rimette in pausa se serve
     fi
     [ "$recair" = 1 ] || return
     now=$(cut -d. -f1 /proc/uptime)
