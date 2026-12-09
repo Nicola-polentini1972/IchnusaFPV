@@ -62,6 +62,14 @@ void data_source_update(ichnusa_data_t *d, uint32_t now_ms)
     d->armed = t > 3.0f;
     d->txpower_ok = true;
     d->txpower_dbm = d->armed ? 20.0f : 0.5f;   /* 100 mW in volo, pit ai box */
+    /* SD dell'unità aria: inserita con 28 GB liberi; per provare gli avvisi
+     * ICHNUSA_SIM_SD=NO (manca), RO (sola lettura) o FULL (quasi piena) */
+    const char *sd = getenv("ICHNUSA_SIM_SD");
+    d->air_sd = AIR_SD_OK;
+    d->air_sd_free_mb = 28000;
+    if (sd && strcmp(sd, "NO") == 0) d->air_sd = AIR_SD_MISSING;
+    else if (sd && strcmp(sd, "RO") == 0) d->air_sd = AIR_SD_READONLY;
+    else if (sd && strcmp(sd, "FULL") == 0) d->air_sd_free_mb = 120;
     d->flight_time_s = d->armed ? (uint32_t)(t - 3.0f) : 0;
 
     /* modalità di volo: il pilota cambia modo durante il ciclo di 20 s;

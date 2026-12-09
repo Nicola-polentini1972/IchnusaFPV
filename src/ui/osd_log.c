@@ -48,6 +48,8 @@ static const field_t FIELDS[] = {
     F("home_dir_deg",  T_FLOAT, home_dir_deg),
     F("flight_time_s", T_U32,   flight_time_s),
     F("flight_mode",   T_STR,   flight_mode),
+    F("air_sd",        T_U8,    air_sd),
+    F("air_sd_free_mb", T_U32,  air_sd_free_mb),
 };
 #define NFIELDS ((int)(sizeof(FIELDS) / sizeof(FIELDS[0])))
 

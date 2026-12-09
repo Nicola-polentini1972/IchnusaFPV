@@ -249,6 +249,13 @@ apply_record() {
     [ "$recair" = 1 ] || return
     now=$(cut -d. -f1 /proc/uptime)
     if [ "$rec" = 1 ] && [ "$O_rec" != 1 ]; then
+        # senza SD majestic scriverebbe nella memoria interna (quasi piena): non si parte.
+        # Si riprova a ogni riga, così parte appena la SD c'è
+        if ! grep " /mnt/mmcblk0p1 " /proc/mounts | grep -q " rw,"; then
+            [ "$O_rec" != nosd ] && log "registrazione: SD assente o in sola lettura, non parte"
+            mark rec nosd
+            return
+        fi
         curl -s -m5 -X POST http://localhost/api/v1/records/resume >/dev/null
         mark rec 1; log "registrazione: via (nuovo file)"
     elif [ "$rec" = 0 ]; then

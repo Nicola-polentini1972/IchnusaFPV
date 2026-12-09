@@ -14,6 +14,15 @@
 
 #define ICHNUSA_ANTENNAS 2
 
+/* SD dell'unità aria (riga "SD ..." di air/ichnusa-txpower) */
+typedef enum {
+    AIR_SD_UNKNOWN,   /* l'unità aria non lo dice (non collegata, script vecchio) */
+    AIR_SD_OK,        /* inserita e scrivibile: vedi air_sd_free_mb */
+    AIR_SD_MISSING,   /* non c'è */
+    AIR_SD_READONLY,  /* in sola lettura: non si registra */
+} air_sd_t;
+#define AIR_SD_FULL_MB 500   /* sotto questo spazio libero: "SD ARIA PIENA" (~2 min a 30 Mbps) */
+
 typedef struct {
     /* --- link radio (da wfb-ng) --- */
     bool     link_ok;                      /* sto ricevendo pacchetti?          */
@@ -26,6 +35,8 @@ typedef struct {
     uint32_t pkts_lost;                    /* pacchetti persi definitivamente   */
     bool     txpower_ok;                   /* arriva la potenza dall'air unit?  */
     float    txpower_dbm;                  /* potenza di uscita reale, dBm      */
+    uint8_t  air_sd;                       /* SD dell'unità aria, vedi air_sd_t */
+    uint32_t air_sd_free_mb;               /* spazio libero sulla SD aria, MB   */
 
     /* --- flight controller (MSP / MAVLink) --- */
     bool     fc_ok;                        /* arriva telemetria dal FC?          */

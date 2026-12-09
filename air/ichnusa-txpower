@@ -1,12 +1,23 @@
 #!/bin/sh
-# Ichnusa FPV - unità aria: potenza di uscita reale della radio.
+# Ichnusa FPV - unità aria: potenza di uscita reale della radio e stato della SD.
 # Lanciato da nc per ogni VRX che si collega alla porta 5610 (vedi
-# S99ichnusa-txpower). Una riga al secondo: "TXPWR <dBm>", la potenza che il
-# driver RTL8812EU usa adesso per le velocità MCS (alink la può cambiare).
-# Legge e basta: non cambia nessuna impostazione della radio.
+# S99ichnusa-txpower). Ogni secondo due righe:
+#   "TXPWR <dBm>"  la potenza che il driver RTL8812EU usa adesso per le
+#                  velocità MCS (alink la può cambiare)
+#   "SD <MB>"      SD inserita, MB liberi; "SD NO" se manca, "SD RO" se è in
+#                  sola lettura (scheda rovinata o protetta)
+# Legge e basta: non cambia nessuna impostazione.
+SD=/mnt/mmcblk0p1
+sd_state() {
+    m=$(grep " $SD " /proc/mounts)
+    if [ -z "$m" ]; then echo NO; return; fi
+    case "$m" in *" ro,"*) echo RO; return ;; esac
+    df -k "$SD" 2>/dev/null | awk 'NR == 2 { print int($4 / 1024); exit }'
+}
 while :; do
     f=$(ls /proc/net/rtl88*/wlan0/txpwr_total_dbm 2>/dev/null | head -n 1)
     v=$(awk '/ MCS0 1T /{print $3; exit}' "$f" 2>/dev/null)
-    echo "TXPWR ${v:-NA}" || exit 0
+    s=$(sd_state)
+    printf 'TXPWR %s\nSD %s\n' "${v:-NA}" "${s:-NO}" || exit 0
     sleep 1
 done

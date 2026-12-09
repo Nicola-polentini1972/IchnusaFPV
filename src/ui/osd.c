@@ -742,6 +742,25 @@ static void update_horizon(const ichnusa_data_t *d)
     lv_line_set_points(horizon, horizon_pts, 2);
 }
 
+/* Problema con la SD dell'unità aria, se si deve registrare lì; NULL se va
+ * bene o se l'unità aria non lo dice (non collegata) */
+static const char *air_sd_problem(const ichnusa_data_t *d)
+{
+    if (!ichnusa_rec_air(cfg)) return NULL;
+    switch (d->air_sd) {
+    case AIR_SD_MISSING:  return "SD ARIA ASSENTE";
+    case AIR_SD_READONLY: return "SD ARIA SOLA LETTURA";
+    case AIR_SD_OK:       return d->air_sd_free_mb < AIR_SD_FULL_MB ? "SD ARIA PIENA" : NULL;
+    default:              return NULL;
+    }
+}
+
+/* la SD aria non può registrare (manca o è in sola lettura) */
+static bool air_sd_unusable(const ichnusa_data_t *d)
+{
+    return d->air_sd == AIR_SD_MISSING || d->air_sd == AIR_SD_READONLY;
+}
+
 static void update_warning(const ichnusa_data_t *d, bool bat_low, bool too_high)
 {
     const char *msg = NULL;
@@ -750,6 +769,9 @@ static void update_warning(const ichnusa_data_t *d, bool bat_low, bool too_high)
     else if (cfg->warn_lq > 0 && d->link_quality < cfg->warn_lq) msg = "SEGNALE DEBOLE";
     else if (bat_low) msg = "BATTERIA BASSA";
     else if (too_high) msg = "ALTEZZA MASSIMA";
+    /* la SD solo a terra: in volo il centro resta agli allarmi di volo
+     * (il riquadro REC dice comunque NO SD) */
+    else if (!d->armed) msg = air_sd_problem(d);
 
     if (msg == NULL) {
         lv_obj_add_flag(warn_lbl, LV_OBJ_FLAG_HIDDEN);
@@ -785,8 +807,12 @@ static void update_rec(const ichnusa_data_t *d)
 
     static const char *const where[REC_MODE_COUNT] = {"", "ARIA", "VRX", "ARIA+VRX"};
     /* accanto al tempo volo lo spazio è poco: solo "REC" */
-    if (rec_beside()) lv_label_set_text(rec_lbl, "REC");
-    else label_printf(rec_lbl, "REC %s", where[ichnusa_rec_where(cfg)]);
+    int w = ichnusa_rec_where(cfg);
+    bool no_sd = (w == REC_AIR || w == REC_BOTH) && air_sd_unusable(d);
+    if (rec_beside()) lv_label_set_text(rec_lbl, no_sd ? "NO SD" : "REC");
+    else if (no_sd && w == REC_AIR) lv_label_set_text(rec_lbl, "NO SD ARIA");
+    else if (no_sd) lv_label_set_text(rec_lbl, "REC VRX  NO SD ARIA");
+    else label_printf(rec_lbl, "REC %s", where[w]);
     int32_t dot = lv_font_get_line_height(lv_obj_get_style_text_font(rec_lbl, 0)) / 2;
     lv_obj_set_size(rec_dot, dot, dot);
     bool on = (lv_tick_get() / 500) % 2 == 0;

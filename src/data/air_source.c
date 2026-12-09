@@ -5,6 +5,7 @@
  * vedi air/) scrive una riga al secondo "TXPWR <dBm>": la potenza che il driver
  * della radio usa adesso. Ci colleghiamo nel tunnel di wfb-ng (air 10.5.0.10).
  * Senza righe nuove da 3 s il valore non è più valido (OSD: "POTENZA --").
+ * Ogni secondo arriva anche "SD <MB liberi>" / "SD NO" / "SD RO": lo stato della SD.
  */
 #include "air_source.h"
 
@@ -29,6 +30,9 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static float    txpwr_dbm;
 static uint32_t txpwr_when_ms;
 static bool     txpwr_valid;
+static uint8_t  sd_state = AIR_SD_UNKNOWN;   /* riga "SD ..." */
+static uint32_t sd_free_mb;
+static uint32_t sd_when_ms;
 static bool     started;
 static char     state_line[256];   /* ultima riga di stato da mandare */
 
@@ -39,8 +43,29 @@ static uint32_t now_ms(void)
     return (uint32_t)(ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
 }
 
+static void handle_sd(const char *v)
+{
+    uint8_t st;
+    uint32_t mb = 0;
+    if (strcmp(v, "NO") == 0) st = AIR_SD_MISSING;
+    else if (strcmp(v, "RO") == 0) st = AIR_SD_READONLY;
+    else {
+        char *end;
+        unsigned long n = strtoul(v, &end, 10);
+        if (end == v) return;
+        st = AIR_SD_OK;
+        mb = (uint32_t)n;
+    }
+    pthread_mutex_lock(&lock);
+    sd_state = st;
+    sd_free_mb = mb;
+    sd_when_ms = now_ms();
+    pthread_mutex_unlock(&lock);
+}
+
 static void handle_line(const char *line)
 {
+    if (strncmp(line, "SD ", 3) == 0) { handle_sd(line + 3); return; }
     if (strncmp(line, "TXPWR ", 6) != 0) return;
     char *end;
     float v = strtof(line + 6, &end);
@@ -176,5 +201,9 @@ void air_source_update(ichnusa_data_t *d)
     pthread_mutex_lock(&lock);
     d->txpower_ok = txpwr_valid && now_ms() - txpwr_when_ms < TXPWR_TIMEOUT_MS;
     d->txpower_dbm = txpwr_dbm;
+    /* stato della SD: vale solo se arriva da poco */
+    bool sd_fresh = sd_state != AIR_SD_UNKNOWN && now_ms() - sd_when_ms < TXPWR_TIMEOUT_MS;
+    d->air_sd = sd_fresh ? sd_state : AIR_SD_UNKNOWN;
+    d->air_sd_free_mb = sd_free_mb;
     pthread_mutex_unlock(&lock);
 }
