@@ -43,6 +43,7 @@ typedef struct {
     int  warn_lq;          /* allarme segnale debole: LQ in %, 0 = spento */
     int  rec_mode;         /* dove registrare, vedi rec_mode_t    */
     int  rec_start;        /* quando registrare, vedi rec_start_t */
+    int  rec_bitrate_idx;  /* bitrate della registrazione sulla SD aria, indice in ICHNUSA_REC_BITRATES */
     bool adaptive_link;    /* link adattivo OpenIPC: bitrate/MCS automatici, il bitrate è un massimo */
     int  mcs;              /* MCS fisso, 0 ... ICHNUSA_MCS_MAX: usato solo con il link adattivo spento */
     int  txpower_idx;      /* potenza di uscita dell'air unit, indice in ICHNUSA_TXPOWERS_MW */
@@ -61,6 +62,11 @@ static const int ICHNUSA_CHANNELS[][2] = {
 #define ICHNUSA_CHANNEL_COUNT ((int)(sizeof(ICHNUSA_CHANNELS) / sizeof(ICHNUSA_CHANNELS[0])))
 
 static const int ICHNUSA_BITRATES[] = {4, 8, 12, 16, 20, 25};
+/* Registrazione sulla SD dell'unità aria: secondo flusso video (video1 di
+ * majestic), separato da quello trasmesso, a bitrate fisso: non scende col
+ * link adattivo. Provato pulito fino a 30 Mbps a 1080p60 (con il JPEG spento). */
+static const int ICHNUSA_REC_BITRATES[] = {12, 16, 20, 25, 30};
+#define ICHNUSA_REC_BITRATE_COUNT ((int)(sizeof(ICHNUSA_REC_BITRATES) / sizeof(ICHNUSA_REC_BITRATES[0])))
 /* MCS = velocità della radio: più alto = più Mbps ma serve segnale più forte.
  * Una sola antenna in trasmissione sull'air unit: da MCS 0 a MCS 7. */
 #define ICHNUSA_MCS_MAX 7

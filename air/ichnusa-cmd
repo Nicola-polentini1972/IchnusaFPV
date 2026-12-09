@@ -4,9 +4,14 @@
 # Lanciato da nc per la connessione del VRX (porta TCP 5611, vedi
 # S99ichnusa-txpower). Il VRX manda ogni secondo una riga con TUTTO lo stato
 # voluto, per esempio:
-#   S size=1920x1080 fps=60 exp=16 bitrate=8000 txmbm=2000 pit=1 mcs=3 alink=1 recair=1 rec=0 mic=0 vol=50 ch=161
+#   S size=1920x1080 fps=60 exp=16 bitrate=8000 txmbm=2000 pit=1 mcs=3 alink=1 recair=1 rec=0 recbr=20000 mic=0 vol=50 ch=161
 # Si applica solo quello che è cambiato (majestic ricostruisce il video anche
 # se riceve lo stesso valore). Risponde "OK" a ogni riga.
+#
+# Registrazione sulla SD: con recair=1 si registra un secondo flusso (video1
+# di majestic, stessa risoluzione e fps, bitrate fisso recbr) separato da
+# quello trasmesso, così il link adattivo non abbassa la qualità della SD.
+# Per avere le risorse si spegne il flusso JPEG (anteprima della pagina web).
 #
 # Sicurezza:
 #  - modalità pit: se il VRX tace per 10 s o la connessione cade, la pit si
@@ -39,6 +44,8 @@ init_state() {
     mark exp "$(cli -g .isp.exposure)"
     mark bitrate "$(cli -g .video0.bitrate)"
     r=$(cli -g .records.enabled); [ "$r" = true ] && mark recair 1 || mark recair 0
+    r=$(cli -g .video1.enabled); [ "$r" = true ] && mark v1 1 || mark v1 0
+    mark recbr "$(cli -g .video1.bitrate)"
     a=$(cli -g .audio.enabled); [ "$a" = true ] && mark mic 1 || mark mic 0
     v=$(cli -g .audio.volume); mark vol "${v:-50}"
     t=$(wifibroadcast cli -g .wireless.txpower); mark txmbm $(( ${t:-40} * 50 ))
@@ -61,26 +68,65 @@ pit_off() {
         log "pit tolta: potenza di volo $p mBm"
     fi
 }
-trap 'pit_off; exit 0' EXIT INT TERM HUP
+# Lucchetto: una sola copia dello script alla volta applica le impostazioni.
+# Mentre la camera si riavvia lo script non risponde per più di 8 s, il VRX
+# pensa che la connessione sia caduta e ne apre un'altra (nuova copia).
+lock() {
+    mkdir "$ST/lock" 2>/dev/null && { echo $$ > "$ST/lock/pid"; return 0; }
+    read -r p 2>/dev/null < "$ST/lock/pid"
+    [ -z "$p" ] && return 1                       # appena preso da un'altra copia
+    kill -0 "$p" 2>/dev/null && return 1          # l'altra copia è viva
+    rm -rf "$ST/lock"                             # lucchetto di una copia morta
+    mkdir "$ST/lock" 2>/dev/null && { echo $$ > "$ST/lock/pid"; return 0; }
+    return 1
+}
+unlock() { read -r p 2>/dev/null < "$ST/lock/pid"; [ "$p" = $$ ] && rm -rf "$ST/lock"; }
+trap 'pit_off; unlock; exit 0' EXIT INT TERM HUP
 
 # --- video ---
+# secondo flusso per la SD: acceso solo se si registra sull'unità aria
+set_video1() {   # $1 = 1 acceso, 0 spento
+    if [ "$1" = 1 ]; then
+        cli -s .video1.enabled true; cli -s .video1.size "$size"; cli -s .video1.fps "$fps"
+        cli -s .video1.bitrate "$recbr"; cli -s .video1.codec h265; cli -s .video1.rcMode cbr
+        cli -s .video1.gopSize 1.0          # un fotogramma chiave al secondo: comodo nel montaggio
+        cli -s .records.substream true; cli -s .jpeg.enabled false
+    else
+        cli -s .video1.enabled false; cli -s .records.substream false
+    fi
+}
 apply_video() {
-    [ "$size" = "$O_size" ] && [ "$fps" = "$O_fps" ] && [ "$exp" = "$O_exp" ] && return
+    if [ "$size" = "$O_size" ] && [ "$fps" = "$O_fps" ] && [ "$exp" = "$O_exp" ] && [ "$recair" = "$O_v1" ]; then
+        # cambia solo il bitrate della SD: al volo, senza riavviare la camera
+        if [ "$recair" = 1 ] && [ "$recbr" != "$O_recbr" ]; then
+            api "video1.bitrate=$recbr"; cli -s .video1.bitrate "$recbr"
+            mark recbr "$recbr"
+            log "bitrate registrazione SD $recbr kbps"
+        fi
+        return
+    fi
     o_size=$O_size; o_fps=$O_fps; o_exp=$O_exp
     # Riavvio completo della camera, non il cambio "al volo" dell'API: passando
     # per esempio da 30 a 60 fps al volo il sensore restava con l'esposizione
     # lunga dei 30 fps e dava circa 25 fps. Circa 5 s senza video.
     cli -s .video0.size "$size"; cli -s .video0.fps "$fps"; cli -s .isp.exposure "$exp"
+    set_video1 "$recair"
     /etc/init.d/S95majestic restart >/dev/null 2>&1
-    log "video: $size $fps fps, esposizione max $exp ms (camera riavviata)"
-    sleep 10
+    log "video: $size $fps fps, esposizione max $exp ms, flusso SD $recair a $recbr kbps (camera riavviata)"
+    # con due flussi majestic può metterci più di 10 s a ripartire
+    i=0; while [ $i -lt 20 ] && ! pidof majestic >/dev/null; do sleep 1; i=$((i + 1)); done
+    sleep 5                                  # e deve restare acceso
     if ! pidof majestic >/dev/null; then
-        log "majestic fermo con $size $fps fps: torno a $o_size $o_fps fps"
-        cli -s .video0.size "$o_size"; cli -s .video0.fps "$o_fps"; cli -s .isp.exposure "$o_exp"
-        /etc/init.d/S95majestic restart >/dev/null 2>&1
+        log "majestic fermo con $size $fps fps: torno a $o_size $o_fps fps senza flusso SD"
         size=$o_size; fps=$o_fps; exp=$o_exp
+        cli -s .video0.size "$size"; cli -s .video0.fps "$fps"; cli -s .isp.exposure "$exp"
+        set_video1 0
+        /etc/init.d/S95majestic restart >/dev/null 2>&1
+        mark v1 0
+    else
+        mark v1 "$recair"
     fi
-    mark size "$size"; mark fps "$fps"; mark exp "$exp"
+    mark size "$size"; mark fps "$fps"; mark exp "$exp"; mark recbr "$recbr"
 }
 
 # --- bitrate: con il link adattivo è il massimo (colonna 8 di txprofiles: bitrate) ---
@@ -218,7 +264,7 @@ apply_channel() {
 
 valid() {   # $1 chiave, $2 valore
     case "$1" in
-        size|fps|exp|bitrate|txmbm|pit|mcs|alink|recair|rec|mic|vol|ch) ;;
+        size|fps|exp|bitrate|txmbm|pit|mcs|alink|recair|rec|recbr|mic|vol|ch) ;;
         *) return 1 ;;
     esac
     case "$2" in
@@ -234,9 +280,13 @@ while :; do
     # se nel frattempo ne sono arrivate altre conta solo l'ultima (lo stato è sempre completo)
     while read -t 0.05 next; do line=$next; done
     case "$line" in S\ *) ;; *) continue ;; esac
+    lock || continue                          # un'altra copia sta applicando: niente OK
+    # se l'ultima ad applicare è stata un'altra copia, i valori applicati sono nei file
+    read -r owner 2>/dev/null < "$ST/owner"
+    [ "$owner" = $$ ] || { load_state; echo $$ > "$ST/owner"; }
     size=$O_size; fps=$O_fps; exp=$O_exp; bitrate=$O_bitrate
     txmbm=$O_txmbm; pit=$O_pit_on; mcs=$O_mcs; alink=$O_alink
-    recair=$O_recair; rec=$O_rec; mic=$O_mic; vol=$O_vol; ch=$(cat "$ST/ch" 2>/dev/null)
+    recair=$O_recair; rec=$O_rec; recbr=$O_recbr; mic=$O_mic; vol=$O_vol; ch=$(cat "$ST/ch" 2>/dev/null)
     for kv in ${line#S }; do
         k=${kv%%=*}; v=${kv#*=}
         valid "$k" "$v" && eval "$k=\$v"
@@ -244,6 +294,7 @@ while :; do
     case "$size" in 1280x720|1920x1080) ;; *) size=$O_size ;; esac
     [ "$txmbm" -ge 50 ] 2>/dev/null && [ "$txmbm" -le 2700 ] || txmbm=$O_txmbm  # max 500 mW
     [ "$mcs" -le 7 ] 2>/dev/null || mcs=$O_mcs
+    [ "$recbr" -ge 4000 ] 2>/dev/null && [ "$recbr" -le 40000 ] || recbr=20000   # anche se il VRX non lo manda
     case "$ch" in 149|153|157|161|165) ;; *) ch=$(cat "$ST/ch" 2>/dev/null) ;; esac
     apply_power          # per prima: la potenza è la più importante
     apply_bitrate        # prima del radio: col link adattivo che si accende prepara i profili
@@ -251,5 +302,6 @@ while :; do
     apply_video
     apply_record
     apply_channel        # per ultimo: dopo il cambio il collegamento si ferma qualche secondo
+    unlock
     echo OK || break
 done

@@ -133,7 +133,7 @@ IMPOSTAZIONI
 │   ├── ELEMENTI VISIBILI   (due pagine: 1/2 riquadri principali, 2/2 il resto)
 │   └── POSIZIONE ELEMENTI
 ├── REGISTRAZIONE  dove (spenta / SD unità aria / VRX / entrambi)
-│                  e quando (all'armo / sempre)
+│                  e quando (all'armo / sempre), bitrate della SD aria (12–30 Mbps)
 ├── AUDIO          microfono unità aria (spento / con il REC), volume,
 │                  audio sull'uscita HDMI del VRX
 ├── ALLARMI        batteria bassa (V/cella), segnale debole (LQ %),
@@ -252,6 +252,8 @@ aria può servire spostarlo di qualche frazione di secondo. Il `.mov` è grande
       5611 nel tunnel wfb-ng); sull'unità aria `air/ichnusa-cmd` applica solo quello che è
       cambiato e risponde "OK". Video, radio, registrazione e audio partono alla chiusura del
       menu (non a ogni passo di SINISTRA/DESTRA); pit e avvio/pausa della registrazione subito.
+      Un lucchetto (`/tmp/ichnusa/lock`) fa applicare una sola copia dello script alla volta:
+      mentre la camera si riavvia lo script tace più di 8 s e il VRX apre un'altra connessione.
 
       | Voce | Sull'unità aria |
       |---|---|
@@ -261,6 +263,7 @@ aria può servire spostarlo di qualche frazione di secondo. Il `.mov` è grande
       | MODALITA PIT | 50 mBm (0,5 dBm) da disarmato, non salvata. Se il VRX tace 10 s o la connessione cade torna la potenza di volo |
       | LINK ADATTIVO, MCS | avvia/ferma `alink_drone` (anche in `/etc/rc.local`); MCS fisso con `wfb_tx_cmd 8000 set_radio` e `mcs_index`. alink non tocca più la potenza (`allow_set_power=0`) |
       | REGISTRA SU (SD ARIA), AVVIO | `records.enabled`; all'armo `records/resume` (nuovo file), al disarmo `records/standdown` (rinnovata ogni 5 min: majestic la toglie dopo 10) |
+      | BITRATE SD ARIA | la SD registra un **secondo flusso** (`video1`, stessa risoluzione e fps, bitrate fisso, un fotogramma chiave al secondo, `records.substream: true`) separato da quello trasmesso: il link adattivo non ne abbassa la qualità. Per avere le risorse si spegne il JPEG (`jpeg.enabled: false`, niente anteprima nella pagina web). Il solo bitrate cambia al volo. Provato: 1080p60 a 20 e 30 Mbps senza fotogrammi persi; con il JPEG acceso perdeva metà dei fotogrammi. Registrando solo sul VRX `video1` si spegne |
       | MICROFONO, VOLUME | `audio.enabled`, `audio.volume` |
       | CANALE | `iw set channel`; salvato in `wfb.yaml` solo quando il VRX risponde sul canale nuovo. Senza VRX per 30 s torna al canale di prima |
 

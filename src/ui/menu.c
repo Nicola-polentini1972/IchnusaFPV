@@ -15,7 +15,7 @@
  *     COLLEGAMENTO   canale, potenza (mW), modalità pit, link adattivo, MCS (solo senza link adattivo), bitrate
  *     OSD            trasparenza, colore, dimensione,
  *                    ELEMENTI VISIBILI, POSIZIONE ELEMENTI
- *     REGISTRAZIONE  SD unità aria / VRX / entrambi
+ *     REGISTRAZIONE  SD unità aria / VRX / entrambi, avvio, bitrate della SD aria
  *     AUDIO          microfono unità aria, volume
  *     ALLARMI        batteria
  *
@@ -192,6 +192,20 @@ static void rec_change(int dir) { cfg->rec_mode = wrap(cfg->rec_mode + dir, REC_
 static void rec_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_REC_MODE_NAMES[cfg->rec_mode]); }
 static void rs_change(int dir) { cfg->rec_start = wrap(cfg->rec_start + dir, REC_START_COUNT); }
 static void rs_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_REC_START_NAMES[cfg->rec_start]); }
+/* bitrate della SD aria: si ferma agli estremi */
+static void rbr_change(int dir)
+{
+    int v = cfg->rec_bitrate_idx + dir;
+    if (v >= 0 && v < ICHNUSA_REC_BITRATE_COUNT) cfg->rec_bitrate_idx = v;
+}
+static void rbr_text(char *b, int n) { snprintf(b, n, "%d Mbps", ICHNUSA_REC_BITRATES[cfg->rec_bitrate_idx]); }
+/* grigio se la SD aria non registra: il valore non si usa */
+static bool rbr_color(lv_color_t *c)
+{
+    if (ichnusa_rec_air(cfg)) return false;
+    *c = lv_color_hex(0x808080);
+    return true;
+}
 
 /* --- audio: microfono dell'unità aria --- */
 static void mic_change(int dir) { (void)dir; cfg->mic_enabled = !cfg->mic_enabled; }
@@ -219,7 +233,7 @@ static void hdmi_change(int dir) { (void)dir; cfg->audio_hdmi = !cfg->audio_hdmi
 static void hdmi_text(char *b, int n) { snprintf(b, n, "%s", cfg->audio_hdmi ? "SI" : "NO"); }
 
 /* righe informative: cosa succede con la scelta attuale */
-static void rec_air_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_rec_air(cfg) ? "SI (senza OSD)" : "NO"); }
+static void rec_air_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_rec_air(cfg) ? "SI (OSD A PARTE)" : "NO"); }
 static void rec_vrx_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_rec_vrx(cfg) ? "SI" : "NO"); }
 
 /* segnale debole: SPENTO, 10 ... 90 % di qualità link (LQ) */
@@ -426,6 +440,7 @@ static const menu_item_t record_items[] = {
     {"REGISTRA SU",     rec_change, rec_text,     NULL,      -1},
     {"AVVIO",           rs_change,  rs_text,      NULL,      -1},
     {"SD UNITA ARIA",   NULL,       rec_air_text, NULL,      -1},
+    {"BITRATE SD ARIA", rbr_change, rbr_text,     rbr_color, -1},
     {"VRX",             NULL,       rec_vrx_text, NULL,      -1},
     {"INDIETRO",        NULL,       NULL,         NULL,      -1},
 };
