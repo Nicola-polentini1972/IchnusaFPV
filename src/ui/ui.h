@@ -1,0 +1,27 @@
+/*
+ * Punto d'ingresso dell'interfaccia Ichnusa.
+ * Questo codice è identico su PC (simulatore) e sul VRX: cambia solo chi
+ * crea il display e la tastiera (sim/main.c sul PC, in futuro vrx/main.c).
+ */
+#ifndef ICHNUSA_UI_H
+#define ICHNUSA_UI_H
+
+#include "lvgl.h"
+#include "data/ichnusa_data.h"
+
+/* Crea OSD e menu sullo schermo attivo.
+ * config_path: file delle impostazioni, letto subito e riscritto quando il menu
+ * si chiude dopo una modifica. NULL = nessun salvataggio. */
+void ui_init(const char *config_path);
+
+/* Schermata di avvio: logo grande su sfondo nero, visibile per ms millisecondi,
+ * poi sfuma e mostra l'OSD. Da chiamare dopo ui_init. */
+void ui_show_splash(uint32_t ms);
+
+/* Gruppo LVGL a cui collegare l'input (tastiera sul PC, tasti fisici sul VRX) */
+lv_group_t *ui_input_group(void);
+
+/* Da chiamare quando arrivano dati nuovi */
+void ui_update(const ichnusa_data_t *d);
+
+#endif /* ICHNUSA_UI_H */

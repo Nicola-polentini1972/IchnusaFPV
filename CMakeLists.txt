@@ -1,0 +1,58 @@
+cmake_minimum_required(VERSION 3.16)
+# Numero di versione dell'interfaccia: si cambia solo qui
+# (MAGGIORE.MINORE.CORREZIONE; 0.x = ancora in sviluppo)
+project(ichnusa_ui VERSION 0.1.0 LANGUAGES C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
+# --- LVGL (scaricata da GitHub al primo configure) ---------------------------
+include(FetchContent)
+# lv_conf.h viene trovato tramite include path (LV_CONF_INCLUDE_SIMPLE):
+# non si usa LV_CONF_PATH perché il percorso del progetto contiene spazi.
+set(LV_CONF_BUILD_DISABLE_EXAMPLES ON CACHE BOOL "" FORCE)
+set(LV_CONF_BUILD_DISABLE_DEMOS ON CACHE BOOL "" FORCE)
+set(LV_CONF_BUILD_DISABLE_THORVG_INTERNAL ON CACHE BOOL "" FORCE)
+FetchContent_Declare(lvgl
+    GIT_REPOSITORY https://github.com/lvgl/lvgl.git
+    GIT_TAG        v9.2.2
+    GIT_SHALLOW    TRUE)
+FetchContent_MakeAvailable(lvgl)
+target_include_directories(lvgl PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+# --- SDL2 (solo per il simulatore su PC) ------------------------------------
+find_package(SDL2 REQUIRED)
+target_link_libraries(lvgl PUBLIC SDL2::SDL2)
+target_compile_definitions(lvgl PUBLIC ICHNUSA_SIM)
+
+# --- Interfaccia: codice uguale su PC e VRX --------------------------------
+add_library(ichnusa_ui STATIC
+    src/ui/ui.c
+    src/ui/osd.c
+    src/ui/menu.c
+    src/ui/settings_store.c
+    src/data/fake_source.c)
+target_include_directories(ichnusa_ui PUBLIC src)
+target_link_libraries(ichnusa_ui PUBLIC lvgl)
+target_compile_options(ichnusa_ui PRIVATE -Wall -Wextra)
+target_compile_definitions(ichnusa_ui PRIVATE ICHNUSA_VERSION="${PROJECT_VERSION}")
+if(NOT WIN32)
+    target_link_libraries(ichnusa_ui PUBLIC m)
+endif()
+# Logo nel menu: src/ui/logo_img.c si genera con  python tools/logo2c.py logo.png
+# (se manca, il menu funziona lo stesso, senza logo)
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/logo_img.c)
+    target_sources(ichnusa_ui PRIVATE src/ui/logo_img.c)
+    target_compile_definitions(ichnusa_ui PRIVATE ICHNUSA_HAS_LOGO)
+endif()
+
+# --- Simulatore -------------------------------------------------------------
+add_executable(ichnusa-sim sim/main.c)
+target_link_libraries(ichnusa-sim PRIVATE ichnusa_ui)
+# Niente SDL2main: sim/main.c usa SDL_MAIN_HANDLED e un main() normale.
+if(WIN32)
+    # copia SDL2.dll accanto all'eseguibile, così parte anche fuori da MSYS2
+    add_custom_command(TARGET ichnusa-sim POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:ichnusa-sim>)
+endif()

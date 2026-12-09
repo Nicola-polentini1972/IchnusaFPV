@@ -1,0 +1,6 @@
+# a capo Linux (LF) nel repository e sul disco: il codice va anche sul VRX
+* text=auto eol=lf
+# gli script di Windows vogliono CRLF
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.png binary

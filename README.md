@@ -1,0 +1,188 @@
+# Ichnusa FPV – interfaccia grafica per VRX
+
+Interfaccia grafica propria (OSD, menu, statistiche) per il ricevitore **RunCam WiFiLink-RX**,
+su base **OpenIPC**. L'air unit **RunCam WiFiLink 2** resta con il firmware OpenIPC originale:
+radio, video e FEC sono quelli già collaudati, noi scriviamo solo quello che si vede a schermo.
+
+**Versione attuale: 0.1.0** (in sviluppo: si arriverà alla 1.0.0 quando l'interfaccia girerà sul VRX vero).
+
+La versione compare in basso nella schermata di avvio e nel menu. Si cambia in un solo
+posto, la riga `project(ichnusa_ui VERSION 0.1.0 LANGUAGES C)` in `CMakeLists.txt`, poi si
+ricompila. Ricordarsi di aggiornare anche il numero qui sopra.
+
+Regola per il numero MAGGIORE.MINORE.CORREZIONE:
+- **MAGGIORE**: grandi cambiamenti (per esempio il passaggio dal simulatore al VRX);
+- **MINORE**: una funzione nuova (un menu, un elemento dell'OSD...);
+- **CORREZIONE**: solo errori corretti, nessuna novità.
+
+## Hardware
+
+| Parte | Componente | Note |
+|---|---|---|
+| Air unit – SoC | SigmaStar SSC338Q | firmware OpenIPC originale, non modificato |
+| Air unit – sensore / radio | Sony IMX415 / RTL8812EU | |
+| Ground – VRX | RunCam WiFiLink-RX | mini-HDMI, 32 GB interni + microSD. SoC ancora da verificare |
+
+## Architettura (VRX)
+
+```
+ radio ─► wfb-ng ──► stream video ──► PixelPilot (decodifica) ──► livello video   ┐
+            │                                                                     ├─► HDMI
+            └─► statistiche link (RSSI, pacchetti persi, FEC) ┐                   │
+ telemetria FC (MSP/MAVLink, via wfb-ng) ─────────────────────┼─► [ichnusa-ui] ─► livello OSD
+                                                              ┘    (LVGL, trasparente)
+```
+
+`ichnusa-ui` è un programma separato: non tocca il link radio né il video, legge i dati
+e disegna OSD e menu sopra l'immagine. Se si blocca, il video continua a funzionare.
+
+Il codice è diviso in modo che la stessa interfaccia giri sia sul PC (simulatore) sia sul VRX:
+
+```
+src/ui/      interfaccia LVGL, uguale su PC e VRX
+src/data/    struttura dati comune + sorgenti dati
+               fake_source.c   dati finti per il simulatore
+               (futuro) wfb_source.c, msp_source.c   dati veri sul VRX
+sim/         programma principale per PC (finestra SDL2)
+lv_conf.h    configurazione LVGL
+```
+
+## Simulatore su Windows
+
+Requisiti: MSYS2 con l'ambiente **UCRT64** e i pacchetti
+`mingw-w64-ucrt-x86_64-gcc`, `-cmake`, `-ninja`, `-SDL2`, più `git`.
+
+Compilare e avviare da PowerShell, nella cartella del progetto:
+
+```powershell
+.\tools\build-sim.cmd
+```
+
+(Il file `.cmd` lancia `build-sim.ps1` aggirando il blocco degli script di Windows,
+senza cambiare impostazioni di sistema.)
+
+Oppure dalla shell *MSYS2 UCRT64*:
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/ichnusa-sim.exe
+```
+
+Al primo `cmake` viene scaricata LVGL v9.2.2 da GitHub (serve internet, qualche minuto).
+
+Opzioni del simulatore:
+- `--menu` apre subito il menu
+- `--shot schermo.bmp 8000` dopo 8 secondi salva lo schermo in `schermo.bmp` ed esce (utile per confrontare modifiche)
+
+- `--config file.conf` usa un altro file di impostazioni; `--no-config` non legge e non salva nulla
+- `--no-splash` salta la schermata di avvio con il logo (dura 2,5 s, poi resta solo il logo che sfuma sopra l'OSD)
+
+Le impostazioni del menu vengono salvate in `ichnusa.conf` (nella cartella da cui si avvia
+il simulatore) quando si chiude il menu, se è cambiato qualcosa, e rilette all'avvio.
+È un file di testo `chiave=valore` che si può anche modificare a mano; valori non validi
+vengono ignorati e resta il valore predefinito.
+
+I dati finti simulano un volo: si arma dopo 3 s e ogni 20 s c'è un calo di segnale
+(compaiono "SEGNALE DEBOLE" / "SEGNALE PERSO", FEC e pacchetti persi).
+
+Comandi nel simulatore (simulano i tasti del VRX):
+
+| Tasto | Azione |
+|---|---|
+| `Invio` | apre il menu / entra in un sottomenu / conferma |
+| `↑` `↓` | si muove nel menu |
+| `←` `→` | cambia il valore selezionato |
+| `Esc` | torna alla pagina precedente / chiude il menu |
+
+### Logo nel menu
+
+Il logo compare in cima alla pagina principale del menu. Per metterlo o cambiarlo:
+
+```powershell
+python tools\logo2c.py logo.png
+.\tools\build-sim.cmd
+```
+
+Lo script trova il cerchio rosso del logo, ritaglia l'immagine e rende trasparente tutto
+quello che sta fuori dal cerchio (sfondo bianco e scritte negli angoli). Il risultato è
+`src/ui/logo_img.c`, che viene compilato dentro il programma. Senza quel file il menu
+funziona lo stesso, solo senza logo.
+
+Struttura del menu:
+
+```
+IMPOSTAZIONI
+├── VIDEO          risoluzione, fps, esposizione max (automatica)
+├── COLLEGAMENTO   canale, link adattivo, bitrate video (massimo se adattivo)
+├── OSD            trasparenza, colore testo, dimensione
+│   ├── ELEMENTI VISIBILI   (due pagine: 1/2 riquadri principali, 2/2 il resto)
+│   └── POSIZIONE ELEMENTI
+├── REGISTRAZIONE  dove (spenta / SD unità aria / VRX / entrambi)
+│                  e quando (all'armo / sempre)
+├── AUDIO          microfono unità aria (spento / con il REC), volume,
+│                  audio sull'uscita HDMI del VRX
+├── ALLARMI        batteria bassa (V/cella), segnale debole (LQ %),
+│                  altezza massima (m)
+└── ESCI
+```
+
+Quando si registra (dall'armo al disarmo, oppure sempre se AVVIO = SEMPRE), compare il riquadro
+**REC** rosso lampeggiante, che dice dove si sta registrando (ARIA, VRX, ARIA+VRX).
+È un elemento a sé: si sposta e si nasconde come gli altri. Di base sta in ALTO CENTRO
+insieme al tempo di volo: in quel caso non si impila ma gli si affianca a sinistra (a destra
+se il tempo di volo è sul bordo sinistro) e mostra solo "REC".
+Nello stesso riquadro compare **MIC** (verde, fisso) quando anche l'audio viene registrato.
+Il microfono dell'unità aria si attiva **solo mentre si registra il video**: in AUDIO il valore
+"CON REC" diventa giallo se la registrazione è spenta (il microfono non partirebbe mai).
+
+Nel sottomenu **ELEMENTI VISIBILI** si sceglie quali riquadri mostrare, più orizzonte e mirino
+(gli avvisi al centro, come "SEGNALE PERSO", restano sempre attivi).
+
+Nel sottomenu **POSIZIONE ELEMENTI** ogni riquadro dell'OSD (segnale, tempo di volo,
+bitrate e canale, batteria, navigazione, casa, REC e MIC, modo volo) si sposta in uno degli 8 punti sul bordo dello
+schermo. Più riquadri nello stesso punto vengono impilati.
+
+## Roadmap
+
+### Fase 0 – Sicurezza e informazioni
+- [ ] Backup completo del firmware originale del VRX
+- [ ] Identificare SoC, sistema operativo e uscita video del VRX (`uname -a`, `cat /proc/cpuinfo`, `ls /dev/dri /dev/fb*`)
+- [ ] Verificare il microfono dell'unità aria e l'audio sull'HDMI del VRX (`aplay -l`)
+- [ ] Capire quali programmi girano già (`ps`): wfb-ng, PixelPilot, msposd
+
+### Fase 1 – Simulatore (PC)
+- [x] Progetto LVGL + SDL2 che compila su Windows
+- [x] OSD con dati finti: RSSI, qualità link, bitrate, batteria, tempo di volo, orizzonte
+- [x] Menu navigabile con i tasti
+- [ ] Rifinire grafica e layout
+
+### Fase 2 – Dati veri
+- [ ] Leggere le statistiche di wfb-ng (prima da un PC con adattatore RTL8812, poi sul VRX)
+- [ ] Leggere la telemetria MSP/MAVLink del flight controller
+
+### Fase 3 – Sul VRX
+- [ ] Cross-compilare `ichnusa-ui` per il SoC del VRX
+- [ ] Disegnare su livello trasparente sopra il video (DRM/KMS o framebuffer)
+- [ ] Leggere i tasti fisici del VRX
+- [ ] Avvio automatico, con ritorno all'interfaccia originale se `ichnusa-ui` non parte
+
+### Fase 4 – Funzioni
+- [ ] Impostazioni del link (canale, bitrate) inviate all'air unit
+- [ ] **Link adattivo di OpenIPC** (alink): con il link adattivo attivo bitrate, MCS e potenza
+      cambiano da soli in base al segnale, quindi BITRATE VIDEO nel menu diventa un limite
+      massimo e non un valore fisso. Già fatto nell'interfaccia: voce LINK ADATTIVO in
+      COLLEGAMENTO e riga MCS nell'OSD. Manca: leggere MCS/bitrate veri e inviare la scelta all'air unit
+- [ ] Registrazione video su microSD
+- [ ] Temi e layout OSD personalizzabili
+
+## Dual boot con Ruby FPV
+
+Con questa direzione l'air unit non viene modificata. Sul VRX lo spazio è abbondante:
+si può tenere Ruby (o l'interfaccia originale) e scegliere all'avvio quale interfaccia lanciare.
+Air unit e VRX devono comunque usare lo stesso sistema (OpenIPC o Ruby) per avere il link.
+
+## Note legali
+
+In Italia/UE la banda 5,8 GHz per uso libero ha limiti di potenza (SRD, 25 mW EIRP).
+Le impostazioni di canale e potenza nel menu devono rispettarli.

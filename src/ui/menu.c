@@ -1,0 +1,572 @@
+/*
+ * Menu impostazioni, pensato per pochi tasti fisici (come sul VRX):
+ *   SU / GIU          scegli la voce
+ *   SINISTRA / DESTRA cambia il valore
+ *   INVIO             apre un sottomenu / conferma (su ESCI o INDIETRO esce)
+ *   ESC               torna indietro di una pagina, o chiude
+ *
+ * Il menu è fatto di pagine divise per categoria; ogni pagina è una tabella
+ * di voci. Le pagine si possono annidare (OSD -> ELEMENTI VISIBILI): una pila
+ * ricorda da dove si è arrivati, così INDIETRO torna alla pagina giusta.
+ *
+ *   IMPOSTAZIONI
+ *     VIDEO          risoluzione, fps, esposizione
+ *     COLLEGAMENTO   canale, link adattivo, bitrate
+ *     OSD            trasparenza, colore, dimensione,
+ *                    ELEMENTI VISIBILI, POSIZIONE ELEMENTI
+ *     REGISTRAZIONE  SD unità aria / VRX / entrambi
+ *     AUDIO          microfono unità aria, volume
+ *     ALLARMI        batteria
+ *
+ * Tipi di voce:
+ *   - valore:        'change' + 'value_text'      (si cambia con sinistra/destra)
+ *   - sola lettura:  solo 'value_text'            (saltata dalla navigazione)
+ *   - sottomenu:     'subpage' >= 0               (INVIO apre la pagina)
+ *   - uscita:        nessuna funzione, subpage -1 (ESCI / INDIETRO)
+ */
+#include "ui/menu.h"
+
+#ifndef ICHNUSA_VERSION          /* lo passa CMake da project(... VERSION ...) */
+#define ICHNUSA_VERSION "?"
+#endif
+
+#include <stdio.h>
+
+#define COL_SEL lv_color_hex(0x2F7DF6)
+
+typedef struct {
+    const char *name;
+    void (*change)(int dir);              /* dir = -1 sinistra, +1 destra */
+    void (*value_text)(char *buf, int n); /* scrive il valore attuale     */
+    bool (*value_color)(lv_color_t *c);   /* facoltativo: colore del valore */
+    int subpage;                          /* pagina da aprire con INVIO, -1 = nessuna */
+} menu_item_t;
+
+typedef struct {
+    const char *title;
+    const menu_item_t *items;
+    int count;
+} menu_page_t;
+
+static ichnusa_settings_t *cfg;
+static lv_obj_t *panel;
+static lv_obj_t *title_lbl;
+static lv_obj_t *logo_img;   /* logo in cima alla pagina principale (se presente) */
+
+#ifdef ICHNUSA_HAS_LOGO
+extern const lv_image_dsc_t ichnusa_logo;   /* src/ui/logo_img.c */
+#endif
+static lv_obj_t **row_obj, **name_lbl, **value_lbl;
+static int selected;
+static int page;          /* pagina mostrata */
+
+/* pila delle pagine aperte prima di quella attuale, con la voce selezionata */
+#define MAX_DEPTH 4
+static struct { int page, sel; } stack[MAX_DEPTH];
+static int depth;
+static void (*close_cb)(void);
+
+/* --- funzioni per ogni voce --------------------------------------------- */
+
+static int wrap(int v, int count)
+{
+    return (v % count + count) % count;
+}
+
+static void ch_change(int dir) { cfg->channel_idx = wrap(cfg->channel_idx + dir, ICHNUSA_CHANNEL_COUNT); }
+static void ch_text(char *b, int n)
+{
+    snprintf(b, n, "%d  (%d MHz)", ICHNUSA_CHANNELS[cfg->channel_idx][0], ICHNUSA_CHANNELS[cfg->channel_idx][1]);
+}
+
+static void br_change(int dir) { cfg->bitrate_idx = wrap(cfg->bitrate_idx + dir, ICHNUSA_BITRATE_COUNT); }
+static void br_text(char *b, int n)
+{
+    /* con il link adattivo il bitrate scelto è il massimo, non un valore fisso */
+    snprintf(b, n, "%s%d Mbps", cfg->adaptive_link ? "MAX " : "", ICHNUSA_BITRATES[cfg->bitrate_idx]);
+}
+static void al_change(int dir) { (void)dir; cfg->adaptive_link = !cfg->adaptive_link; }
+static void al_text(char *b, int n) { snprintf(b, n, "%s", cfg->adaptive_link ? "SI" : "NO"); }
+
+/* Quanti valori di ICHNUSA_FPS sono ammessi alla risoluzione scelta
+ * (la tabella fps è in ordine crescente). */
+static int fps_allowed(void)
+{
+    int max = ICHNUSA_RESOLUTIONS[cfg->resolution_idx].max_fps;
+    int count = 0;
+    while (count < ICHNUSA_FPS_COUNT && ICHNUSA_FPS[count] <= max) count++;
+    return count;
+}
+
+static void res_change(int dir)
+{
+    cfg->resolution_idx = wrap(cfg->resolution_idx + dir, ICHNUSA_RESOLUTION_COUNT);
+    /* es. 720p120 -> 1080p: gli fps scendono al massimo consentito (90) */
+    int allowed = fps_allowed();
+    if (cfg->fps_idx >= allowed) cfg->fps_idx = allowed - 1;
+}
+static void res_text(char *b, int n)
+{
+    const ichnusa_resolution_t *r = &ICHNUSA_RESOLUTIONS[cfg->resolution_idx];
+    snprintf(b, n, "%dx%d", r->width, r->height);
+}
+
+static void fps_change(int dir) { cfg->fps_idx = wrap(cfg->fps_idx + dir, fps_allowed()); }
+static void fps_text(char *b, int n) { snprintf(b, n, "%d fps", ICHNUSA_FPS[cfg->fps_idx]); }
+
+/* sola lettura: segue gli fps (vedi ichnusa_max_exposure_us in settings.h) */
+static void exp_text(char *b, int n)
+{
+    int tenths_ms = (ichnusa_max_exposure_us(cfg) + 50) / 100; /* arrotondato a 0.1 ms */
+    snprintf(b, n, "1/%d s  (%d.%d ms)  AUTO", ICHNUSA_FPS[cfg->fps_idx], tenths_ms / 10, tenths_ms % 10);
+}
+
+static void hz_change(int dir) { (void)dir; cfg->show_horizon = !cfg->show_horizon; }
+static void hz_text(char *b, int n) { snprintf(b, n, "%s", cfg->show_horizon ? "SI" : "NO"); }
+
+static void ch_vis_change(int dir) { (void)dir; cfg->show_crosshair = !cfg->show_crosshair; }
+static void ch_vis_text(char *b, int n) { snprintf(b, n, "%s", cfg->show_crosshair ? "SI" : "NO"); }
+
+static void tr_change(int dir)
+{
+    cfg->osd_transparency = wrap(cfg->osd_transparency / 25 + dir, 5) * 25; /* 0,25,50,75,100 */
+}
+static void tr_text(char *b, int n) { snprintf(b, n, "%d %%", cfg->osd_transparency); }
+
+static void tc_change(int dir) { cfg->text_color_idx = wrap(cfg->text_color_idx + dir, ICHNUSA_TEXT_COLOR_COUNT); }
+static void tc_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_TEXT_COLORS[cfg->text_color_idx].name); }
+/* il nome del colore è scritto in quel colore, così si vede subito */
+static bool tc_color(lv_color_t *c)
+{
+    *c = lv_color_hex(ICHNUSA_TEXT_COLORS[cfg->text_color_idx].rgb);
+    return true;
+}
+
+static void sz_change(int dir) { cfg->osd_size = wrap(cfg->osd_size + dir, ICHNUSA_OSD_SIZE_COUNT); }
+static void sz_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_OSD_SIZES[cfg->osd_size]); }
+
+static void rec_change(int dir) { cfg->rec_mode = wrap(cfg->rec_mode + dir, REC_MODE_COUNT); }
+static void rec_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_REC_MODE_NAMES[cfg->rec_mode]); }
+static void rs_change(int dir) { cfg->rec_start = wrap(cfg->rec_start + dir, REC_START_COUNT); }
+static void rs_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_REC_START_NAMES[cfg->rec_start]); }
+
+/* --- audio: microfono dell'unità aria --- */
+static void mic_change(int dir) { (void)dir; cfg->mic_enabled = !cfg->mic_enabled; }
+static void mic_text(char *b, int n)
+{
+    if (!cfg->mic_enabled) snprintf(b, n, "SPENTO");
+    else if (cfg->rec_mode == REC_OFF) snprintf(b, n, "CON REC (REC SPENTA)");
+    else snprintf(b, n, "CON REC");
+}
+/* giallo se acceso ma la registrazione è spenta: non partirebbe mai */
+static bool mic_color(lv_color_t *c)
+{
+    if (!cfg->mic_enabled || cfg->rec_mode != REC_OFF) return false;
+    *c = lv_color_hex(0xFFC107);
+    return true;
+}
+static void vol_change(int dir)
+{
+    cfg->mic_volume += dir * 10;
+    if (cfg->mic_volume < 0) cfg->mic_volume = 0;
+    if (cfg->mic_volume > 100) cfg->mic_volume = 100;
+}
+static void vol_text(char *b, int n) { snprintf(b, n, "%d %%", cfg->mic_volume); }
+static void hdmi_change(int dir) { (void)dir; cfg->audio_hdmi = !cfg->audio_hdmi; }
+static void hdmi_text(char *b, int n) { snprintf(b, n, "%s", cfg->audio_hdmi ? "SI" : "NO"); }
+
+/* righe informative: cosa succede con la scelta attuale */
+static void rec_air_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_rec_air(cfg) ? "SI (senza OSD)" : "NO"); }
+static void rec_vrx_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_rec_vrx(cfg) ? "SI" : "NO"); }
+
+/* segnale debole: SPENTO, 10 ... 90 % di qualità link (LQ) */
+static void lq_change(int dir)
+{
+    /* si ferma agli estremi (come la batteria): non si spegne per sbaglio da 90 */
+    cfg->warn_lq += dir * 10;
+    if (cfg->warn_lq < 0) cfg->warn_lq = 0;
+    if (cfg->warn_lq > 90) cfg->warn_lq = 90;
+}
+static void lq_text(char *b, int n)
+{
+    if (cfg->warn_lq == 0) snprintf(b, n, "SPENTO");
+    else snprintf(b, n, "LQ < %d %%", cfg->warn_lq);
+}
+
+/* altezza massima: si ferma agli estremi */
+static void alt_change(int dir)
+{
+    int i = cfg->warn_alt_idx + dir;
+    if (i >= 0 && i < ICHNUSA_ALT_LIMIT_COUNT) cfg->warn_alt_idx = i;
+}
+static void alt_text(char *b, int n)
+{
+    int m = ICHNUSA_ALT_LIMITS[cfg->warn_alt_idx];
+    if (m == 0) snprintf(b, n, "SPENTO");
+    else snprintf(b, n, "%d m", m);
+}
+
+static void bat_change(int dir)
+{
+    cfg->warn_cell_cv += dir * 5;
+    if (cfg->warn_cell_cv < 320) cfg->warn_cell_cv = 320;
+    if (cfg->warn_cell_cv > 380) cfg->warn_cell_cv = 380;
+}
+static void bat_text(char *b, int n)
+{
+    snprintf(b, n, "%d.%02d V/cella", cfg->warn_cell_cv / 100, cfg->warn_cell_cv % 100);
+}
+
+/* --- posizione dei riquadri OSD: una coppia di funzioni per elemento --- */
+#define POS_FUNCS(EL)                                                                         \
+    static void pos_change_##EL(int dir)                                                      \
+    {                                                                                         \
+        cfg->osd_pos[EL] = wrap(cfg->osd_pos[EL] + dir, ICHNUSA_OSD_POS_COUNT);               \
+    }                                                                                         \
+    static void pos_text_##EL(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_OSD_POS_NAMES[cfg->osd_pos[EL]]); }
+POS_FUNCS(OSD_EL_LINK)
+POS_FUNCS(OSD_EL_FLIGHT)
+POS_FUNCS(OSD_EL_STATS)
+POS_FUNCS(OSD_EL_BATTERY)
+POS_FUNCS(OSD_EL_NAV)
+POS_FUNCS(OSD_EL_HOME)
+POS_FUNCS(OSD_EL_REC)
+POS_FUNCS(OSD_EL_MODE)
+
+/* --- visibilità dei riquadri OSD: una coppia di funzioni per elemento --- */
+#define SHOW_FUNCS(EL)                                                                        \
+    static void show_change_##EL(int dir) { (void)dir; cfg->show_el[EL] = !cfg->show_el[EL]; } \
+    static void show_text_##EL(char *b, int n) { snprintf(b, n, "%s", cfg->show_el[EL] ? "SI" : "NO"); }
+SHOW_FUNCS(OSD_EL_LINK)
+SHOW_FUNCS(OSD_EL_FLIGHT)
+SHOW_FUNCS(OSD_EL_STATS)
+SHOW_FUNCS(OSD_EL_BATTERY)
+SHOW_FUNCS(OSD_EL_NAV)
+SHOW_FUNCS(OSD_EL_HOME)
+SHOW_FUNCS(OSD_EL_REC)
+SHOW_FUNCS(OSD_EL_MODE)
+
+enum { PAGE_MAIN, PAGE_VIDEO, PAGE_LINK, PAGE_OSD, PAGE_VISIBLE, PAGE_VISIBLE2, PAGE_POSITIONS, PAGE_ALARMS, PAGE_RECORD, PAGE_AUDIO };
+
+/* --- pagina principale: solo le categorie --- */
+static const menu_item_t main_items[] = {
+    {LV_SYMBOL_VIDEO "  VIDEO",          NULL, NULL, NULL, PAGE_VIDEO},
+    {LV_SYMBOL_WIFI "  COLLEGAMENTO",    NULL, NULL, NULL, PAGE_LINK},
+    {LV_SYMBOL_EYE_OPEN "  OSD",         NULL, NULL, NULL, PAGE_OSD},
+    {LV_SYMBOL_SD_CARD "  REGISTRAZIONE", NULL, NULL, NULL, PAGE_RECORD},
+    {LV_SYMBOL_AUDIO "  AUDIO",          NULL, NULL, NULL, PAGE_AUDIO},
+    {LV_SYMBOL_WARNING "  ALLARMI",      NULL, NULL, NULL, PAGE_ALARMS},
+    {"ESCI",                             NULL, NULL, NULL, -1},
+};
+
+static const menu_item_t video_items[] = {
+    {"RISOLUZIONE",     res_change, res_text, NULL, -1},
+    {"FPS",             fps_change, fps_text, NULL, -1},
+    {"ESPOSIZIONE MAX", NULL,       exp_text, NULL, -1},
+    {"INDIETRO",        NULL,       NULL,     NULL, -1},
+};
+
+static const menu_item_t link_items[] = {
+    {"CANALE",          ch_change,  ch_text,  NULL, -1},
+    {"LINK ADATTIVO",   al_change,  al_text,  NULL, -1},
+    {"BITRATE VIDEO",   br_change,  br_text,  NULL, -1},
+    {"INDIETRO",        NULL,       NULL,     NULL, -1},
+};
+
+static const menu_item_t osd_items[] = {
+    {"TRASPARENZA",        tr_change, tr_text, NULL,     -1},
+    {"COLORE TESTO",       tc_change, tc_text, tc_color, -1},
+    {"DIMENSIONE",         sz_change, sz_text, NULL,     -1},
+    {"ELEMENTI VISIBILI",  NULL,      NULL,    NULL,     PAGE_VISIBLE},
+    {"POSIZIONE ELEMENTI", NULL,      NULL,    NULL,     PAGE_POSITIONS},
+    {"INDIETRO",           NULL,      NULL,    NULL,     -1},
+};
+
+static const menu_item_t record_items[] = {
+    {"REGISTRA SU",     rec_change, rec_text,     NULL,      -1},
+    {"AVVIO",           rs_change,  rs_text,      NULL,      -1},
+    {"SD UNITA ARIA",   NULL,       rec_air_text, NULL,      -1},
+    {"VRX",             NULL,       rec_vrx_text, NULL,      -1},
+    {"INDIETRO",        NULL,       NULL,         NULL,      -1},
+};
+
+static const menu_item_t audio_items[] = {
+    {"MICROFONO ARIA",  mic_change, mic_text, mic_color, -1},
+    {"VOLUME",          vol_change, vol_text, NULL, -1},
+    {"AUDIO SU HDMI",   hdmi_change, hdmi_text, NULL, -1},
+    {"INDIETRO",        NULL,       NULL,     NULL, -1},
+};
+
+static const menu_item_t alarm_items[] = {
+    {"BATTERIA BASSA",  bat_change, bat_text, NULL, -1},
+    {"SEGNALE DEBOLE",  lq_change,  lq_text,  NULL, -1},
+    {"ALTEZZA MASSIMA", alt_change, alt_text, NULL, -1},
+    {"INDIETRO",        NULL,       NULL,     NULL, -1},
+};
+
+static const menu_item_t visible_items[] = {
+    {"SEGNALE",          show_change_OSD_EL_LINK,    show_text_OSD_EL_LINK,    NULL, -1},
+    {"TEMPO VOLO",       show_change_OSD_EL_FLIGHT,  show_text_OSD_EL_FLIGHT,  NULL, -1},
+    {"BITRATE E CANALE", show_change_OSD_EL_STATS,   show_text_OSD_EL_STATS,   NULL, -1},
+    {"BATTERIA",         show_change_OSD_EL_BATTERY, show_text_OSD_EL_BATTERY, NULL, -1},
+    {"NAVIGAZIONE",      show_change_OSD_EL_NAV,     show_text_OSD_EL_NAV,     NULL, -1},
+    {"PAGINA 2",         NULL,                       NULL,                     NULL, PAGE_VISIBLE2},
+    {"INDIETRO",         NULL,                       NULL,                     NULL, -1},
+};
+
+/* seconda pagina: ci si arriva da "PAGINA 2", ESC torna alla prima */
+static const menu_item_t visible2_items[] = {
+    {"CASA",             show_change_OSD_EL_HOME,    show_text_OSD_EL_HOME,    NULL, -1},
+    {"REC E MIC",        show_change_OSD_EL_REC,     show_text_OSD_EL_REC,     NULL, -1},
+    {"MODO VOLO",        show_change_OSD_EL_MODE,    show_text_OSD_EL_MODE,    NULL, -1},
+    {"ORIZZONTE",        hz_change,                  hz_text,                  NULL, -1},
+    {"MIRINO",           ch_vis_change,              ch_vis_text,              NULL, -1},
+    {"INDIETRO",         NULL,                       NULL,                     NULL, -1},
+};
+
+static const menu_item_t position_items[] = {
+    {"SEGNALE",          pos_change_OSD_EL_LINK,    pos_text_OSD_EL_LINK,    NULL, -1},
+    {"TEMPO VOLO",       pos_change_OSD_EL_FLIGHT,  pos_text_OSD_EL_FLIGHT,  NULL, -1},
+    {"BITRATE E CANALE", pos_change_OSD_EL_STATS,   pos_text_OSD_EL_STATS,   NULL, -1},
+    {"BATTERIA",         pos_change_OSD_EL_BATTERY, pos_text_OSD_EL_BATTERY, NULL, -1},
+    {"NAVIGAZIONE",      pos_change_OSD_EL_NAV,     pos_text_OSD_EL_NAV,     NULL, -1},
+    {"CASA",             pos_change_OSD_EL_HOME,    pos_text_OSD_EL_HOME,    NULL, -1},
+    {"REC E MIC",        pos_change_OSD_EL_REC,     pos_text_OSD_EL_REC,     NULL, -1},
+    {"MODO VOLO",        pos_change_OSD_EL_MODE,    pos_text_OSD_EL_MODE,    NULL, -1},
+    {"INDIETRO",         NULL,                      NULL,                    NULL, -1},
+};
+
+#define COUNT_OF(a) ((int)(sizeof(a) / sizeof((a)[0])))
+static const menu_page_t pages[] = {
+    [PAGE_MAIN]      = {LV_SYMBOL_SETTINGS "  IMPOSTAZIONI",       main_items,     COUNT_OF(main_items)},
+    [PAGE_VIDEO]     = {LV_SYMBOL_VIDEO "  VIDEO",                 video_items,    COUNT_OF(video_items)},
+    [PAGE_LINK]      = {LV_SYMBOL_WIFI "  COLLEGAMENTO",           link_items,     COUNT_OF(link_items)},
+    [PAGE_OSD]       = {LV_SYMBOL_EYE_OPEN "  OSD",                osd_items,      COUNT_OF(osd_items)},
+    [PAGE_ALARMS]    = {LV_SYMBOL_WARNING "  ALLARMI",             alarm_items,    COUNT_OF(alarm_items)},
+    [PAGE_RECORD]    = {LV_SYMBOL_SD_CARD "  REGISTRAZIONE",       record_items,   COUNT_OF(record_items)},
+    [PAGE_AUDIO]     = {LV_SYMBOL_AUDIO "  AUDIO",                 audio_items,    COUNT_OF(audio_items)},
+    [PAGE_VISIBLE]   = {LV_SYMBOL_EYE_OPEN "  ELEMENTI VISIBILI 1/2", visible_items,  COUNT_OF(visible_items)},
+    [PAGE_VISIBLE2]  = {LV_SYMBOL_EYE_OPEN "  ELEMENTI VISIBILI 2/2", visible2_items, COUNT_OF(visible2_items)},
+    [PAGE_POSITIONS] = {LV_SYMBOL_SETTINGS "  POSIZIONE ELEMENTI", position_items, COUNT_OF(position_items)},
+};
+
+/* righe da creare: quante ne ha la pagina più lunga */
+static int max_rows(void)
+{
+    int m = 0;
+    for (int i = 0; i < COUNT_OF(pages); i++)
+        if (pages[i].count > m) m = pages[i].count;
+    return m;
+}
+
+static const menu_item_t *item(int i)
+{
+    return &pages[page].items[i];
+}
+
+static bool is_readonly(int i)
+{
+    return item(i)->change == NULL && item(i)->value_text != NULL;
+}
+
+/* sposta la selezione di 'dir' saltando le voci di sola lettura */
+static void move_selection(int dir)
+{
+    do {
+        selected = wrap(selected + dir, pages[page].count);
+    } while (is_readonly(selected));
+}
+
+/* --- disegno ------------------------------------------------------------- */
+
+/* scrive titolo e nomi della pagina corrente, nasconde le righe in più */
+static void show_page(void)
+{
+    lv_label_set_text(title_lbl, pages[page].title);
+    /* il logo solo sulla pagina principale: nelle altre serve spazio per le voci */
+    if (logo_img) {
+        if (page == PAGE_MAIN) lv_obj_remove_flag(logo_img, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(logo_img, LV_OBJ_FLAG_HIDDEN);
+    }
+    for (int i = 0; i < max_rows(); i++) {
+        if (i >= pages[page].count) {
+            lv_obj_add_flag(row_obj[i], LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        lv_obj_remove_flag(row_obj[i], LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(name_lbl[i], item(i)->name);
+        lv_obj_set_style_text_color(name_lbl[i], is_readonly(i) ? lv_color_hex(0x8090A0) : lv_color_white(), 0);
+        lv_obj_set_style_text_color(value_lbl[i], is_readonly(i) ? lv_color_hex(0x8090A0) : lv_color_hex(0xD0E4FF), 0);
+        lv_label_set_text(value_lbl[i], item(i)->subpage >= 0 ? LV_SYMBOL_RIGHT : "");
+    }
+}
+
+static void refresh(void)
+{
+    char buf[48];
+    for (int i = 0; i < pages[page].count; i++) {
+        bool sel = (i == selected);
+        lv_obj_set_style_bg_opa(row_obj[i], sel ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        if (item(i)->value_text) {
+            item(i)->value_text(buf, sizeof(buf));
+            if (sel && !is_readonly(i)) {
+                char tmp[64];
+                snprintf(tmp, sizeof(tmp), LV_SYMBOL_LEFT "  %s  " LV_SYMBOL_RIGHT, buf);
+                lv_label_set_text(value_lbl[i], tmp);
+            } else {
+                lv_label_set_text(value_lbl[i], buf);
+            }
+            /* colore speciale del valore, altrimenti quello normale */
+            lv_color_t c = is_readonly(i) ? lv_color_hex(0x8090A0) : lv_color_hex(0xD0E4FF);
+            if (item(i)->value_color) item(i)->value_color(&c);
+            lv_obj_set_style_text_color(value_lbl[i], c, 0);
+        }
+    }
+}
+
+static void go_to_page(int p, int sel)
+{
+    page = p;
+    selected = sel;
+    show_page();
+    refresh();
+}
+
+void menu_create(lv_obj_t *parent, ichnusa_settings_t *settings)
+{
+    cfg = settings;
+    int rows = max_rows();
+    row_obj = lv_malloc(sizeof(lv_obj_t *) * rows);
+    name_lbl = lv_malloc(sizeof(lv_obj_t *) * rows);
+    value_lbl = lv_malloc(sizeof(lv_obj_t *) * rows);
+
+    panel = lv_obj_create(parent);
+    lv_obj_remove_style_all(panel);
+    lv_obj_set_size(panel, 560, LV_SIZE_CONTENT);
+    lv_obj_set_style_bg_color(panel, lv_color_hex(0x101418), 0);
+    lv_obj_set_style_bg_opa(panel, LV_OPA_90, 0);
+    lv_obj_set_style_radius(panel, 14, 0);
+    lv_obj_set_style_border_color(panel, COL_SEL, 0);
+    lv_obj_set_style_border_width(panel, 2, 0);
+    lv_obj_set_style_pad_all(panel, 16, 0);
+    lv_obj_set_style_pad_row(panel, 4, 0);
+    lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_COLUMN);
+    lv_obj_remove_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_center(panel);
+
+#ifdef ICHNUSA_HAS_LOGO
+    /* contenitore largo quanto il menu, con il logo al centro */
+    logo_img = lv_obj_create(panel);
+    lv_obj_remove_style_all(logo_img);
+    lv_obj_set_size(logo_img, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_remove_flag(logo_img, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *img = lv_image_create(logo_img);
+    lv_image_set_src(img, &ichnusa_logo);
+    lv_obj_align(img, LV_ALIGN_CENTER, 0, 0);
+#endif
+
+    title_lbl = lv_label_create(panel);
+    lv_obj_set_style_text_font(title_lbl, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_color(title_lbl, lv_color_white(), 0);
+    lv_obj_set_style_pad_bottom(title_lbl, 8, 0);
+
+    for (int i = 0; i < rows; i++) {
+        lv_obj_t *row = lv_obj_create(panel);
+        lv_obj_remove_style_all(row);
+        lv_obj_set_size(row, lv_pct(100), 38);
+        lv_obj_set_style_bg_color(row, COL_SEL, 0);
+        lv_obj_set_style_radius(row, 8, 0);
+        lv_obj_set_style_pad_hor(row, 12, 0);
+        lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        row_obj[i] = row;
+
+        name_lbl[i] = lv_label_create(row);
+        lv_obj_align(name_lbl[i], LV_ALIGN_LEFT_MID, 0, 0);
+
+        value_lbl[i] = lv_label_create(row);
+        lv_obj_align(value_lbl[i], LV_ALIGN_RIGHT_MID, 0, 0);
+    }
+
+    lv_obj_t *hint = lv_label_create(panel);
+    lv_label_set_text(hint, LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    "
+                            LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " cambia    ESC indietro");
+    lv_obj_set_style_text_font(hint, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(hint, lv_color_hex(0x8090A0), 0);
+    lv_obj_set_style_pad_top(hint, 8, 0);
+    lv_obj_set_width(hint, lv_pct(100));
+
+    /* versione a destra, sulla stessa riga dei suggerimenti */
+    lv_obj_t *ver = lv_label_create(hint);
+    lv_label_set_text(ver, "v" ICHNUSA_VERSION);
+    lv_obj_set_style_text_color(ver, lv_color_hex(0x606870), 0);
+    lv_obj_align(ver, LV_ALIGN_RIGHT_MID, 0, 0);
+
+    lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
+}
+
+void menu_open(void)
+{
+    depth = 0;
+    go_to_page(PAGE_MAIN, 0);
+    lv_obj_remove_flag(panel, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(panel);
+}
+
+bool menu_is_open(void)
+{
+    return !lv_obj_has_flag(panel, LV_OBJ_FLAG_HIDDEN);
+}
+
+void menu_set_close_cb(void (*cb)(void))
+{
+    close_cb = cb;
+}
+
+static void menu_close(void)
+{
+    lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
+    if (close_cb) close_cb();
+}
+
+/* apre un sottomenu ricordando dove eravamo */
+static void enter_page(int p)
+{
+    if (depth >= MAX_DEPTH) return;
+    stack[depth].page = page;
+    stack[depth].sel = selected;
+    depth++;
+    go_to_page(p, 0);
+}
+
+/* ESC, INDIETRO, ESCI: torna alla pagina precedente; dalla principale chiude */
+static void go_back(void)
+{
+    if (depth == 0) {
+        menu_close();
+        return;
+    }
+    depth--;
+    go_to_page(stack[depth].page, stack[depth].sel);
+}
+
+void menu_handle_key(uint32_t key)
+{
+    const menu_item_t *it = item(selected);
+    switch (key) {
+    case LV_KEY_UP:    move_selection(-1); break;
+    case LV_KEY_DOWN:  move_selection(+1); break;
+    case LV_KEY_LEFT:  if (it->change) it->change(-1); break;
+    case LV_KEY_RIGHT:
+        if (it->change) it->change(+1);
+        else if (it->subpage >= 0) { enter_page(it->subpage); return; }
+        break;
+    case LV_KEY_ENTER:
+        if (it->subpage >= 0) { enter_page(it->subpage); return; }
+        if (it->change == NULL) { go_back(); return; }
+        it->change(+1);
+        break;
+    case LV_KEY_ESC:   go_back(); return;
+    default:           return;
+    }
+    refresh();
+}

@@ -1,0 +1,5 @@
+build/
+*.bmp
+# impostazioni personali salvate dal simulatore
+ichnusa.conf
+ichnusa.conf.tmp

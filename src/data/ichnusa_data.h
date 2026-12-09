@@ -1,0 +1,53 @@
+/*
+ * Dati mostrati dall'interfaccia.
+ *
+ * Questa struttura è il "contratto" tra chi produce i dati e chi li disegna:
+ * - sul PC la riempie fake_source.c con valori inventati;
+ * - sul VRX la riempiranno wfb_source.c (link radio) e msp_source.c (flight controller).
+ * L'interfaccia (src/ui) legge solo questa struttura e non sa da dove arrivano i dati.
+ */
+#ifndef ICHNUSA_DATA_H
+#define ICHNUSA_DATA_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#define ICHNUSA_ANTENNAS 2
+
+typedef struct {
+    /* --- link radio (da wfb-ng) --- */
+    bool     link_ok;                      /* sto ricevendo pacchetti?          */
+    int8_t   rssi_dbm[ICHNUSA_ANTENNAS];   /* segnale per antenna, es. -45 dBm  */
+    uint8_t  link_quality;                 /* 0..100 %                          */
+    float    bitrate_mbps;                 /* bitrate video ricevuto            */
+    uint8_t  mcs;                          /* modulazione radio in uso (MCS 0..7):
+                                              col link adattivo cambia da sola  */
+    uint32_t pkts_fec_recovered;           /* pacchetti riparati dal FEC        */
+    uint32_t pkts_lost;                    /* pacchetti persi definitivamente   */
+
+    /* --- flight controller (MSP / MAVLink) --- */
+    bool     armed;
+    float    bat_voltage;                  /* tensione totale, V                */
+    uint8_t  bat_cells;                    /* numero celle (es. 4 = 4S)         */
+    float    current_a;                    /* corrente, A                       */
+    uint32_t mah_used;                     /* consumo, mAh                      */
+    float    roll_deg;                     /* inclinazione laterale             */
+    float    pitch_deg;                    /* inclinazione avanti/indietro      */
+    float    altitude_m;
+    float    speed_kmh;
+    uint8_t  gps_sats;
+    float    home_dist_m;                  /* distanza dal punto di decollo, m  */
+    float    home_dir_deg;                 /* dove si trova casa rispetto al muso:
+                                              0 = davanti, 90 = a destra,
+                                              -90 = a sinistra, 180 = dietro    */
+    uint32_t flight_time_s;
+    char     flight_mode[16];              /* modalità di volo come la manda il FC:
+                                              "ACRO", "ANGLE", "HORIZON", "AIR",
+                                              "RTH", "FAILSAFE", "TURTLE"...     */
+} ichnusa_data_t;
+
+/* Interfaccia comune a tutte le sorgenti dati */
+void data_source_init(void);
+void data_source_update(ichnusa_data_t *d, uint32_t now_ms);
+
+#endif /* ICHNUSA_DATA_H */

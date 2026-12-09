@@ -1,0 +1,133 @@
+/*
+ * Simulatore su PC: apre una finestra delle dimensioni dello schermo del VRX,
+ * disegna uno sfondo che imita il video e fa girare l'interfaccia con dati finti.
+ *
+ * Opzioni:
+ *   --menu                 apre subito il menu
+ *   --shot FILE.bmp MS     dopo MS millisecondi salva lo schermo in FILE.bmp ed esce
+ *   --config FILE          file delle impostazioni (predefinito: ichnusa.conf
+ *                          nella cartella da cui si avvia il simulatore)
+ *   --no-config            non legge e non salva impostazioni
+ *   --no-splash            salta la schermata di avvio con il logo
+ */
+#define SDL_MAIN_HANDLED
+#include <SDL2/SDL.h>
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "lvgl.h"
+#include "ui/ui.h"
+#include "data/ichnusa_data.h"
+#include "ui/menu.h"
+
+#define SIM_W 1280
+#define SIM_H 720
+#define DATA_PERIOD_MS 50   /* 20 aggiornamenti al secondo, come una telemetria reale */
+
+static ichnusa_data_t data;
+
+static void data_timer_cb(lv_timer_t *t)
+{
+    (void)t;
+    data_source_update(&data, lv_tick_get());
+    ui_update(&data);
+}
+
+/* Sfondo finto "cielo sopra, terra sotto" al posto del video della camera */
+static void fake_video_background(void)
+{
+    lv_obj_t *scr = lv_screen_active();
+    lv_obj_set_style_bg_color(scr, lv_color_hex(0x5A8FC0), 0);
+    lv_obj_set_style_bg_grad_color(scr, lv_color_hex(0x3E5A2E), 0);
+    lv_obj_set_style_bg_grad_dir(scr, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_main_stop(scr, 110, 0);
+    lv_obj_set_style_bg_grad_stop(scr, 150, 0);
+    lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+}
+
+/* Salva lo schermo come BMP a 32 bit (formato semplice, si apre ovunque) */
+static void save_screenshot(const char *path)
+{
+    lv_draw_buf_t *img = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_ARGB8888);
+    if (img == NULL) {
+        fprintf(stderr, "snapshot fallito\n");
+        return;
+    }
+    uint32_t w = img->header.w, h = img->header.h, stride = img->header.stride;
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) {
+        fprintf(stderr, "impossibile scrivere %s\n", path);
+        lv_draw_buf_destroy(img);
+        return;
+    }
+    uint32_t data_size = w * h * 4;
+    uint8_t hdr[54] = {'B', 'M'};
+    uint32_t file_size = 54 + data_size;
+    int32_t neg_h = -(int32_t)h; /* altezza negativa = righe dall'alto in basso */
+    memcpy(hdr + 2, &file_size, 4);
+    hdr[10] = 54;
+    hdr[14] = 40;
+    memcpy(hdr + 18, &w, 4);
+    memcpy(hdr + 22, &neg_h, 4);
+    hdr[26] = 1;
+    hdr[28] = 32;
+    memcpy(hdr + 34, &data_size, 4);
+    fwrite(hdr, 1, sizeof(hdr), f);
+    for (uint32_t y = 0; y < h; y++) fwrite(img->data + y * stride, 4, w, f);
+    fclose(f);
+    lv_draw_buf_destroy(img);
+    printf("schermata salvata in %s\n", path);
+}
+
+int main(int argc, char **argv)
+{
+    const char *shot_path = NULL;
+    uint32_t shot_ms = 0;
+    int open_menu = 0;
+    const char *config_path = "ichnusa.conf";
+    int splash = 1;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--menu") == 0) open_menu = 1;
+        else if (strcmp(argv[i], "--config") == 0 && i + 1 < argc) config_path = argv[++i];
+        else if (strcmp(argv[i], "--no-config") == 0) config_path = NULL;
+        else if (strcmp(argv[i], "--no-splash") == 0) splash = 0;
+        else if (strcmp(argv[i], "--shot") == 0 && i + 2 < argc) {
+            shot_path = argv[++i];
+            shot_ms = (uint32_t)atoi(argv[++i]);
+        }
+    }
+
+    SDL_SetMainReady();
+    lv_init();
+
+    lv_display_t *disp = lv_sdl_window_create(SIM_W, SIM_H);
+    lv_sdl_window_set_title(disp, "Ichnusa FPV - simulatore VRX");
+
+    fake_video_background();
+    ui_init(config_path);
+    if (splash) ui_show_splash(2500);
+
+    lv_indev_t *kb = lv_sdl_keyboard_create();
+    lv_indev_set_group(kb, ui_input_group());
+
+    data_source_init();
+    lv_timer_create(data_timer_cb, DATA_PERIOD_MS, NULL);
+    data_timer_cb(NULL);
+    if (open_menu) menu_open();
+
+    uint32_t start = lv_tick_get();
+    while (1) {
+        if (shot_path && lv_tick_get() - start >= shot_ms) {
+            lv_refr_now(NULL);
+            save_screenshot(shot_path);
+            return 0;
+        }
+        uint32_t wait_ms = lv_timer_handler();
+        if (wait_ms > 10) wait_ms = 10;
+        SDL_Delay(wait_ms);
+    }
+    return 0;
+}
