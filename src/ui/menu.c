@@ -10,6 +10,7 @@
  * ricorda da dove si è arrivati, così INDIETRO torna alla pagina giusta.
  *
  *   IMPOSTAZIONI
+ *     MODELLI        un profilo per drone: scegli, rinomina, nuovo, elimina
  *     VIDEO          risoluzione, fps, esposizione
  *     COLLEGAMENTO   canale, link adattivo, MCS (solo senza link adattivo), bitrate
  *     OSD            trasparenza, colore, dimensione,
@@ -23,6 +24,7 @@
  *   - sola lettura:  solo 'value_text'            (saltata dalla navigazione)
  *   - sottomenu:     'subpage' >= 0               (INVIO apre la pagina)
  *   - uscita:        nessuna funzione, subpage -1 (ESCI / INDIETRO)
+ *   - azione:        'change' che agisce solo con INVIO (NUOVO, ELIMINA)
  */
 #include "ui/menu.h"
 
@@ -30,7 +32,10 @@
 #define ICHNUSA_VERSION "?"
 #endif
 
+#include "ui/models.h"
+
 #include <stdio.h>
+#include <string.h>
 
 #define COL_SEL lv_color_hex(0x2F7DF6)
 
@@ -258,10 +263,104 @@ SHOW_FUNCS(OSD_EL_HOME)
 SHOW_FUNCS(OSD_EL_REC)
 SHOW_FUNCS(OSD_EL_MODE)
 
-enum { PAGE_MAIN, PAGE_VIDEO, PAGE_LINK, PAGE_OSD, PAGE_VISIBLE, PAGE_VISIBLE2, PAGE_POSITIONS, PAGE_ALARMS, PAGE_RECORD, PAGE_AUDIO };
+enum { PAGE_MAIN, PAGE_VIDEO, PAGE_LINK, PAGE_OSD, PAGE_VISIBLE, PAGE_VISIBLE2, PAGE_POSITIONS, PAGE_ALARMS, PAGE_RECORD, PAGE_AUDIO,
+       PAGE_MODELS, PAGE_RENAME };
+
+/* --- modelli: un profilo di impostazioni per ogni drone (ui/models.c) --- */
+static bool del_pending;      /* ELIMINA premuto una volta: aspetta la conferma */
+static int name_cursor;       /* RINOMINA: posizione del carattere in modifica  */
+
+/* lunghezza del nome senza gli spazi in fondo (durante RINOMINA il nome ne ha) */
+static int name_len(void)
+{
+    int n = (int)strlen(cfg->model_name);
+    while (n > 0 && cfg->model_name[n - 1] == ' ') n--;
+    return n;
+}
+
+static void models_menu_text(char *b, int n) { snprintf(b, n, "%.*s", name_len(), cfg->model_name); }
+
+static void model_change(int dir) { models_switch(dir); }
+static void model_text(char *b, int n)
+{
+    snprintf(b, n, "%.*s  (%d/%d)", name_len(), cfg->model_name, models_position(), models_count());
+}
+
+static void new_change(int dir) { if (dir > 0) models_add(); }
+static void new_text(char *b, int n)
+{
+    snprintf(b, n, "%s", models_count() < MODELS_MAX ? "INVIO" : "MAX 8 MODELLI");
+}
+
+/* elimina in due tempi: primo INVIO chiede conferma, secondo INVIO elimina */
+static void del_change(int dir)
+{
+    if (dir <= 0 || models_count() <= 1) return;
+    if (!del_pending) { del_pending = true; return; }
+    models_delete_active();
+    del_pending = false;
+}
+static void del_text(char *b, int n)
+{
+    if (models_count() <= 1) snprintf(b, n, "ULTIMO MODELLO");
+    else snprintf(b, n, "%s", del_pending ? "SICURO? INVIO" : "INVIO");
+}
+
+/* abbinamento unità aria <-> VRX: si potrà fare solo sul VRX vero */
+static void pair_text(char *b, int n) { snprintf(b, n, "SOLO SUL VRX"); }
+
+/* RINOMINA: mentre lo si modifica il nome è lungo sempre ICHNUSA_NAME_LEN
+ * (spazi in fondo, tolti al salvataggio) */
+static void pad_name(void)
+{
+    int len = (int)strlen(cfg->model_name);
+    while (len < ICHNUSA_NAME_LEN) cfg->model_name[len++] = ' ';
+    cfg->model_name[ICHNUSA_NAME_LEN] = '\0';
+}
+static void name_text(char *b, int n)
+{
+    pad_name();
+    int o = 0;
+    for (int i = 0; i < ICHNUSA_NAME_LEN && o < n - 4; i++) {
+        char c = cfg->model_name[i];
+        if (i == name_cursor) {           /* carattere in modifica tra [ ] */
+            b[o++] = '[';
+            b[o++] = c == ' ' ? '_' : c;
+            b[o++] = ']';
+        } else {
+            b[o++] = c;
+        }
+    }
+    while (o > 0 && b[o - 1] == ' ') o--;
+    b[o] = '\0';
+}
+static bool name_color(lv_color_t *c) { *c = lv_color_white(); return true; }
+
+static void cursor_change(int dir) { name_cursor = wrap(name_cursor + dir, ICHNUSA_NAME_LEN); }
+static void cursor_text(char *b, int n) { snprintf(b, n, "%d / %d", name_cursor + 1, ICHNUSA_NAME_LEN); }
+
+static void letter_change(int dir)
+{
+    static const char chars[] = ICHNUSA_NAME_CHARS;
+    pad_name();
+    const char *p = strchr(chars, cfg->model_name[name_cursor]);
+    int idx = p ? (int)(p - chars) : 0;
+    cfg->model_name[name_cursor] = chars[wrap(idx + dir, (int)sizeof(chars) - 1)];
+}
+static void letter_text(char *b, int n)
+{
+    pad_name();
+    char c = cfg->model_name[name_cursor];
+    if (c == ' ') snprintf(b, n, "SPAZIO");
+    else snprintf(b, n, "%c", c);
+}
+
+/* voci "azione": si attivano solo con INVIO, senza frecce */
+static bool is_action_fn(void (*f)(int)) { return f == new_change || f == del_change; }
 
 /* --- pagina principale: solo le categorie --- */
 static const menu_item_t main_items[] = {
+    {LV_SYMBOL_LIST "  MODELLI",         NULL, models_menu_text, NULL, PAGE_MODELS},
     {LV_SYMBOL_VIDEO "  VIDEO",          NULL, NULL, NULL, PAGE_VIDEO},
     {LV_SYMBOL_WIFI "  COLLEGAMENTO",    NULL, NULL, NULL, PAGE_LINK},
     {LV_SYMBOL_EYE_OPEN "  OSD",         NULL, NULL, NULL, PAGE_OSD},
@@ -350,6 +449,22 @@ static const menu_item_t position_items[] = {
 };
 
 #define COUNT_OF(a) ((int)(sizeof(a) / sizeof((a)[0])))
+static const menu_item_t models_items[] = {
+    {"MODELLO ATTIVO",  model_change, model_text, NULL,      -1},
+    {"RINOMINA",        NULL,         NULL,       NULL,      PAGE_RENAME},
+    {"NUOVO MODELLO",   new_change,   new_text,   NULL,      -1},
+    {"ELIMINA MODELLO", del_change,   del_text,   NULL,      -1},
+    {"ABBINA DRONE",    NULL,         pair_text,  NULL,      -1},
+    {"INDIETRO",        NULL,         NULL,       NULL,      -1},
+};
+
+static const menu_item_t rename_items[] = {
+    {"NOME",            NULL,          name_text,   name_color, -1},
+    {"POSIZIONE",       cursor_change, cursor_text, NULL,       -1},
+    {"LETTERA",         letter_change, letter_text, NULL,       -1},
+    {"INDIETRO",        NULL,          NULL,        NULL,       -1},
+};
+
 static const menu_page_t pages[] = {
     [PAGE_MAIN]      = {LV_SYMBOL_SETTINGS "  IMPOSTAZIONI",       main_items,     COUNT_OF(main_items)},
     [PAGE_VIDEO]     = {LV_SYMBOL_VIDEO "  VIDEO",                 video_items,    COUNT_OF(video_items)},
@@ -361,6 +476,8 @@ static const menu_page_t pages[] = {
     [PAGE_VISIBLE]   = {LV_SYMBOL_EYE_OPEN "  ELEMENTI VISIBILI 1/2", visible_items,  COUNT_OF(visible_items)},
     [PAGE_VISIBLE2]  = {LV_SYMBOL_EYE_OPEN "  ELEMENTI VISIBILI 2/2", visible2_items, COUNT_OF(visible2_items)},
     [PAGE_POSITIONS] = {LV_SYMBOL_SETTINGS "  POSIZIONE ELEMENTI", position_items, COUNT_OF(position_items)},
+    [PAGE_MODELS]    = {LV_SYMBOL_LIST "  MODELLI",                models_items,   COUNT_OF(models_items)},
+    [PAGE_RENAME]    = {LV_SYMBOL_EDIT "  RINOMINA MODELLO",       rename_items,   COUNT_OF(rename_items)},
 };
 
 /* righe da creare: quante ne ha la pagina più lunga */
@@ -381,7 +498,7 @@ static bool is_readonly(int i)
 {
     /* MCS con il link adattivo acceso: grigio e non selezionabile */
     if (item(i)->change == mcs_change && cfg->adaptive_link) return true;
-    return item(i)->change == NULL && item(i)->value_text != NULL;
+    return item(i)->change == NULL && item(i)->value_text != NULL && item(i)->subpage < 0;
 }
 
 /* sposta la selezione di 'dir' saltando le voci di sola lettura */
@@ -426,7 +543,11 @@ static void refresh(void)
         lv_obj_set_style_text_color(name_lbl[i], is_readonly(i) ? lv_color_hex(0x8090A0) : lv_color_white(), 0);
         if (item(i)->value_text) {
             item(i)->value_text(buf, sizeof(buf));
-            if (sel && !is_readonly(i)) {
+            if (item(i)->subpage >= 0) {          /* sottomenu con valore: "valore  >" */
+                char tmp[64];
+                snprintf(tmp, sizeof(tmp), "%s  " LV_SYMBOL_RIGHT, buf);
+                lv_label_set_text(value_lbl[i], tmp);
+            } else if (sel && !is_readonly(i) && !is_action_fn(item(i)->change)) {
                 char tmp[64];
                 snprintf(tmp, sizeof(tmp), LV_SYMBOL_LEFT "  %s  " LV_SYMBOL_RIGHT, buf);
                 lv_label_set_text(value_lbl[i], tmp);
@@ -445,6 +566,7 @@ static void go_to_page(int p, int sel)
 {
     page = p;
     selected = sel;
+    if (is_readonly(selected)) move_selection(+1);   /* mai partire da una riga di sola lettura */
     show_page();
     refresh();
 }
@@ -569,12 +691,15 @@ static void go_back(void)
 void menu_handle_key(uint32_t key)
 {
     const menu_item_t *it = item(selected);
+    bool action = is_action_fn(it->change);
+    /* la conferma di ELIMINA vale solo per il tasto subito dopo */
+    if (!(key == LV_KEY_ENTER && it->change == del_change)) del_pending = false;
     switch (key) {
     case LV_KEY_UP:    move_selection(-1); break;
     case LV_KEY_DOWN:  move_selection(+1); break;
-    case LV_KEY_LEFT:  if (it->change) it->change(-1); break;
+    case LV_KEY_LEFT:  if (it->change && !action) it->change(-1); break;
     case LV_KEY_RIGHT:
-        if (it->change) it->change(+1);
+        if (it->change && !action) it->change(+1);
         else if (it->subpage >= 0) { enter_page(it->subpage); return; }
         break;
     case LV_KEY_ENTER:

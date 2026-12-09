@@ -21,7 +21,12 @@ typedef enum {
     OSD_EL_COUNT
 } osd_element_t;
 
+/* Nome di un modello (drone): fino a 12 caratteri tra quelli di ICHNUSA_NAME_CHARS */
+#define ICHNUSA_NAME_LEN 12
+#define ICHNUSA_NAME_CHARS " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
+
 typedef struct {
+    char model_name[ICHNUSA_NAME_LEN + 1]; /* nome del modello a cui appartengono queste impostazioni */
     int  channel_idx;      /* indice in ICHNUSA_CHANNELS          */
     int  bitrate_idx;      /* indice in ICHNUSA_BITRATES          */
     int  resolution_idx;   /* indice in ICHNUSA_RESOLUTIONS       */

@@ -3,7 +3,7 @@
 #include "ui/menu.h"
 #include "ui/osd.h"
 #include "ui/settings.h"
-#include "ui/settings_store.h"
+#include "ui/models.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -42,20 +42,12 @@ static ichnusa_settings_t settings = {
 };
 
 static lv_group_t *group;
-static const char *config_path;
-static ichnusa_settings_t saved;   /* copia di ciò che c'è nel file */
 
-/* Alla chiusura del menu: salva solo se qualcosa è cambiato, così il file
- * (sul VRX: la memoria flash) non viene riscritto per niente. */
+/* Alla chiusura del menu: salva solo i modelli cambiati, così i file
+ * (sul VRX: la memoria flash) non vengono riscritti per niente. */
 static void on_menu_closed(void)
 {
-    if (config_path == NULL || memcmp(&settings, &saved, sizeof(settings)) == 0) return;
-    if (settings_save(&settings, config_path)) {
-        saved = settings;
-        printf("impostazioni salvate in %s\n", config_path);
-    } else {
-        fprintf(stderr, "ERRORE: impossibile salvare le impostazioni in %s\n", config_path);
-    }
+    models_save();
 }
 
 /* Tutti i tasti arrivano a questo oggetto invisibile, che li smista:
@@ -177,11 +169,9 @@ void ui_show_splash(uint32_t ms)
 
 void ui_init(const char *path)
 {
-    config_path = path;
-    if (config_path && settings_load(&settings, config_path)) {
-        printf("impostazioni lette da %s\n", config_path);
-    }
-    saved = settings;
+    /* settings contiene i valori predefiniti: models_init ci mette
+     * quelli del modello attivo (o li usa per il primo modello) */
+    models_init(&settings, path);
 
     lv_obj_t *scr = lv_screen_active();
 

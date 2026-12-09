@@ -133,6 +133,17 @@ static void load_battery_warn(ichnusa_settings_t *s, const char *v)
     if (cv >= 320 && cv <= 380 && cv % 5 == 0) s->warn_cell_cv = cv;
 }
 
+/* nome del modello: maiuscolo, solo i caratteri permessi, al massimo ICHNUSA_NAME_LEN */
+static void load_name(ichnusa_settings_t *s, const char *v)
+{
+    int n = 0;
+    for (; *v && n < ICHNUSA_NAME_LEN; v++) {
+        char c = (*v >= 'a' && *v <= 'z') ? (char)(*v - 'a' + 'A') : *v;
+        s->model_name[n++] = strchr(ICHNUSA_NAME_CHARS, c) ? c : ' ';
+    }
+    s->model_name[n] = '\0';
+}
+
 bool settings_load(ichnusa_settings_t *s, const char *path)
 {
     FILE *f = fopen(path, "r");
@@ -147,7 +158,8 @@ bool settings_load(ichnusa_settings_t *s, const char *path)
         *eq = '\0';
         char *key = trim(l), *val = trim(eq + 1);
 
-        if (strcmp(key, "channel") == 0) load_channel(s, val);
+        if (strcmp(key, "name") == 0) load_name(s, val);
+        else if (strcmp(key, "channel") == 0) load_channel(s, val);
         else if (strcmp(key, "resolution") == 0) load_resolution(s, val);
         else if (strcmp(key, "fps") == 0) load_fps(s, val);
         else if (strcmp(key, "bitrate") == 0) load_bitrate(s, val);
@@ -212,6 +224,7 @@ bool settings_save(const ichnusa_settings_t *s, const char *path)
     const ichnusa_resolution_t *r = &ICHNUSA_RESOLUTIONS[s->resolution_idx];
     fprintf(f, "# Ichnusa FPV - impostazioni\n");
     fprintf(f, "# Scritto automaticamente alla chiusura del menu; si puo' modificare a mano.\n");
+    fprintf(f, "name=%s\n", s->model_name);
     fprintf(f, "channel=%d\n", ICHNUSA_CHANNELS[s->channel_idx][0]);
     fprintf(f, "resolution=%dx%d\n", r->width, r->height);
     fprintf(f, "fps=%d\n", ICHNUSA_FPS[s->fps_idx]);

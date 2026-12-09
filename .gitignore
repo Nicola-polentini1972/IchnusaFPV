@@ -2,4 +2,6 @@ build/
 *.bmp
 # impostazioni personali salvate dal simulatore
 ichnusa.conf
+ichnusa.model*.conf
+*.conf.tmp
 ichnusa.conf.tmp

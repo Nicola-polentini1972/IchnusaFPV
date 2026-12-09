@@ -78,10 +78,19 @@ Opzioni del simulatore:
 - `--config file.conf` usa un altro file di impostazioni; `--no-config` non legge e non salva nulla
 - `--no-splash` salta la schermata di avvio con il logo (dura 2,5 s, poi resta solo il logo che sfuma sopra l'OSD)
 
-Le impostazioni del menu vengono salvate in `ichnusa.conf` (nella cartella da cui si avvia
-il simulatore) quando si chiude il menu, se è cambiato qualcosa, e rilette all'avvio.
-È un file di testo `chiave=valore` che si può anche modificare a mano; valori non validi
-vengono ignorati e resta il valore predefinito.
+Le impostazioni del menu vengono salvate quando si chiude il menu, se è cambiato qualcosa,
+e rilette all'avvio. Ogni **modello** (drone) ha le sue, in un file a parte nella cartella
+da cui si avvia il simulatore:
+
+| File | Contenuto |
+|---|---|
+| `ichnusa.conf` | quale modello è attivo (`active_model=2`) |
+| `ichnusa.model1.conf` | impostazioni del modello 1 (con il suo nome, `name=QUAD 5`) |
+| `ichnusa.model2.conf` ... | gli altri modelli, fino a 8 |
+
+Sono file di testo `chiave=valore` che si possono anche modificare a mano; valori non validi
+vengono ignorati e resta il valore predefinito. Un vecchio `ichnusa.conf` con le impostazioni
+dentro (versioni fino alla 1.2.0) viene trasformato da solo nel modello 1.
 
 I dati finti simulano un volo: si arma dopo 3 s e ogni 20 s c'è un calo di segnale
 (compaiono "SEGNALE DEBOLE" / "SEGNALE PERSO", FEC e pacchetti persi).
@@ -113,6 +122,7 @@ Struttura del menu:
 
 ```
 IMPOSTAZIONI
+├── MODELLI        modello attivo, rinomina, nuovo, elimina, abbina drone (solo sul VRX)
 ├── VIDEO          risoluzione, fps, esposizione max (automatica)
 ├── COLLEGAMENTO   canale, link adattivo, MCS (solo con link adattivo spento), bitrate video (massimo se adattivo)
 ├── OSD            trasparenza, colore testo, dimensione
@@ -135,6 +145,19 @@ se il tempo di volo è sul bordo sinistro) e mostra solo "REC".
 Nello stesso riquadro compare **MIC** (verde, fisso) quando anche l'audio viene registrato.
 Il microfono dell'unità aria si attiva **solo mentre si registra il video**: in AUDIO il valore
 "CON REC" diventa giallo se la registrazione è spenta (il microfono non partirebbe mai).
+
+Nel menu **MODELLI** si tiene un profilo per ogni drone (fino a 8): ognuno ha tutte le sue
+impostazioni (canale, MCS, OSD, allarmi, registrazione...).
+- **MODELLO ATTIVO**: con ← → si passa da un modello all'altro; le impostazioni cambiano subito.
+- **RINOMINA**: POSIZIONE sceglie il carattere (tra `[ ]` nel nome), LETTERA lo cambia
+  (A-Z, 0-9, trattino, spazio). Nome di 12 caratteri al massimo.
+- **NUOVO MODELLO**: con INVIO crea un modello copiando le impostazioni di quello attivo.
+- **ELIMINA MODELLO**: INVIO, poi INVIO di nuovo per confermare ("SICURO? INVIO").
+  L'ultimo modello rimasto non si può eliminare.
+- **ABBINA DRONE**: per ora solo segnaposto. Sul VRX vero servirà ad abbinare l'unità aria
+  (coppia di chiavi wfb-ng `gs.key` / `drone.key`) e a riconoscere il drone da solo.
+
+![Menu MODELLI, RINOMINA e conferma di ELIMINA](docs/modelli.png)
 
 Nel sottomenu **ELEMENTI VISIBILI** si sceglie quali riquadri mostrare, più orizzonte e mirino
 (gli avvisi al centro, come "SEGNALE PERSO", restano sempre attivi).
@@ -183,6 +206,11 @@ schermo. Più riquadri nello stesso punto vengono impilati.
 - [ ] Avvio automatico, con ritorno all'interfaccia originale se `ichnusa-ui` non parte
 
 ### Fase 4 – Funzioni
+- [ ] **Abbinamento unità aria ↔ VRX**: nuova coppia di chiavi wfb-ng (`wfb_keygen`), `gs.key`
+      sul VRX e `drone.key` sull'unità aria (verificare sul dispositivo la funzione "bind" di
+      OpenIPC). Le chiavi di fabbrica sono uguali per tutti i dispositivi OpenIPC.
+- [ ] **Riconoscimento automatico del modello**: dalla chiave di abbinamento, oppure dal nome
+      del drone (craft name di Betaflight/INAV, SYSID di ArduCopter). Il menu MODELLI è già fatto.
 - [ ] Impostazioni del link (canale, bitrate) inviate all'air unit
 - [ ] **Link adattivo di OpenIPC** (alink): con il link adattivo attivo bitrate, MCS e potenza
       cambiano da soli in base al segnale, quindi BITRATE VIDEO nel menu diventa un limite
