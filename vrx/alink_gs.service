@@ -1,0 +1,17 @@
+# Ichnusa FPV - parte di terra del link adattivo di OpenIPC (alink_gs).
+# Legge le statistiche JSON di wfb-ng (127.0.0.1:8103) e manda la qualità del
+# segnale all'unità aria (alink_drone, 10.5.0.10:9999 nel tunnel), che decide
+# MCS, bitrate e FEC. Programma: https://github.com/OpenIPC/adaptive-link
+# (file alink_gs in /usr/local/bin, configurazione /etc/alink_gs.conf).
+[Unit]
+Description=OpenIPC adaptive link - stazione a terra (Ichnusa)
+After=network.target
+
+[Service]
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /usr/local/bin/alink_gs --config /etc/alink_gs.conf
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

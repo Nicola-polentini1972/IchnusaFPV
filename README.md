@@ -273,13 +273,21 @@ schermo. Più riquadri nello stesso punto vengono impilati.
       nel driver, non misurata con uno strumento.
 
       ![Modalità PIT: potenza minima con i motori disarmati](docs/pit.png)
-- [ ] **Link adattivo di OpenIPC** (alink): con il link adattivo attivo bitrate, MCS e potenza
+- [x] **Link adattivo di OpenIPC** (alink): con il link adattivo attivo bitrate, MCS e potenza
       cambiano da soli in base al segnale, quindi BITRATE VIDEO nel menu diventa un limite
       massimo e non un valore fisso. Già fatto nell'interfaccia: voce LINK ADATTIVO in
       COLLEGAMENTO e riga MCS nell'OSD. Con il link adattivo spento si sceglie un MCS fisso
       (da 0 a 7, voce MCS; predefinito 3): più alto = più velocità ma serve segnale più forte.
-      L'MCS vero arriva da wfb-ng; la scelta va all'unità aria (vedi sopra). Manca: la parte di
-      terra di alink sul VRX: senza, alink sull'unità aria probabilmente non adatta niente.
+      L'MCS vero arriva da wfb-ng; la scelta va all'unità aria (vedi sopra).
+      **Parte di terra installata sul VRX**: `alink_gs` di
+      [OpenIPC/adaptive-link](https://github.com/OpenIPC/adaptive-link) (Python, solo libreria
+      standard) in `/usr/local/bin/alink_gs`, configurazione `/etc/alink_gs.conf` (quella del
+      progetto), servizio `vrx/alink_gs.service` (`systemctl enable --now alink_gs`). Legge le
+      statistiche JSON di wfb-ng (127.0.0.1:8103) e manda la qualità del segnale ad
+      `alink_drone` (10.5.0.10:9999). In `vrx/wifibroadcast.cfg` `log_interval = 200`
+      (statistiche ogni 200 ms invece di 1 s); l'OSD calcola il bitrate sul tempo vero.
+      Prova sul banco: con segnale forte alink è passato da MCS 2 a MCS 4, FEC 11/15, bitrate
+      al massimo scelto (12 Mbps).
 
       ![MCS: AUTO con il link adattivo, a scelta senza](docs/mcs.png)
 - [x] Registrazione video: SD dell'unità aria e/o VRX (menu REGISTRAZIONE)

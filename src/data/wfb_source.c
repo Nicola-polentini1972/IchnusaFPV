@@ -112,7 +112,18 @@ static void handle_message(const msgpack_object *m)
     packet_counter(packets, "data", &d, &t);      s.data_delta = (uint32_t)d;
     packet_counter(packets, "lost", &d, &t);      s.lost_delta = (uint32_t)d; s.lost_total = (uint32_t)t;
     packet_counter(packets, "fec_rec", &d, &t);   s.fec_total = (uint32_t)t;
-    packet_counter(packets, "out_bytes", &d, &t); s.bitrate_mbps = (float)d * 8.0f / 1e6f; /* 1 messaggio al secondo */
+    /* bitrate su circa 1 s: i messaggi possono arrivare più spesso (log_interval
+     * di wfb-ng a 200 ms per il link adattivo), quindi si conta il tempo vero */
+    static int64_t  br_bytes0 = -1;
+    static uint32_t br_ms0;
+    static float    br_last;
+    packet_counter(packets, "out_bytes", &d, &t);
+    if (br_bytes0 < 0 || t < br_bytes0) { br_bytes0 = t; br_ms0 = s.when_ms; }
+    else if (s.when_ms - br_ms0 >= 900) {
+        br_last = (float)(t - br_bytes0) * 8.0f / 1e6f / ((float)(s.when_ms - br_ms0) / 1000.0f);
+        br_bytes0 = t; br_ms0 = s.when_ms;
+    }
+    s.bitrate_mbps = br_last;
 
     /* antenne: tengo le prime due in ordine di numero d'antenna */
     for (int i = 0; i < ICHNUSA_ANTENNAS; i++) s.rssi[i] = -100;
