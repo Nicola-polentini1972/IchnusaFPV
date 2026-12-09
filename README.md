@@ -128,7 +128,7 @@ Struttura del menu:
 IMPOSTAZIONI
 ├── MODELLI        modello attivo, rinomina, nuovo, elimina, abbina drone (solo sul VRX)
 ├── VIDEO          risoluzione, fps, esposizione max (automatica)
-├── COLLEGAMENTO   canale, link adattivo, MCS (solo con link adattivo spento), bitrate video (massimo se adattivo)
+├── COLLEGAMENTO   canale, potenza in mW, link adattivo, MCS (solo con link adattivo spento), bitrate video (massimo se adattivo)
 ├── OSD            trasparenza, colore testo, scala OSD (50 ... 150 %)
 │   ├── ELEMENTI VISIBILI   (due pagine: 1/2 riquadri principali, 2/2 il resto)
 │   └── POSIZIONE ELEMENTI
@@ -225,7 +225,14 @@ schermo. Più riquadri nello stesso punto vengono impilati.
       OpenIPC). Le chiavi di fabbrica sono uguali per tutti i dispositivi OpenIPC.
 - [ ] **Riconoscimento automatico del modello**: dalla chiave di abbinamento, oppure dal nome
       del drone (craft name di Betaflight/INAV, SYSID di ArduCopter). Il menu MODELLI è già fatto.
-- [ ] Impostazioni del link (canale, bitrate) inviate all'air unit
+- [ ] Impostazioni del link (canale, potenza, bitrate) inviate all'air unit
+- [ ] **Potenza di uscita in milliwatt**: voce POTENZA in COLLEGAMENTO già fatta (25, 50, 100,
+      200, 350, 500 mW, massimo 500; predefinita 25 mW, il limite UE per i 5,8 GHz; sopra compare
+      "!"; con il link adattivo il valore è un massimo: "MAX 200 mW"). Salvata per modello
+      (`txpower_mw=` nel file del modello). Manca: la tabella mW → valore `txpower` di
+      `/etc/wfb.yaml` per la radio RTL8812EU del WiFiLink, e l'invio all'air unit.
+
+      ![Potenza di uscita in mW nel menu COLLEGAMENTO](docs/potenza.png)
 - [ ] **Link adattivo di OpenIPC** (alink): con il link adattivo attivo bitrate, MCS e potenza
       cambiano da soli in base al segnale, quindi BITRATE VIDEO nel menu diventa un limite
       massimo e non un valore fisso. Già fatto nell'interfaccia: voce LINK ADATTIVO in

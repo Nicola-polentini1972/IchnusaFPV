@@ -12,7 +12,7 @@
  *   IMPOSTAZIONI
  *     MODELLI        un profilo per drone: scegli, rinomina, nuovo, elimina
  *     VIDEO          risoluzione, fps, esposizione
- *     COLLEGAMENTO   canale, link adattivo, MCS (solo senza link adattivo), bitrate
+ *     COLLEGAMENTO   canale, potenza (mW), link adattivo, MCS (solo senza link adattivo), bitrate
  *     OSD            trasparenza, colore, dimensione,
  *                    ELEMENTI VISIBILI, POSIZIONE ELEMENTI
  *     REGISTRAZIONE  SD unità aria / VRX / entrambi
@@ -90,6 +90,23 @@ static void br_text(char *b, int n)
     /* con il link adattivo il bitrate scelto è il massimo, non un valore fisso */
     snprintf(b, n, "%s%d Mbps", cfg->adaptive_link ? "MAX " : "", ICHNUSA_BITRATES[cfg->bitrate_idx]);
 }
+/* potenza di uscita: si ferma agli estremi (non ricomincia da capo, per non
+ * passare di colpo da 25 a 1000 mW) */
+static void pwr_change(int dir)
+{
+    int i = cfg->txpower_idx + dir;
+    if (i < 0) i = 0;
+    if (i >= ICHNUSA_TXPOWER_COUNT) i = ICHNUSA_TXPOWER_COUNT - 1;
+    cfg->txpower_idx = i;
+}
+static void pwr_text(char *b, int n)
+{
+    int mw = ICHNUSA_TXPOWERS_MW[cfg->txpower_idx];
+    /* "!" = sopra il limite di legge UE per i 5,8 GHz */
+    snprintf(b, n, "%s%d mW%s", cfg->adaptive_link ? "MAX " : "", mw,
+             mw > ICHNUSA_TXPOWER_LEGAL_MW ? "  !" : "");
+}
+
 static void al_change(int dir) { (void)dir; cfg->adaptive_link = !cfg->adaptive_link; }
 static void al_text(char *b, int n) { snprintf(b, n, "%s", cfg->adaptive_link ? "SI" : "NO"); }
 
@@ -384,6 +401,7 @@ static const menu_item_t video_items[] = {
 
 static const menu_item_t link_items[] = {
     {"CANALE",          ch_change,  ch_text,  NULL, -1},
+    {"POTENZA",         pwr_change, pwr_text, NULL, -1},
     {"LINK ADATTIVO",   al_change,  al_text,  NULL, -1},
     {"MCS",             mcs_change, mcs_text, NULL, -1},
     {"BITRATE VIDEO",   br_change,  br_text,  NULL, -1},

@@ -68,6 +68,17 @@ static void load_bitrate(ichnusa_settings_t *s, const char *v)
         if (ICHNUSA_BITRATES[i] == mbps) s->bitrate_idx = i;
 }
 
+/* potenza in mW: prende il valore della tabella più vicino */
+static void load_txpower(ichnusa_settings_t *s, const char *v)
+{
+    int mw;
+    if (!parse_int(v, &mw) || mw <= 0) return;
+    int best = 0;
+    for (int i = 1; i < ICHNUSA_TXPOWER_COUNT; i++)
+        if (abs(ICHNUSA_TXPOWERS_MW[i] - mw) < abs(ICHNUSA_TXPOWERS_MW[best] - mw)) best = i;
+    s->txpower_idx = best;
+}
+
 static void load_transparency(ichnusa_settings_t *s, const char *v)
 {
     int t;
@@ -189,6 +200,7 @@ bool settings_load(ichnusa_settings_t *s, const char *path)
         else if (strcmp(key, "record") == 0) load_rec_mode(s, val);
         else if (strcmp(key, "record_start") == 0) load_rec_start(s, val);
         else if (strcmp(key, "adaptive_link") == 0) parse_bool(val, &s->adaptive_link);
+        else if (strcmp(key, "txpower_mw") == 0) load_txpower(s, val);
         else if (strcmp(key, "mcs") == 0) {
             int m = atoi(val);
             if (m >= 0 && m <= ICHNUSA_MCS_MAX) s->mcs = m;
@@ -259,6 +271,7 @@ bool settings_save(const ichnusa_settings_t *s, const char *path)
     fprintf(f, "record_start=%s\n", ICHNUSA_REC_START_KEYS[s->rec_start]);
     fprintf(f, "adaptive_link=%d\n", s->adaptive_link ? 1 : 0);
     fprintf(f, "mcs=%d\n", s->mcs);
+    fprintf(f, "txpower_mw=%d\n", ICHNUSA_TXPOWERS_MW[s->txpower_idx]);
     fprintf(f, "mic=%d\n", s->mic_enabled ? 1 : 0);
     fprintf(f, "mic_volume=%d\n", s->mic_volume);
     fprintf(f, "audio_hdmi=%d\n", s->audio_hdmi ? 1 : 0);

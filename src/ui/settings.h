@@ -45,6 +45,7 @@ typedef struct {
     int  rec_start;        /* quando registrare, vedi rec_start_t */
     bool adaptive_link;    /* link adattivo OpenIPC: bitrate/MCS automatici, il bitrate è un massimo */
     int  mcs;              /* MCS fisso, 0 ... ICHNUSA_MCS_MAX: usato solo con il link adattivo spento */
+    int  txpower_idx;      /* potenza di uscita dell'air unit, indice in ICHNUSA_TXPOWERS_MW */
     bool mic_enabled;      /* audio del microfono aria nelle registrazioni */
     int  mic_volume;       /* volume microfono, 0 ... 100 %       */
     bool audio_hdmi;       /* audio ricevuto anche sull'uscita HDMI del VRX */
@@ -62,6 +63,15 @@ static const int ICHNUSA_BITRATES[] = {4, 8, 12, 16, 20, 25};
  * Una sola antenna in trasmissione sull'air unit: da MCS 0 a MCS 7. */
 #define ICHNUSA_MCS_MAX 7
 #define ICHNUSA_BITRATE_COUNT ((int)(sizeof(ICHNUSA_BITRATES) / sizeof(ICHNUSA_BITRATES[0])))
+
+/* Potenza di uscita della radio dell'air unit, in milliwatt.
+ * Il driver RTL8812EU non usa i mW: la conversione nel valore "txpower" di
+ * /etc/wfb.yaml si farà con una tabella misurata per la radio del WiFiLink.
+ * Con il link adattivo il valore scelto è il massimo (alink la abbassa da solo).
+ * In UE, nella banda 5725-5875 MHz, il limite è 25 mW EIRP: sopra il menu avvisa. */
+static const int ICHNUSA_TXPOWERS_MW[] = {25, 50, 100, 200, 350, 500};   /* massimo 500 mW */
+#define ICHNUSA_TXPOWER_COUNT ((int)(sizeof(ICHNUSA_TXPOWERS_MW) / sizeof(ICHNUSA_TXPOWERS_MW[0])))
+#define ICHNUSA_TXPOWER_LEGAL_MW 25
 
 /* Modalità video della camera (air unit): risoluzione e fps si scelgono separatamente.
  * Limiti dalle specifiche RunCam WiFiLink 2 (SSC338Q + IMX415):

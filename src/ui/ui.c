@@ -36,6 +36,7 @@ static ichnusa_settings_t settings = {
     .rec_start = REC_START_ARM,
     .adaptive_link = true,
     .mcs = 3,
+    .txpower_idx = 0,     /* 25 mW */
     .mic_enabled = false,
     .mic_volume = 70,
     .audio_hdmi = true,
