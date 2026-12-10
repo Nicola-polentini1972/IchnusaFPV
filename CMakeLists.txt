@@ -36,6 +36,7 @@ add_library(ichnusa_ui STATIC
     src/ui/air_settings.c
     src/ui/osd_log.c
     src/ui/rec_control.c
+    src/ui/lang.c
     src/data/fake_source.c
     src/data/fc_modes.c)
 target_include_directories(ichnusa_ui PUBLIC src)

@@ -15,6 +15,7 @@
 #include "ui/osd.h"
 #include "ui/link_power.h"
 #include "data/fc_modes.h"
+#include "ui/lang.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -115,6 +116,8 @@ static lv_obj_t *time_lbl, *armed_lbl;
 static lv_obj_t *rec_row, *rec_dot, *rec_lbl;   /* indicatore "REC" */
 static lv_obj_t *mode_lbl;                       /* modalità di volo */
 static lv_obj_t *mic_lbl;                        /* microfono acceso (nel riquadro REC) */
+static lv_obj_t *link_title, *battery_title, *home_title;   /* titoli fissi dei riquadri */
+static int applied_lang = -1;                    /* lingua dei titoli fissi */
 
 /* REC nella stessa posizione del TEMPO VOLO (visibile): non si impila ma sta
  * al suo fianco, vedi place_rec_beside() */
@@ -276,8 +279,8 @@ static void create_link_panel(lv_obj_t *parent)
 {
     link_panel = panel_create(parent, OSD_EL_LINK);
 
-    lv_obj_t *title = label_create(link_panel, SZ_SMALL, ROLE_DIM);
-    lv_label_set_text(title, LV_SYMBOL_WIFI "  SEGNALE");
+    lv_obj_t *title = link_title = label_create(link_panel, SZ_SMALL, ROLE_DIM);
+    lv_label_set_text(title, T(LV_SYMBOL_WIFI "  SEGNALE"));
 
     for (int i = 0; i < ICHNUSA_ANTENNAS; i++) {
         lv_obj_t *row = row_create(link_panel);
@@ -358,8 +361,8 @@ static void create_rec_panel(lv_obj_t *parent)
 static void create_battery_panel(lv_obj_t *parent)
 {
     lv_obj_t *p = panel_create(parent, OSD_EL_BATTERY);
-    lv_obj_t *title = label_create(p, SZ_SMALL, ROLE_DIM);
-    lv_label_set_text(title, LV_SYMBOL_BATTERY_FULL "  BATTERIA");
+    lv_obj_t *title = battery_title = label_create(p, SZ_SMALL, ROLE_DIM);
+    lv_label_set_text(title, T(LV_SYMBOL_BATTERY_FULL "  BATTERIA"));
     volt_lbl = label_create(p, SZ_HUGE, ROLE_TEXT);
     cell_lbl = label_create(p, SZ_SMALL, ROLE_DIM);
     amp_lbl = label_create(p, SZ_BODY, ROLE_TEXT);
@@ -392,8 +395,8 @@ static void create_home_panel(lv_obj_t *parent)
     lv_obj_set_size(col, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
     lv_obj_remove_flag(col, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_t *title = label_create(col, SZ_SMALL, ROLE_DIM);
-    lv_label_set_text(title, LV_SYMBOL_HOME "  CASA");
+    lv_obj_t *title = home_title = label_create(col, SZ_SMALL, ROLE_DIM);
+    lv_label_set_text(title, T(LV_SYMBOL_HOME "  CASA"));
     home_lbl = label_create(col, SZ_BIG, ROLE_TEXT);
 }
 
@@ -748,9 +751,9 @@ static const char *air_sd_problem(const ichnusa_data_t *d)
 {
     if (!ichnusa_rec_air(cfg)) return NULL;
     switch (d->air_sd) {
-    case AIR_SD_MISSING:  return "SD ARIA ASSENTE";
-    case AIR_SD_READONLY: return "SD ARIA SOLA LETTURA";
-    case AIR_SD_OK:       return d->air_sd_free_mb < AIR_SD_FULL_MB ? "SD ARIA PIENA" : NULL;
+    case AIR_SD_MISSING:  return T("SD ARIA ASSENTE");
+    case AIR_SD_READONLY: return T("SD ARIA SOLA LETTURA");
+    case AIR_SD_OK:       return d->air_sd_free_mb < AIR_SD_FULL_MB ? T("SD ARIA PIENA") : NULL;
     default:              return NULL;
     }
 }
@@ -765,10 +768,10 @@ static void update_warning(const ichnusa_data_t *d, bool bat_low, bool too_high)
 {
     const char *msg = NULL;
     /* in ordine di urgenza: il segnale che cala è più urgente della batteria */
-    if (!d->link_ok) msg = "SEGNALE PERSO";
-    else if (cfg->warn_lq > 0 && d->link_quality < cfg->warn_lq) msg = "SEGNALE DEBOLE";
-    else if (bat_low) msg = "BATTERIA BASSA";
-    else if (too_high) msg = "ALTEZZA MASSIMA";
+    if (!d->link_ok) msg = T("SEGNALE PERSO");
+    else if (cfg->warn_lq > 0 && d->link_quality < cfg->warn_lq) msg = T("SEGNALE DEBOLE");
+    else if (bat_low) msg = T("BATTERIA BASSA");
+    else if (too_high) msg = T("ALTEZZA MASSIMA");
     /* la SD solo a terra: in volo il centro resta agli allarmi di volo
      * (il riquadro REC dice comunque NO SD) */
     else if (!d->armed) msg = air_sd_problem(d);
@@ -810,9 +813,9 @@ static void update_rec(const ichnusa_data_t *d)
     int w = ichnusa_rec_where(cfg);
     bool no_sd = (w == REC_AIR || w == REC_BOTH) && air_sd_unusable(d);
     if (rec_beside()) lv_label_set_text(rec_lbl, no_sd ? "NO SD" : "REC");
-    else if (no_sd && w == REC_AIR) lv_label_set_text(rec_lbl, "NO SD ARIA");
-    else if (no_sd) lv_label_set_text(rec_lbl, "REC VRX  NO SD ARIA");
-    else label_printf(rec_lbl, "REC %s", where[w]);
+    else if (no_sd && w == REC_AIR) lv_label_set_text(rec_lbl, T("NO SD ARIA"));
+    else if (no_sd) lv_label_set_text(rec_lbl, T("REC VRX  NO SD ARIA"));
+    else label_printf(rec_lbl, "REC %s", T(where[w]));
     int32_t dot = lv_font_get_line_height(lv_obj_get_style_text_font(rec_lbl, 0)) / 2;
     lv_obj_set_size(rec_dot, dot, dot);
     bool on = (lv_tick_get() / 500) % 2 == 0;
@@ -821,8 +824,19 @@ static void update_rec(const ichnusa_data_t *d)
     lv_obj_set_style_opa(mic ? rec_row : panel, on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
 }
 
+/* titoli fissi nella lingua scelta (cambia dal menu) */
+static void apply_lang(void)
+{
+    if (applied_lang == ichnusa_lang) return;
+    applied_lang = ichnusa_lang;
+    lv_label_set_text(link_title, T(LV_SYMBOL_WIFI "  SEGNALE"));
+    lv_label_set_text(battery_title, T(LV_SYMBOL_BATTERY_FULL "  BATTERIA"));
+    lv_label_set_text(home_title, T(LV_SYMBOL_HOME "  CASA"));
+}
+
 void osd_update(const ichnusa_data_t *d)
 {
+    apply_lang();
     /* --- quali elementi mostrare (gli avvisi al centro restano sempre attivi) --- */
     for (int e = 0; e < OSD_EL_COUNT; e++) set_visible(el_panel[e], cfg->show_el[e]);
     for (int i = 0; i < 3; i++) set_visible(crosshair[i], cfg->show_crosshair);
@@ -843,27 +857,27 @@ void osd_update(const ichnusa_data_t *d)
     label_printf(bitrate_lbl, "%.1f Mbps", d->bitrate_mbps);
     /* con il link adattivo l'MCS arriva dalla radio; fisso e' quello scelto nel menu */
     label_printf(mcs_lbl, "MCS %u  -  %s", cfg->adaptive_link ? d->mcs : (unsigned)cfg->mcs,
-                 cfg->adaptive_link ? "ADATTIVO" : "FISSO");
+                 T(cfg->adaptive_link ? "ADATTIVO" : "FISSO"));
     label_printf(channel_lbl, "%s%d   CH %d  -  %d MHz",
                  ICHNUSA_RESOLUTIONS[cfg->resolution_idx].name, ICHNUSA_FPS[cfg->fps_idx],
                  ICHNUSA_CHANNELS[cfg->channel_idx][0], ICHNUSA_CHANNELS[cfg->channel_idx][1]);
-    label_printf(pkts_lbl, "FEC %lu   PERSI %lu",
+    label_printf(pkts_lbl, T("FEC %lu   PERSI %lu"),
                  (unsigned long)d->pkts_fec_recovered, (unsigned long)d->pkts_lost);
     lv_obj_set_style_text_color(pkts_lbl, d->pkts_lost > 0 ? COL_WARN : COL_DIM, 0);
     /* potenza: in modalita' pit (motori disarmati) e' al minimo, in giallo */
     bool pit;
     int mw = link_power_target_mw(cfg, d, &pit);
     (void)mw;
-    if (pit) label_printf(power_lbl, "PIT  -  POTENZA MINIMA");
+    if (pit) label_printf(power_lbl, "%s", T("PIT  -  POTENZA MINIMA"));
     else if (d->txpower_ok)   /* potenza vera che la radio sta usando adesso */
-        label_printf(power_lbl, "POTENZA %d mW", (int)lroundf(powf(10.0f, d->txpower_dbm / 10.0f)));
-    else label_printf(power_lbl, "POTENZA --");
+        label_printf(power_lbl, T("POTENZA %d mW"), (int)lroundf(powf(10.0f, d->txpower_dbm / 10.0f)));
+    else label_printf(power_lbl, "%s", T("POTENZA --"));
     lv_obj_set_style_text_color(power_lbl, pit ? COL_WARN : COL_DIM, 0);
 
     /* --- volo --- */
     label_printf(time_lbl, "%02lu:%02lu",
                  (unsigned long)(d->flight_time_s / 60), (unsigned long)(d->flight_time_s % 60));
-    lv_label_set_text(armed_lbl, d->armed ? "ARMATO" : "DISARMATO");
+    lv_label_set_text(armed_lbl, T(d->armed ? "ARMATO" : "DISARMATO"));
     lv_obj_set_style_text_color(armed_lbl, d->armed ? COL_BAD : COL_GOOD, 0);
     update_rec(d);
 
@@ -879,7 +893,7 @@ void osd_update(const ichnusa_data_t *d)
     bool bat_low = cell * 100.0f < (float)cfg->warn_cell_cv;
     label_printf(volt_lbl, "%.1f V", d->bat_voltage);
     lv_obj_set_style_text_color(volt_lbl, bat_low ? COL_BAD : COL_TEXT, 0);
-    label_printf(cell_lbl, "%uS  -  %.2f V/cella", d->bat_cells, cell);
+    label_printf(cell_lbl, T("%uS  -  %.2f V/cella"), d->bat_cells, cell);
     label_printf(amp_lbl, "%.1f A   %lu mAh", d->current_a, (unsigned long)d->mah_used);
 
     /* --- navigazione --- */
@@ -887,12 +901,12 @@ void osd_update(const ichnusa_data_t *d)
     int alt_limit = ICHNUSA_ALT_LIMITS[cfg->warn_alt_idx];
     bool too_high = alt_limit > 0 && d->altitude_m > (float)alt_limit;
     lv_obj_set_style_text_color(alt_lbl, too_high ? COL_BAD : COL_TEXT, 0);
-    label_printf(spd_lbl, "VEL %.0f km/h", d->speed_kmh);
+    label_printf(spd_lbl, T("VEL %.0f km/h"), d->speed_kmh);
     /* --- casa --- */
     if (d->home_dist_m < 1000.0f) label_printf(home_lbl, "%.0f m", d->home_dist_m);
     else label_printf(home_lbl, "%.2f km", d->home_dist_m / 1000.0f);
     update_home_arrow(d->home_dir_deg);
-    label_printf(gps_lbl, LV_SYMBOL_GPS " %u satelliti", d->gps_sats);
+    label_printf(gps_lbl, T(LV_SYMBOL_GPS " %u satelliti"), d->gps_sats);
     lv_obj_set_style_text_color(gps_lbl, d->gps_sats >= 6 ? COL_DIM : COL_BAD, 0);
 
     apply_transparency();

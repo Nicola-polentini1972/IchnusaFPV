@@ -8,6 +8,8 @@ radio, video e FEC sono quelli già collaudati, noi scriviamo solo quello che si
 
 📖 **Installazione su unità aria e VRX: [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md)**
 
+💾 **VRX pronto con RKDevTool: [docs/IMMAGINE-VRX.md](docs/IMMAGINE-VRX.md)**
+
 La versione compare in basso nella schermata di avvio e nel menu. Si cambia in un solo
 posto, la riga `project(ichnusa_ui VERSION 1.6.0 LANGUAGES C)` in `CMakeLists.txt`, poi si
 ricompila. Ricordarsi di aggiornare anche il numero qui sopra.
@@ -140,8 +142,13 @@ IMPOSTAZIONI
 │                  audio sull'uscita HDMI del VRX
 ├── ALLARMI        batteria bassa (V/cella), segnale debole (LQ %),
 │                  altezza massima (m)
+├── LINGUA / LANGUAGE   ITALIANO / ENGLISH (per tutti i modelli)
 └── ESCI
 ```
+
+**Lingua:** menu e OSD in italiano o in inglese, dalla voce LINGUA / LANGUAGE. La scelta vale
+per tutti i modelli ed è salvata in `ichnusa.conf` (`language=it` / `language=en`). Le
+traduzioni sono in `src/ui/lang.c`: per una scritta nuova basta aggiungere una riga.
 
 **Tasto REC del VRX** (pin 32): a menu chiuso avvia o ferma la registrazione a mano, dove dice
 REGISTRA SU (con SPENTA registra sul VRX). Avviata col tasto, continua finché non si ripreme

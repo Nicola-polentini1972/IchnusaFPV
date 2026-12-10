@@ -1,5 +1,6 @@
 #include "ui/models.h"
 #include "ui/settings_store.h"
+#include "ui/lang.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +15,7 @@ static int active;
 static ichnusa_settings_t saved_slot[MODELS_MAX];
 static bool saved_used[MODELS_MAX];
 static int saved_active = -1;
+static int saved_lang = -1;                  /* lingua scritta nel file principale */
 
 static const char *main_path;                 /* NULL = niente file */
 static char base[400];                        /* main_path senza ".conf" */
@@ -25,7 +27,7 @@ static void slot_path(int k, char *buf, size_t n)
 
 static void default_name(int k, char *dst)
 {
-    snprintf(dst, ICHNUSA_NAME_LEN + 1, "MODELLO %c", (char)('1' + k % 9));   /* k < MODELS_MAX = 8 */
+    snprintf(dst, ICHNUSA_NAME_LEN + 1, "%s %c", T("MODELLO"), (char)('1' + k % 9));   /* k < MODELS_MAX = 8 */
 }
 
 /* toglie gli spazi in fondo al nome; nome vuoto = "MODELLO n" */
@@ -44,6 +46,11 @@ static int read_active(void)
     int a = -1;
     while (fgets(line, sizeof(line), f))
         if (strncmp(line, "active_model=", 13) == 0) a = atoi(line + 13) - 1;
+        else if (strncmp(line, "language=", 9) == 0) {
+            line[strcspn(line, " \t\r\n")] = '\0';
+            int l = ichnusa_lang_from_key(line + 9);
+            if (l >= 0) ichnusa_lang = saved_lang = l;
+        }
     fclose(f);
     return a;
 }
@@ -54,6 +61,7 @@ static bool write_active(void)
     if (f == NULL) return false;
     fprintf(f, "# Ichnusa FPV - modello attivo (le impostazioni sono nei file .modelN.conf)\n");
     fprintf(f, "active_model=%d\n", active + 1);
+    fprintf(f, "language=%s\n", ICHNUSA_LANG_KEYS[ichnusa_lang]);
     return fclose(f) == 0;
 }
 
@@ -103,6 +111,7 @@ void models_init(ichnusa_settings_t *s, const char *config_path)
 
     active = main_path ? read_active() : 0;
     if (found > 0) saved_active = active;
+    if (saved_lang < 0) saved_lang = ichnusa_lang;   /* file senza language=: italiano, non serve riscriverlo */
     if (active < 0 || active >= MODELS_MAX || !used[active]) active = next_used(MODELS_MAX - 1, +1);
 
     *live = slot[active];
@@ -132,8 +141,8 @@ void models_save(void)
             saved_used[k] = false;
         }
     }
-    if (active != saved_active) {
-        if (write_active()) saved_active = active;
+    if (active != saved_active || ichnusa_lang != saved_lang) {
+        if (write_active()) { saved_active = active; saved_lang = ichnusa_lang; }
         else fprintf(stderr, "ERRORE: impossibile scrivere %s\n", main_path);
     }
 }

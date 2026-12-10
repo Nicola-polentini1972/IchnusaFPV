@@ -4,6 +4,7 @@
 #include "ui/osd.h"
 #include "ui/settings.h"
 #include "ui/models.h"
+#include "ui/lang.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -154,7 +155,7 @@ void ui_show_splash(uint32_t ms)
 
     /* versione in basso al centro */
     lv_obj_t *ver = lv_label_create(splash);
-    lv_label_set_text(ver, "versione " ICHNUSA_VERSION);
+    lv_label_set_text_fmt(ver, "%s%s", T("versione "), ICHNUSA_VERSION);
     lv_obj_set_style_text_font(ver, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(ver, lv_color_hex(0x606870), 0);
     lv_obj_align(ver, LV_ALIGN_BOTTOM_MID, 0, -24);

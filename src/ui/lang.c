@@ -1,0 +1,150 @@
+#include "ui/lang.h"
+
+#include "lvgl.h"   /* LV_SYMBOL_... nei titoli */
+
+#include <string.h>
+
+int ichnusa_lang = LANG_IT;
+
+const char *const ICHNUSA_LANG_NAMES[LANG_COUNT] = {"ITALIANO", "ENGLISH"};
+const char *const ICHNUSA_LANG_KEYS[LANG_COUNT] = {"it", "en"};
+
+/* Testo italiano -> inglese. Solo ASCII: i font hanno solo quello.
+ * I testi con %d, %s ... devono avere gli stessi segnaposto, nello stesso ordine. */
+static const struct { const char *it, *en; } EN[] = {
+    /* --- menu: titoli delle pagine --- */
+    {LV_SYMBOL_SETTINGS "  IMPOSTAZIONI",          LV_SYMBOL_SETTINGS "  SETTINGS"},
+    {LV_SYMBOL_WIFI "  COLLEGAMENTO",              LV_SYMBOL_WIFI "  LINK"},
+    {LV_SYMBOL_WARNING "  ALLARMI",                LV_SYMBOL_WARNING "  ALARMS"},
+    {LV_SYMBOL_SD_CARD "  REGISTRAZIONE",          LV_SYMBOL_SD_CARD "  RECORDING"},
+    {LV_SYMBOL_EYE_OPEN "  ELEMENTI VISIBILI 1/2", LV_SYMBOL_EYE_OPEN "  VISIBLE ELEMENTS 1/2"},
+    {LV_SYMBOL_EYE_OPEN "  ELEMENTI VISIBILI 2/2", LV_SYMBOL_EYE_OPEN "  VISIBLE ELEMENTS 2/2"},
+    {LV_SYMBOL_SETTINGS "  POSIZIONE ELEMENTI",    LV_SYMBOL_SETTINGS "  ELEMENT POSITIONS"},
+    {LV_SYMBOL_LIST "  MODELLI",                   LV_SYMBOL_LIST "  MODELS"},
+    {LV_SYMBOL_EDIT "  RINOMINA MODELLO",          LV_SYMBOL_EDIT "  RENAME MODEL"},
+    /* suggerimenti in fondo al menu */
+    {LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " cambia    ESC indietro",
+     LV_SYMBOL_UP LV_SYMBOL_DOWN " select    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " change    ESC back"},
+
+    /* --- menu: voci --- */
+    {"ESCI", "EXIT"},
+    {"INDIETRO", "BACK"},
+    {"RISOLUZIONE", "RESOLUTION"},
+    {"ESPOSIZIONE MAX", "MAX EXPOSURE"},
+    {"CANALE", "CHANNEL"},
+    {"POTENZA", "POWER"},
+    {"MODALITA PIT", "PIT MODE"},
+    {"LINK ADATTIVO", "ADAPTIVE LINK"},
+    {"BITRATE VIDEO", "VIDEO BITRATE"},
+    {"TRASPARENZA", "TRANSPARENCY"},
+    {"COLORE TESTO", "TEXT COLOR"},
+    {"SCALA OSD", "OSD SCALE"},
+    {"ELEMENTI VISIBILI", "VISIBLE ELEMENTS"},
+    {"POSIZIONE ELEMENTI", "ELEMENT POSITIONS"},
+    {"REGISTRA SU", "RECORD TO"},
+    {"AVVIO", "START"},
+    {"SD UNITA ARIA", "AIR UNIT SD"},
+    {"BITRATE SD ARIA", "AIR SD BITRATE"},
+    {"MICROFONO ARIA", "AIR MICROPHONE"},
+    {"AUDIO SU HDMI", "AUDIO ON HDMI"},
+    {"BATTERIA BASSA", "LOW BATTERY"},
+    {"SEGNALE DEBOLE", "WEAK SIGNAL"},
+    {"ALTEZZA MASSIMA", "MAX ALTITUDE"},
+    {"SEGNALE", "SIGNAL"},
+    {"TEMPO VOLO", "FLIGHT TIME"},
+    {"BITRATE E CANALE", "BITRATE & CHANNEL"},
+    {"BATTERIA", "BATTERY"},
+    {"NAVIGAZIONE", "NAVIGATION"},
+    {"PAGINA 2", "PAGE 2"},
+    {"CASA", "HOME"},
+    {"REC E MIC", "REC & MIC"},
+    {"MODO VOLO", "FLIGHT MODE"},
+    {"ORIZZONTE", "HORIZON"},
+    {"MIRINO", "CROSSHAIR"},
+    {"MODELLO ATTIVO", "ACTIVE MODEL"},
+    {"RINOMINA", "RENAME"},
+    {"NUOVO MODELLO", "NEW MODEL"},
+    {"ELIMINA MODELLO", "DELETE MODEL"},
+    {"ABBINA DRONE", "PAIR DRONE"},
+    {"NOME", "NAME"},
+    {"POSIZIONE", "POSITION"},
+    {"LETTERA", "LETTER"},
+    {"MODELLO", "MODEL"},              /* nome predefinito dei modelli nuovi */
+
+    /* --- menu: valori --- */
+    {"SI", "YES"},
+    {"SPENTO", "OFF"},
+    {"CON REC", "WITH REC"},
+    {"CON REC (REC SPENTA)", "WITH REC (REC OFF)"},
+    {"SI (OSD A PARTE)", "YES (OSD SEPARATE)"},
+    {"%d.%02d V/cella", "%d.%02d V/cell"},
+    {"INVIO", "ENTER"},
+    {"MAX 8 MODELLI", "MAX 8 MODELS"},
+    {"ULTIMO MODELLO", "LAST MODEL"},
+    {"SICURO? INVIO", "SURE? ENTER"},
+    {"SOLO SUL VRX", "ONLY ON THE VRX"},
+    {"SPAZIO", "SPACE"},
+    /* REGISTRA SU / AVVIO */
+    {"SPENTA", "OFF"},
+    {"SD ARIA", "AIR SD"},
+    {"ENTRAMBI", "BOTH"},
+    {"ALL'ARMO", "ON ARM"},
+    {"SEMPRE", "ALWAYS"},
+    /* colori */
+    {"BIANCO", "WHITE"},
+    {"GIALLO", "YELLOW"},
+    {"CIANO", "CYAN"},
+    {"VERDE", "GREEN"},
+    {"ARANCIO", "ORANGE"},
+    {"ROSA", "PINK"},
+    /* posizioni */
+    {"ALTO SX", "TOP LEFT"},
+    {"ALTO CENTRO", "TOP CENTER"},
+    {"ALTO DX", "TOP RIGHT"},
+    {"SINISTRA", "LEFT"},
+    {"DESTRA", "RIGHT"},
+    {"BASSO SX", "BOTTOM LEFT"},
+    {"BASSO CENTRO", "BOTTOM CENTER"},
+    {"BASSO DX", "BOTTOM RIGHT"},
+
+    /* --- OSD --- */
+    {LV_SYMBOL_WIFI "  SEGNALE", LV_SYMBOL_WIFI "  SIGNAL"},
+    {LV_SYMBOL_BATTERY_FULL "  BATTERIA", LV_SYMBOL_BATTERY_FULL "  BATTERY"},
+    {LV_SYMBOL_HOME "  CASA", LV_SYMBOL_HOME "  HOME"},
+    {"SD ARIA ASSENTE", "NO AIR SD"},
+    {"SD ARIA SOLA LETTURA", "AIR SD READ-ONLY"},
+    {"SD ARIA PIENA", "AIR SD FULL"},
+    {"SEGNALE PERSO", "SIGNAL LOST"},
+    {"ARIA", "AIR"},
+    {"ARIA+VRX", "AIR+VRX"},
+    {"NO SD ARIA", "NO AIR SD"},
+    {"REC VRX  NO SD ARIA", "REC VRX  NO AIR SD"},
+    {"ADATTIVO", "ADAPTIVE"},
+    {"FISSO", "FIXED"},
+    {"FEC %lu   PERSI %lu", "FEC %lu   LOST %lu"},
+    {"PIT  -  POTENZA MINIMA", "PIT  -  MIN POWER"},
+    {"POTENZA %d mW", "POWER %d mW"},
+    {"POTENZA --", "POWER --"},
+    {"ARMATO", "ARMED"},
+    {"DISARMATO", "DISARMED"},
+    {"%uS  -  %.2f V/cella", "%uS  -  %.2f V/cell"},
+    {"VEL %.0f km/h", "SPD %.0f km/h"},
+    {LV_SYMBOL_GPS " %u satelliti", LV_SYMBOL_GPS " %u sats"},
+    {"MODO %u", "MODE %u"},
+    {"versione ", "version "},
+};
+
+const char *T(const char *it)
+{
+    if (ichnusa_lang != LANG_EN || it == NULL) return it;
+    for (size_t i = 0; i < sizeof(EN) / sizeof(EN[0]); i++)
+        if (strcmp(EN[i].it, it) == 0) return EN[i].en;
+    return it;   /* non tradotto: resta in italiano */
+}
+
+int ichnusa_lang_from_key(const char *key)
+{
+    for (int i = 0; i < LANG_COUNT; i++)
+        if (strcmp(ICHNUSA_LANG_KEYS[i], key) == 0) return i;
+    return -1;
+}

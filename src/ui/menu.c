@@ -33,11 +33,13 @@
 #endif
 
 #include "ui/models.h"
+#include "ui/lang.h"
 
 #include <stdio.h>
 #include <string.h>
 
 #define COL_SEL lv_color_hex(0x2F7DF6)
+#define MENU_HINT LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " cambia    ESC indietro"
 
 typedef struct {
     const char *name;
@@ -56,6 +58,7 @@ typedef struct {
 static ichnusa_settings_t *cfg;
 static lv_obj_t *panel;
 static lv_obj_t *title_lbl;
+static lv_obj_t *hint_lbl;   /* suggerimenti sui tasti, in fondo */
 static lv_obj_t *logo_img;   /* logo in cima alla pagina principale (se presente) */
 
 #ifdef ICHNUSA_HAS_LOGO
@@ -109,10 +112,10 @@ static void pwr_text(char *b, int n)
 
 /* modalità pit: potenza minima con i motori disarmati */
 static void pit_change(int dir) { (void)dir; cfg->pit_mode = !cfg->pit_mode; }
-static void pit_text(char *b, int n) { snprintf(b, n, "%s", cfg->pit_mode ? "SI" : "NO"); }
+static void pit_text(char *b, int n) { snprintf(b, n, "%s", cfg->pit_mode ? T("SI") : "NO"); }
 
 static void al_change(int dir) { (void)dir; cfg->adaptive_link = !cfg->adaptive_link; }
-static void al_text(char *b, int n) { snprintf(b, n, "%s", cfg->adaptive_link ? "SI" : "NO"); }
+static void al_text(char *b, int n) { snprintf(b, n, "%s", cfg->adaptive_link ? T("SI") : "NO"); }
 
 /* MCS fisso: si sceglie solo con il link adattivo spento, altrimenti lo decide lui */
 static void mcs_change(int dir)
@@ -160,10 +163,10 @@ static void exp_text(char *b, int n)
 }
 
 static void hz_change(int dir) { (void)dir; cfg->show_horizon = !cfg->show_horizon; }
-static void hz_text(char *b, int n) { snprintf(b, n, "%s", cfg->show_horizon ? "SI" : "NO"); }
+static void hz_text(char *b, int n) { snprintf(b, n, "%s", cfg->show_horizon ? T("SI") : "NO"); }
 
 static void ch_vis_change(int dir) { (void)dir; cfg->show_crosshair = !cfg->show_crosshair; }
-static void ch_vis_text(char *b, int n) { snprintf(b, n, "%s", cfg->show_crosshair ? "SI" : "NO"); }
+static void ch_vis_text(char *b, int n) { snprintf(b, n, "%s", cfg->show_crosshair ? T("SI") : "NO"); }
 
 static void tr_change(int dir)
 {
@@ -172,7 +175,7 @@ static void tr_change(int dir)
 static void tr_text(char *b, int n) { snprintf(b, n, "%d %%", cfg->osd_transparency); }
 
 static void tc_change(int dir) { cfg->text_color_idx = wrap(cfg->text_color_idx + dir, ICHNUSA_TEXT_COLOR_COUNT); }
-static void tc_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_TEXT_COLORS[cfg->text_color_idx].name); }
+static void tc_text(char *b, int n) { snprintf(b, n, "%s", T(ICHNUSA_TEXT_COLORS[cfg->text_color_idx].name)); }
 /* il nome del colore è scritto in quel colore, così si vede subito */
 static bool tc_color(lv_color_t *c)
 {
@@ -189,9 +192,9 @@ static void sz_change(int dir)
 static void sz_text(char *b, int n) { snprintf(b, n, "%d %%", cfg->osd_scale); }
 
 static void rec_change(int dir) { cfg->rec_mode = wrap(cfg->rec_mode + dir, REC_MODE_COUNT); }
-static void rec_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_REC_MODE_NAMES[cfg->rec_mode]); }
+static void rec_text(char *b, int n) { snprintf(b, n, "%s", T(ICHNUSA_REC_MODE_NAMES[cfg->rec_mode])); }
 static void rs_change(int dir) { cfg->rec_start = wrap(cfg->rec_start + dir, REC_START_COUNT); }
-static void rs_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_REC_START_NAMES[cfg->rec_start]); }
+static void rs_text(char *b, int n) { snprintf(b, n, "%s", T(ICHNUSA_REC_START_NAMES[cfg->rec_start])); }
 /* bitrate della SD aria: si ferma agli estremi */
 static void rbr_change(int dir)
 {
@@ -211,9 +214,9 @@ static bool rbr_color(lv_color_t *c)
 static void mic_change(int dir) { (void)dir; cfg->mic_enabled = !cfg->mic_enabled; }
 static void mic_text(char *b, int n)
 {
-    if (!cfg->mic_enabled) snprintf(b, n, "SPENTO");
-    else if (cfg->rec_mode == REC_OFF) snprintf(b, n, "CON REC (REC SPENTA)");
-    else snprintf(b, n, "CON REC");
+    if (!cfg->mic_enabled) snprintf(b, n, "%s", T("SPENTO"));
+    else if (cfg->rec_mode == REC_OFF) snprintf(b, n, "%s", T("CON REC (REC SPENTA)"));
+    else snprintf(b, n, "%s", T("CON REC"));
 }
 /* giallo se acceso ma la registrazione è spenta: non partirebbe mai */
 static bool mic_color(lv_color_t *c)
@@ -230,11 +233,11 @@ static void vol_change(int dir)
 }
 static void vol_text(char *b, int n) { snprintf(b, n, "%d %%", cfg->mic_volume); }
 static void hdmi_change(int dir) { (void)dir; cfg->audio_hdmi = !cfg->audio_hdmi; }
-static void hdmi_text(char *b, int n) { snprintf(b, n, "%s", cfg->audio_hdmi ? "SI" : "NO"); }
+static void hdmi_text(char *b, int n) { snprintf(b, n, "%s", cfg->audio_hdmi ? T("SI") : "NO"); }
 
 /* righe informative: cosa succede con la scelta attuale */
-static void rec_air_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_rec_air(cfg) ? "SI (OSD A PARTE)" : "NO"); }
-static void rec_vrx_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_rec_vrx(cfg) ? "SI" : "NO"); }
+static void rec_air_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_rec_air(cfg) ? T("SI (OSD A PARTE)") : "NO"); }
+static void rec_vrx_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_rec_vrx(cfg) ? T("SI") : "NO"); }
 
 /* segnale debole: SPENTO, 10 ... 90 % di qualità link (LQ) */
 static void lq_change(int dir)
@@ -246,7 +249,7 @@ static void lq_change(int dir)
 }
 static void lq_text(char *b, int n)
 {
-    if (cfg->warn_lq == 0) snprintf(b, n, "SPENTO");
+    if (cfg->warn_lq == 0) snprintf(b, n, "%s", T("SPENTO"));
     else snprintf(b, n, "LQ < %d %%", cfg->warn_lq);
 }
 
@@ -259,7 +262,7 @@ static void alt_change(int dir)
 static void alt_text(char *b, int n)
 {
     int m = ICHNUSA_ALT_LIMITS[cfg->warn_alt_idx];
-    if (m == 0) snprintf(b, n, "SPENTO");
+    if (m == 0) snprintf(b, n, "%s", T("SPENTO"));
     else snprintf(b, n, "%d m", m);
 }
 
@@ -271,7 +274,7 @@ static void bat_change(int dir)
 }
 static void bat_text(char *b, int n)
 {
-    snprintf(b, n, "%d.%02d V/cella", cfg->warn_cell_cv / 100, cfg->warn_cell_cv % 100);
+    snprintf(b, n, T("%d.%02d V/cella"), cfg->warn_cell_cv / 100, cfg->warn_cell_cv % 100);
 }
 
 /* --- posizione dei riquadri OSD: una coppia di funzioni per elemento --- */
@@ -280,7 +283,7 @@ static void bat_text(char *b, int n)
     {                                                                                         \
         cfg->osd_pos[EL] = wrap(cfg->osd_pos[EL] + dir, ICHNUSA_OSD_POS_COUNT);               \
     }                                                                                         \
-    static void pos_text_##EL(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_OSD_POS_NAMES[cfg->osd_pos[EL]]); }
+    static void pos_text_##EL(char *b, int n) { snprintf(b, n, "%s", T(ICHNUSA_OSD_POS_NAMES[cfg->osd_pos[EL]])); }
 POS_FUNCS(OSD_EL_LINK)
 POS_FUNCS(OSD_EL_FLIGHT)
 POS_FUNCS(OSD_EL_STATS)
@@ -293,7 +296,7 @@ POS_FUNCS(OSD_EL_MODE)
 /* --- visibilità dei riquadri OSD: una coppia di funzioni per elemento --- */
 #define SHOW_FUNCS(EL)                                                                        \
     static void show_change_##EL(int dir) { (void)dir; cfg->show_el[EL] = !cfg->show_el[EL]; } \
-    static void show_text_##EL(char *b, int n) { snprintf(b, n, "%s", cfg->show_el[EL] ? "SI" : "NO"); }
+    static void show_text_##EL(char *b, int n) { snprintf(b, n, "%s", cfg->show_el[EL] ? T("SI") : "NO"); }
 SHOW_FUNCS(OSD_EL_LINK)
 SHOW_FUNCS(OSD_EL_FLIGHT)
 SHOW_FUNCS(OSD_EL_STATS)
@@ -329,7 +332,7 @@ static void model_text(char *b, int n)
 static void new_change(int dir) { if (dir > 0) models_add(); }
 static void new_text(char *b, int n)
 {
-    snprintf(b, n, "%s", models_count() < MODELS_MAX ? "INVIO" : "MAX 8 MODELLI");
+    snprintf(b, n, "%s", T(models_count() < MODELS_MAX ? "INVIO" : "MAX 8 MODELLI"));
 }
 
 /* elimina in due tempi: primo INVIO chiede conferma, secondo INVIO elimina */
@@ -342,12 +345,12 @@ static void del_change(int dir)
 }
 static void del_text(char *b, int n)
 {
-    if (models_count() <= 1) snprintf(b, n, "ULTIMO MODELLO");
-    else snprintf(b, n, "%s", del_pending ? "SICURO? INVIO" : "INVIO");
+    if (models_count() <= 1) snprintf(b, n, "%s", T("ULTIMO MODELLO"));
+    else snprintf(b, n, "%s", T(del_pending ? "SICURO? INVIO" : "INVIO"));
 }
 
 /* abbinamento unità aria <-> VRX: si potrà fare solo sul VRX vero */
-static void pair_text(char *b, int n) { snprintf(b, n, "SOLO SUL VRX"); }
+static void pair_text(char *b, int n) { snprintf(b, n, "%s", T("SOLO SUL VRX")); }
 
 /* RINOMINA: mentre lo si modifica il nome è lungo sempre ICHNUSA_NAME_LEN
  * (spazi in fondo, tolti al salvataggio) */
@@ -391,9 +394,13 @@ static void letter_text(char *b, int n)
 {
     pad_name();
     char c = cfg->model_name[name_cursor];
-    if (c == ' ') snprintf(b, n, "SPAZIO");
+    if (c == ' ') snprintf(b, n, "%s", T("SPAZIO"));
     else snprintf(b, n, "%c", c);
 }
+
+/* lingua: vale per tutti i modelli (salvata in ichnusa.conf da models.c) */
+static void lang_change(int dir) { ichnusa_lang = wrap(ichnusa_lang + dir, LANG_COUNT); }
+static void lang_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_LANG_NAMES[ichnusa_lang]); }
 
 /* voci "azione": si attivano solo con INVIO, senza frecce */
 static bool is_action_fn(void (*f)(int)) { return f == new_change || f == del_change; }
@@ -407,6 +414,8 @@ static const menu_item_t main_items[] = {
     {LV_SYMBOL_SD_CARD "  REGISTRAZIONE", NULL, NULL, NULL, PAGE_RECORD},
     {LV_SYMBOL_AUDIO "  AUDIO",          NULL, NULL, NULL, PAGE_AUDIO},
     {LV_SYMBOL_WARNING "  ALLARMI",      NULL, NULL, NULL, PAGE_ALARMS},
+    /* in tutte e due le lingue: si trova anche senza capire l'italiano */
+    {LV_SYMBOL_KEYBOARD "  LINGUA / LANGUAGE", lang_change, lang_text, NULL, -1},
     {"ESCI",                             NULL, NULL, NULL, -1},
 };
 
@@ -557,7 +566,8 @@ static void move_selection(int dir)
 /* scrive titolo e nomi della pagina corrente, nasconde le righe in più */
 static void show_page(void)
 {
-    lv_label_set_text(title_lbl, pages[page].title);
+    lv_label_set_text(title_lbl, T(pages[page].title));
+    lv_label_set_text(hint_lbl, T(MENU_HINT));
     /* il logo solo sulla pagina principale: nelle altre serve spazio per le voci */
     if (logo_img) {
         if (page == PAGE_MAIN) lv_obj_remove_flag(logo_img, LV_OBJ_FLAG_HIDDEN);
@@ -569,7 +579,7 @@ static void show_page(void)
             continue;
         }
         lv_obj_remove_flag(row_obj[i], LV_OBJ_FLAG_HIDDEN);
-        lv_label_set_text(name_lbl[i], item(i)->name);
+        lv_label_set_text(name_lbl[i], T(item(i)->name));
         lv_obj_set_style_text_color(name_lbl[i], is_readonly(i) ? lv_color_hex(0x8090A0) : lv_color_white(), 0);
         lv_obj_set_style_text_color(value_lbl[i], is_readonly(i) ? lv_color_hex(0x8090A0) : lv_color_hex(0xD0E4FF), 0);
         lv_label_set_text(value_lbl[i], item(i)->subpage >= 0 ? LV_SYMBOL_RIGHT : "");
@@ -669,9 +679,8 @@ void menu_create(lv_obj_t *parent, ichnusa_settings_t *settings)
         lv_obj_align(value_lbl[i], LV_ALIGN_RIGHT_MID, 0, 0);
     }
 
-    lv_obj_t *hint = lv_label_create(panel);
-    lv_label_set_text(hint, LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    "
-                            LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " cambia    ESC indietro");
+    lv_obj_t *hint = hint_lbl = lv_label_create(panel);
+    lv_label_set_text(hint, T(MENU_HINT));
     lv_obj_set_style_text_font(hint, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(hint, lv_color_hex(0x8090A0), 0);
     lv_obj_set_style_pad_top(hint, 8, 0);
@@ -753,5 +762,6 @@ void menu_handle_key(uint32_t key)
     case LV_KEY_ESC:   go_back(); return;
     default:           return;
     }
+    if (it->change == lang_change) show_page();   /* nomi e titolo nella nuova lingua */
     refresh();
 }

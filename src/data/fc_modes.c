@@ -1,4 +1,5 @@
 #include "data/fc_modes.h"
+#include "ui/lang.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -22,7 +23,7 @@ const char *ichnusa_arducopter_mode_name(uint32_t custom_mode, char *buf, int n)
 {
     for (int i = 0; i < COUNT_OF(ARDUCOPTER_MODES); i++)
         if (ARDUCOPTER_MODES[i].num == custom_mode) return ARDUCOPTER_MODES[i].name;
-    snprintf(buf, (size_t)n, "MODO %u", (unsigned)custom_mode);
+    snprintf(buf, (size_t)n, T("MODO %u"), (unsigned)custom_mode);
     return buf;
 }
 

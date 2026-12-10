@@ -6,6 +6,7 @@
  *
  * File (accanto al file di configurazione, es. ichnusa.conf):
  *   ichnusa.conf          quale modello è attivo   (active_model=2)
+ *                         e la lingua              (language=en)
  *   ichnusa.model1.conf   impostazioni del modello 1
  *   ichnusa.model2.conf   impostazioni del modello 2  ...
  * Un vecchio ichnusa.conf con le impostazioni dentro diventa il modello 1.
