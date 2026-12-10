@@ -1,0 +1,135 @@
+# Ichnusa FPV – main features
+
+🇮🇹 Italiano: [CARATTERISTICHE.md](CARATTERISTICHE.md)
+
+Ichnusa FPV is a custom user interface (OSD and menu) for the **OpenIPC** digital video
+system with **wfb-ng**. The air unit keeps the original OpenIPC firmware: radio, video and
+error correction are the proven ones. Ichnusa adds what you see on screen and a menu that
+controls the whole system from the VRX.
+
+Installation (Italian): [INSTALLAZIONE.md](INSTALLAZIONE.md). Ready-made VRX image for
+RKDevTool (Italian): [IMMAGINE-VRX.md](IMMAGINE-VRX.md).
+
+---
+
+## Hardware
+
+| Part | Component |
+|---|---|
+| **Air unit** | RunCam WiFiLink (SigmaStar SSC338Q, Sony IMX415 sensor, RTL8812EU radio), OpenIPC wfb-ng firmware |
+| **VRX** | Radxa ZERO 3 (RK3566, 1 GB RAM, 32 GB eMMC), Debian 11, HDMI output |
+| **VRX radios** | two RTL8812EU adapters receiving together |
+| **Controls** | VRX 5-way joystick and REC button, or a USB keyboard |
+
+## Video and link
+
+- **5.8 GHz band**, channels **149 to 165** (5745–5825 MHz), 20 MHz wide.
+- **Dual-adapter reception**: for every packet the VRX uses the best copy received. More
+  range and fewer dropouts.
+- **Resolution and fps**: 720p up to 120 fps, 1080p up to 90 fps (30, 60, 90, 120).
+  Maximum exposure follows the fps automatically.
+- **OpenIPC adaptive link**: bitrate and radio speed (MCS) change on their own with the
+  signal, and the bitrate chosen in the menu becomes the maximum. With the adaptive link off
+  you pick a fixed MCS (0 to 7).
+- **Video bitrate**: 4, 8, 12, 16, 20, 25 Mbps.
+- **Output power in milliwatts**: 25, 50, 100, 200, 350, 500 mW. Above 25 mW, the legal
+  limit in Europe, the menu shows a `!`.
+- **PIT mode**: with the motors disarmed the air unit transmits at minimum power, so it does
+  not disturb others in the pits. On arming it goes back to the chosen power by itself.
+- **The menu controls the air unit**: channel, video, power, adaptive link, recording and
+  microphone are changed from the VRX. A channel change happens on the air unit and the VRX
+  together, and if the link does not come back it returns to the previous channel by itself.
+
+## OSD
+
+Everything in panels, over the video:
+
+| Panel | What it shows |
+|---|---|
+| **Signal** | bars and dBm of both antennas (A1, A2), link quality (LQ %) |
+| **Flight time** | minutes:seconds, ARMED / DISARMED |
+| **Bitrate & channel** | received Mbps, MCS (adaptive or fixed), resolution and fps, channel and MHz, recovered and lost packets, actual radio power |
+| **Battery** | voltage, voltage per cell, current, mAh used |
+| **Navigation** | altitude, speed, GPS satellites |
+| **Home** | distance and an arrow pointing to the take-off point |
+| **REC & MIC** | recording in progress and where (AIR, VRX, AIR+VRX), microphone on |
+| **Flight mode** | ACRO, ANGLE, RTH, LOITER… colour-coded: white manual, yellow assisted, red emergency |
+
+Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in the centre
+(SIGNAL LOST, WEAK SIGNAL, LOW BATTERY, MAX ALTITUDE, air unit SD problems).
+
+**Customisable from the menu:**
+- which panels to show, plus horizon and crosshair;
+- position of each panel, at one of 8 points on the screen edge (panels at the same point
+  stack one below the other);
+- **scale** of the whole OSD from 50 to 150 %;
+- **transparency** of the panel background (0, 25, 50, 75, 100 %);
+- text **colour**: white, yellow, cyan, green, orange, pink.
+
+## Alarms
+
+| Alarm | Setting |
+|---|---|
+| Low battery | 3.20 to 3.80 V per cell |
+| Weak signal | LQ below 10 … 90 %, or off |
+| Max altitude | 50 to 500 m, or off (default 120 m, the EASA limit) |
+| Air unit SD | missing, read-only or full: warning on the ground before take-off |
+
+## Recording
+
+- **Where**: on the **air unit** microSD (full quality, no radio glitches), on the **VRX**
+  (what you see, including any glitches), or **both**.
+- **When**: from arming to disarming (one file per flight), or always.
+- **VRX REC button**: starts or stops recording by hand at any time.
+- **Air SD bitrate**: 12, 16, 20, 25, 30 Mbps. It is a stream separate from the transmitted
+  one: the adaptive link does not lower its quality.
+- Air unit **microphone** in the recordings, with volume.
+- **OSD for editing**: while recording, the VRX saves the OSD data 10 times per second. On
+  the PC `ichnusa-osd-render` redraws it as a **transparent** video, to put over the air SD
+  video in DaVinci Resolve, Premiere or Final Cut.
+
+## Audio
+
+- Air unit microphone (only while recording), adjustable volume.
+- Audio on the VRX **HDMI** output.
+
+## Models
+
+- Up to **8 models**, one per drone, each with all its own settings (channel, power, video,
+  OSD, alarms, recording…).
+- Names up to 12 characters; new model copies the active one; delete with confirmation.
+
+## Flight controllers
+
+Telemetry read directly from the flight controller, detected automatically:
+
+| Flight controller | Protocol |
+|---|---|
+| **INAV** | MSP v2 |
+| **Betaflight** | MSP v2 |
+| **ArduCopter** | MAVLink |
+
+## Menu
+
+```
+SETTINGS
+├── AIR UNIT   video, link (channel, power, pit, adaptive link, MCS, bitrate), microphone
+├── VRX        OSD (look, visible elements, positions), alarms, audio on HDMI
+├── SYSTEM     models, recording, language
+└── EXIT
+```
+
+- **Language**: Italian or English (LINGUA / LANGUAGE), for menu and OSD.
+- Semi-transparent background: the video stays visible behind it.
+- Settings are saved automatically when the menu closes and survive power-off.
+
+## Installation and system
+
+- **Ready-made VRX image** to write with **RKDevTool**. On first boot the system grows to
+  fill the whole memory and creates new keys, different for every VRX.
+- **Windows simulator** to try the menu and OSD without hardware.
+
+## Legal notes
+
+In Italy and Europe the licence-free 5.8 GHz band is limited to **25 mW EIRP**. Choose
+channel and power within the limits of your own country.

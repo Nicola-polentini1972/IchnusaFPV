@@ -6,7 +6,7 @@ radio, video e FEC sono quelli già collaudati, noi scriviamo solo quello che si
 
 **Versione attuale: 1.6.0**
 
-⭐ **Caratteristiche principali: [docs/CARATTERISTICHE.md](docs/CARATTERISTICHE.md)**
+⭐ **Caratteristiche principali: [docs/CARATTERISTICHE.md](docs/CARATTERISTICHE.md)** · 🇬🇧 **Features: [docs/FEATURES.md](docs/FEATURES.md)**
 
 📖 **Installazione su unità aria e VRX: [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md)**
 

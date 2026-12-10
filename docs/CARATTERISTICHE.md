@@ -1,5 +1,7 @@
 # Ichnusa FPV – caratteristiche principali
 
+🇬🇧 English: [FEATURES.md](FEATURES.md)
+
 Ichnusa FPV è un'interfaccia grafica propria (OSD e menu) per il sistema video digitale
 **OpenIPC** con **wfb-ng**. L'unità aria resta con il firmware OpenIPC originale: radio, video
 e correzione degli errori sono quelli già collaudati. Ichnusa aggiunge quello che si vede a
