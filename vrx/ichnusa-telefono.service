@@ -1,0 +1,14 @@
+[Unit]
+Description=Ichnusa FPV - video sul telefono collegato via USB (tethering)
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/ichnusa-telefono
+Restart=always
+RestartSec=2
+Nice=5
+StandardOutput=append:/var/log/ichnusa-telefono.log
+StandardError=append:/var/log/ichnusa-telefono.log
+
+[Install]
+WantedBy=multi-user.target

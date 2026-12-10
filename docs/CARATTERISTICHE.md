@@ -88,6 +88,12 @@ Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti
   secondo. Sul PC `ichnusa-osd-render` li ridisegna come video **trasparente**, da mettere
   sopra il video della SD aria in DaVinci Resolve, Premiere o Final Cut.
 
+## Video sul telefono
+
+- Un telefono **Android** collegato al VRX con il cavo USB (tethering USB) riceve lo stesso
+  video, senza OSD, per chi guarda. App consigliata: **QGroundControl**.
+- Il video sull'HDMI del pilota non ne risente.
+
 ## Audio
 
 - Microfono dell'unità aria (solo insieme alla registrazione), volume regolabile.

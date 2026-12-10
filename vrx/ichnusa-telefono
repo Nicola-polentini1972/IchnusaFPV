@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""
+Ichnusa FPV - video sul telefono di chi guarda.
+
+Si collega un telefono Android a una porta USB del VRX e sul telefono si attiva
+"Tethering USB" (Impostazioni -> Rete -> Hotspot e tethering). Il telefono
+diventa una piccola rete: NetworkManager prende un indirizzo da lui e qui si
+legge l'indirizzo del telefono (il "gateway" di quella rete).
+
+wfb-ng riceve il video una seconda volta (servizio "phone" in
+/etc/wifibroadcast.cfg) e lo manda a 127.0.0.1:5700. Questo programma lo
+inoltra (RTP H.265) al telefono, porta 5600. Sul telefono un'app che riceve
+"UDP h.265" sulla porta 5600: PixelPilot per Android, o QGroundControl.
+
+Due correzioni rispetto a quello che arriva da wfb-ng:
+- i pacchetti video arrivano fino a ~4000 byte, più di una rete normale (1500):
+  le app sul telefono li troncano e l'immagine diventa verde a blocchi. Qui si
+  ritagliano in pacchetti da MAX_PKT byte con le regole dell'H.265 su RTP
+  (RFC 7798: frammenti "FU"), con numeri di sequenza nuovi;
+- si manda solo il video: l'audio del microfono (tipo RTP 98) resta fuori.
+
+Senza telefono i pacchetti si buttano. Il video di PixelPilot (HDMI) non passa
+da qui: se questo programma si ferma, sull'HDMI non cambia niente.
+"""
+import os
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+IN_ADDR = ("127.0.0.1", 5700)   # dal servizio "phone" di wfb-ng
+PHONE_PORT = 5600               # porta dell'app sul telefono
+CHECK_S = 2.0                   # ogni quanto cercare il telefono
+
+# driver delle schede di rete USB dei telefoni (Android: RNDIS o NCM; iPhone: ipheth)
+PHONE_DRIVERS = {"rndis_host", "cdc_ncm", "ipheth"}
+STATS_S = 10.0                  # ogni quanto scrivere i contatori nel registro
+MAX_PKT = 1400                  # pacchetti verso il telefono: entrano in una rete normale
+PT_H265, PT_H264 = 97, 96       # tipi RTP del video di majestic (98 = audio)
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def phone_interfaces():
+    for name in sorted(os.listdir("/sys/class/net")):
+        drv = os.path.join("/sys/class/net", name, "device", "driver")
+        try:
+            if os.path.basename(os.readlink(drv)) in PHONE_DRIVERS:
+                yield name
+        except OSError:
+            pass
+
+
+def phone_address(ifname):
+    """Indirizzo del telefono: il gateway della rete del tethering."""
+    try:
+        out = subprocess.run(["ip", "-4", "route", "show", "dev", ifname],
+                             capture_output=True, text=True, timeout=2).stdout
+    except Exception:
+        return None
+    for line in out.splitlines():
+        parts = line.split()
+        if parts[:2] == ["default", "via"] and len(parts) > 2:
+            return parts[2]
+    return None
+
+
+def net_summary():
+    """Schede di rete con driver, indirizzo e gateway: per il registro."""
+    rows = []
+    for name in sorted(os.listdir("/sys/class/net")):
+        if name == "lo":
+            continue
+        try:
+            drv = os.path.basename(os.readlink(os.path.join("/sys/class/net", name, "device", "driver")))
+        except OSError:
+            drv = "-"
+        try:
+            addr = subprocess.run(["ip", "-4", "-br", "addr", "show", "dev", name],
+                                  capture_output=True, text=True, timeout=2).stdout.split()
+        except Exception:
+            addr = []
+        ip = addr[2] if len(addr) > 2 else "senza IPv4"
+        rows.append("%s(%s, %s, gw %s)" % (name, drv, ip, phone_address(name) or "-"))
+    return " ".join(rows)
+
+
+def find_phone():
+    for ifname in phone_interfaces():
+        ip = phone_address(ifname)
+        if ip:
+            return ifname, ip
+    return None, None
+
+
+def split(pkt, state, max_pkt=MAX_PKT):
+    """Ritaglia un pacchetto RTP H.265 in pacchetti <= max_pkt byte (RFC 7798).
+    state = [numero di sequenza in uscita]. Restituisce la lista dei pacchetti."""
+    cc = pkt[0] & 0x0F
+    hl = 12 + 4 * cc
+    if pkt[0] & 0x10:
+        hl += 4 + 4 * struct.unpack_from(">H", pkt, hl + 2)[0]
+    if len(pkt) <= hl + 2:
+        return []
+    head = bytearray(pkt[:hl])
+    marker = pkt[1] & 0x80
+    payload = pkt[hl:]
+    out = []
+
+    def emit(body, last):
+        h = bytearray(head)
+        h[1] = (h[1] & 0x7F) | (marker if last else 0)
+        struct.pack_into(">H", h, 2, state[0])
+        state[0] = (state[0] + 1) & 0xFFFF
+        out.append(bytes(h) + body)
+
+    room = max_pkt - hl
+    ptype = (payload[0] >> 1) & 0x3F
+
+    def fragments(nal_hdr, nal_type, data, start, end, last_pkt):
+        """FU (tipo 49): nal_hdr = 2 byte dell'intestazione NAL originale."""
+        fu_hdr = bytes([(nal_hdr[0] & 0x81) | (49 << 1), nal_hdr[1]])
+        chunk = room - 3
+        pieces = [data[i:i + chunk] for i in range(0, len(data), chunk)] or [b""]
+        for k, piece in enumerate(pieces):
+            s = 0x80 if (k == 0 and start) else 0
+            e = 0x40 if (k == len(pieces) - 1 and end) else 0
+            emit(fu_hdr + bytes([s | e | nal_type]) + piece, last_pkt and k == len(pieces) - 1)
+
+    if len(payload) <= room:
+        emit(payload, True)
+    elif ptype == 49:            # giÃ  un frammento: lo si ritaglia ancora
+        fu = payload[2]
+        fragments(payload[:2], fu & 0x3F, payload[3:], bool(fu & 0x80), bool(fu & 0x40), True)
+    elif ptype == 48:            # aggregazione: si spedisce una NAL alla volta
+        nals, i = [], 2
+        while i + 2 <= len(payload):
+            n = struct.unpack_from(">H", payload, i)[0]
+            nals.append(payload[i + 2:i + 2 + n])
+            i += 2 + n
+        for k, nal in enumerate(nals):
+            last = k == len(nals) - 1
+            if len(nal) <= room:
+                emit(nal, last)
+            else:
+                fragments(nal[:2], (nal[0] >> 1) & 0x3F, nal[2:], True, True, last)
+    else:                        # una NAL intera troppo grande
+        fragments(payload[:2], ptype, payload[2:], True, True, True)
+    return out
+
+
+def big_buffer(sock, opt_force, opt, size):
+    """Coda grande: da root si supera il limite di sistema (net.core.*mem_max)."""
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, opt_force, size)
+    except OSError:
+        sock.setsockopt(socket.SOL_SOCKET, opt, size)
+
+
+def main():
+    rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    big_buffer(rx, 33, socket.SO_RCVBUF, 4 * 1024 * 1024)   # 33 = SO_RCVBUFFORCE
+    rx.bind(IN_ADDR)
+    rx.settimeout(CHECK_S)
+    tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    # coda d'invio grande e attesa breve se è piena: ogni pacchetto perso
+    # diventa un blocco verde sul telefono
+    big_buffer(tx, 32, socket.SO_SNDBUF, 4 * 1024 * 1024)   # 32 = SO_SNDBUFFORCE
+    tx.settimeout(0.05)
+
+    phone = None          # (interfaccia, indirizzo) del telefono collegato
+    last_check = 0.0
+    sent = dropped = 0
+    seq = [0]             # numeri di sequenza dei pacchetti ritagliati
+    received = 0          # pacchetti video arrivati da wfb-ng
+    last_stats = time.monotonic()
+    last_net = None
+    log("ichnusa-telefono: in attesa di un telefono con il tethering USB")
+    while True:
+        try:
+            data = rx.recv(65535)
+        except socket.timeout:
+            data = None
+        now = time.monotonic()
+        if now - last_check >= CHECK_S:
+            last_check = now
+            found = find_phone()
+            found = found if found[0] else None
+            if found != phone:
+                if found:
+                    log("telefono collegato: %s, indirizzo %s - video verso %s:%d"
+                        % (found[0], found[1], found[1], PHONE_PORT))
+                else:
+                    log("telefono scollegato")
+                phone = found
+        if data:
+            received += 1
+        if now - last_stats >= STATS_S:
+            last_stats = now
+            net = net_summary()
+            changed = net != last_net
+            if changed:
+                log("reti: " + net)
+                last_net = net
+            if phone or changed:   # senza telefono non si riempie il registro
+                log("ultimi %ds: video ricevuto %d pacchetti, mandati al telefono %d, persi %d, telefono %s"
+                    % (STATS_S, received, sent, dropped, phone[1] if phone else "nessuno"))
+            received = sent = dropped = 0
+        if data and phone and len(data) > 12:
+            pt = data[1] & 0x7F
+            if pt == PT_H265:
+                out = split(data, seq)
+            elif pt == PT_H264:
+                out = [data]     # H.264: così com'è (il ritaglio è solo per H.265)
+            else:
+                out = []         # audio o altro: al telefono serve solo il video
+            for pkt in out:
+                try:
+                    tx.sendto(pkt, (phone[1], PHONE_PORT))
+                    sent += 1
+                except OSError:
+                    dropped += 1     # telefono lento o appena staccato: si va avanti
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(0)

@@ -386,6 +386,34 @@ Joystick del VRX (pin come "RuncamVRX" di PixelPilot):
 
 Con una tastiera USB: frecce (o w a s d), Invio, Esc (o q).
 
+### 4.9 Video sul telefono di chi guarda
+
+Un telefono **Android** collegato con il cavo USB al VRX riceve lo stesso video (senza OSD).
+wfb-ng riceve il video una seconda volta (servizio `phone`, porta 5700) e `ichnusa-telefono`
+lo manda al telefono: ritaglia i pacchetti a 1400 byte (dall'unità aria arrivano fino a
+~4000 e le app sul telefono li troncano: immagine verde a blocchi) e lascia fuori l'audio.
+Il video sull'HDMI non passa da lì.
+
+```bash
+scp vrx/ichnusa-telefono vrx/ichnusa-telefono.service radxa@192.168.1.18:/tmp/
+ssh radxa@192.168.1.18
+sudo install -m 755 /tmp/ichnusa-telefono /usr/local/bin/
+sudo install -m 644 /tmp/ichnusa-telefono.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now ichnusa-telefono
+```
+
+In `/etc/wifibroadcast.cfg` servono il servizio `phone` e la sezione `[gs_phone]`, come in
+`vrx/wifibroadcast.cfg`; poi `sudo systemctl restart wifibroadcast@gs`.
+
+Sul telefono:
+1. cavo USB dal telefono al VRX;
+2. Impostazioni → Rete → Hotspot e tethering → **Tethering USB**;
+3. **QGroundControl**: Impostazioni (icona Q) → Application Settings → Video →
+   Video Source **UDP h.265 Video Stream**, UDP URL `0.0.0.0:5600`.
+
+Il registro `/var/log/ichnusa-telefono.log` dice se il telefono è stato trovato e, ogni
+10 secondi, quanti pacchetti arrivano e quanti vanno al telefono.
+
 ---
 
 ## 5. PC: video OSD per il montaggio
@@ -449,6 +477,8 @@ Negli occhiali o sul monitor HDMI:
 | `ssh`: "host key changed" | l'IP ora è di un altro dispositivo (DHCP) | ritrovare l'IP giusto nel router; non cancellare la chiave a caso |
 | Segnale debole già a 200 m, A2 sempre a −100 | il VRX riceve con una scheda sola | `WFB_NICS="wlan0 wlan1"` (4.4) |
 | Video perso per circa 10 s in volo | canale cambiato dal menu | unità aria e VRX riavviano la radio: cambiare canale solo a terra |
+| Sul telefono nessun video | tethering non attivo o servizio fermo | `tail /var/log/ichnusa-telefono.log`: deve dire "telefono collegato" (4.9) |
+| Sul telefono immagine verde a blocchi | pacchetti troppo grandi | versione di `ichnusa-telefono` che li ritaglia (4.9) |
 | Registrazioni a scatti sulla SD aria | risorse dell'unità aria | BITRATE SD ARIA più basso; il flusso JPEG deve essere spento (`cli -g .jpeg.enabled` = `false`) |
 
 ---

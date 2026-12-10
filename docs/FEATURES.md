@@ -88,6 +88,12 @@ Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in 
   the PC `ichnusa-osd-render` redraws it as a **transparent** video, to put over the air SD
   video in DaVinci Resolve, Premiere or Final Cut.
 
+## Video on a phone
+
+- An **Android** phone connected to the VRX with a USB cable (USB tethering) receives the same
+  video, without OSD, for spectators. Recommended app: **QGroundControl**.
+- The pilot's HDMI video is not affected.
+
 ## Audio
 
 - Air unit microphone (only while recording), adjustable volume.
