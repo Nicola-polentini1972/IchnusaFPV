@@ -125,30 +125,32 @@ static void handle_message(const msgpack_object *m)
     }
     s.bitrate_mbps = br_last;
 
-    /* antenne: tengo le prime due in ordine di numero d'antenna */
+    /* antenne: il numero d'antenna di wfb-ng è (scheda << 8) | antenna.
+     * Con una scheda sola A1 e A2 sono le sue due antenne; con due schede
+     * (il VRX ne ha due) A1 e A2 sono le schede, ognuna con la sua antenna
+     * migliore: così si vede se una scheda o le sue antenne ricevono male */
     for (int i = 0; i < ICHNUSA_ANTENNAS; i++) s.rssi[i] = -100;
     const msgpack_object *ants = map_get(m, "rx_ant_stats");
-    int64_t ant_id[ICHNUSA_ANTENNAS] = {INT64_MAX, INT64_MAX};
+    enum { MAX_ANTS = 16 };
+    int64_t ant_ids[MAX_ANTS], ant_rssi[MAX_ANTS];
+    int n_ants = 0;
+    bool many_cards = false;
     if (ants && ants->type == MSGPACK_OBJECT_MAP) {
-        for (uint32_t i = 0; i < ants->via.map.size; i++) {
+        for (uint32_t i = 0; i < ants->via.map.size && n_ants < MAX_ANTS; i++) {
             const msgpack_object *key = &ants->via.map.ptr[i].key;
             const msgpack_object *val = &ants->via.map.ptr[i].val;
-            int64_t ant = as_int(at(key, 1));
-            int64_t rssi = as_int(at(val, 2));
+            ant_ids[n_ants] = as_int(at(key, 1));
+            ant_rssi[n_ants] = as_int(at(val, 2));
+            if ((ant_ids[n_ants] >> 8) != (ant_ids[0] >> 8)) many_cards = true;
             s.mcs = (uint8_t)as_int(at(at(key, 0), 1));
-            /* inserimento ordinato tra le prime ICHNUSA_ANTENNAS */
-            for (int k = 0; k < ICHNUSA_ANTENNAS; k++) {
-                if (ant < ant_id[k]) {
-                    for (int j = ICHNUSA_ANTENNAS - 1; j > k; j--) {
-                        ant_id[j] = ant_id[j - 1];
-                        s.rssi[j] = s.rssi[j - 1];
-                    }
-                    ant_id[k] = ant;
-                    s.rssi[k] = (int8_t)(rssi < -127 ? -127 : rssi > 0 ? 0 : rssi);
-                    break;
-                }
-            }
+            n_ants++;
         }
+    }
+    for (int i = 0; i < n_ants; i++) {
+        int64_t slot = many_cards ? ant_ids[i] >> 8 : ant_ids[i] & 0xff;
+        if (slot < 0 || slot >= ICHNUSA_ANTENNAS) continue;
+        int64_t r = ant_rssi[i] < -127 ? -127 : ant_rssi[i] > 0 ? 0 : ant_rssi[i];
+        if (s.rssi[slot] == -100 || r > s.rssi[slot]) s.rssi[slot] = (int8_t)r;
     }
 
     pthread_mutex_lock(&lock);

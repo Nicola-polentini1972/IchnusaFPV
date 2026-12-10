@@ -251,6 +251,19 @@ sudo cp /tmp/wifibroadcast.cfg /etc/wifibroadcast.cfg
 Contiene: canale 161, regione `BO`, statistiche ogni 200 ms (`log_interval`, per il link
 adattivo) e la telemetria grezza verso l'interfaccia (porta 14560).
 
+**Tutte e due le schede radio.** Il VRX ha due schede (`wlan0` e `wlan1`), ognuna con due
+antenne. La ricerca automatica di wfb-ng (`wfb-nics`) trova solo `wlan0`, e con una scheda
+sola si riceve peggio. Si indicano tutte e due a mano:
+
+```
+sudo cp -n /etc/default/wifibroadcast /etc/default/wifibroadcast.prima-di-wlan1
+sudo sed -i 's/^WFB_NICS=.*/WFB_NICS="wlan0 wlan1"/' /etc/default/wifibroadcast
+grep ^WFB_NICS /etc/default/wifibroadcast
+```
+
+L'ultima riga deve mostrare `WFB_NICS="wlan0 wlan1"`. Nell'OSD, con due schede, A1 e A2
+sono le due schede (ognuna con la sua antenna migliore).
+
 ### 4.5 Link adattivo (parte di terra)
 
 `alink_gs` viene dal progetto [OpenIPC/adaptive-link](https://github.com/OpenIPC/adaptive-link)
@@ -431,6 +444,8 @@ Negli occhiali o sul monitor HDMI:
 | Script dell'unità aria: `not found` | fine riga Windows (CRLF) | ricopiare il file con fine riga LF |
 | VRX bloccato durante la compilazione | troppi processi | togliere la corrente, ricompilare con `-j1` |
 | `ssh`: "host key changed" | l'IP ora è di un altro dispositivo (DHCP) | ritrovare l'IP giusto nel router; non cancellare la chiave a caso |
+| Segnale debole già a 200 m, A2 sempre a −100 | il VRX riceve con una scheda sola | `WFB_NICS="wlan0 wlan1"` (4.4) |
+| Video perso per circa 10 s in volo | canale cambiato dal menu | unità aria e VRX riavviano la radio: cambiare canale solo a terra |
 | Registrazioni a scatti sulla SD aria | risorse dell'unità aria | BITRATE SD ARIA più basso; il flusso JPEG deve essere spento (`cli -g .jpeg.enabled` = `false`) |
 
 ---
