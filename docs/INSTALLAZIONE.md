@@ -183,6 +183,9 @@ Il VRX provato è un Radxa ZERO 3 con **Debian 11** (l'immagine di Ruby FPV, che
 installato accanto: si sceglie all'avvio, punto 4.7). Utente `radxa`, con `sudo` senza password.
 Negli esempi il VRX è `192.168.1.18`.
 
+> **Via rapida:** invece dei punti 4.1–4.7 si può scrivere sul VRX l'immagine pronta con
+> RKDevTool: vedi [IMMAGINE-VRX.md](IMMAGINE-VRX.md). Poi restano solo le chiavi (4.8).
+
 > **Compilare sempre con un solo processo (`-j1`).** Con 1 GB di RAM, `-j4` blocca il VRX e
 > serve togliere la corrente.
 

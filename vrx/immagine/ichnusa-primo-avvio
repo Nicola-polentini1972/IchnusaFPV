@@ -1,0 +1,43 @@
+#!/bin/sh
+# Ichnusa FPV - VRX: lavori del primo avvio dopo l'installazione di un'immagine
+# (vedi vrx/immagine/crea-immagini.sh). Lo avvia ichnusa-primo-avvio.service
+# solo se esiste /etc/ichnusa/primo-avvio, che alla fine viene cancellato.
+#  1. allarga la partizione del sistema a tutta la memoria, poi il filesystem
+#     (l'immagine contiene solo lo spazio usato, per essere piccola)
+#  2. se mancano (immagine pulita), crea chiavi SSH nuove e chiavi di
+#     collegamento wfb-ng nuove (/etc/gs.key e /etc/drone.key)
+# Scrive cosa ha fatto in /var/log/ichnusa-primo-avvio.log.
+
+FLAG=/etc/ichnusa/primo-avvio
+LOG=/var/log/ichnusa-primo-avvio.log
+exec >>"$LOG" 2>&1
+echo "=== $(date) primo avvio"
+
+ROOT=$(findmnt -no SOURCE /)                       # es. /dev/mmcblk0p3
+DISK=/dev/$(lsblk -no PKNAME "$ROOT")              # es. /dev/mmcblk0
+N=$(cat "/sys/class/block/$(basename "$ROOT")/partition")
+echo "sistema: $ROOT (partizione $N di $DISK)"
+
+# 1. la tabella GPT di riserva va alla fine della memoria vera, poi la
+#    partizione del sistema prende tutto lo spazio che resta
+if sfdisk --relocate gpt-bak-std "$DISK" &&
+   echo ", +" | sfdisk --no-reread --no-tell-kernel -N "$N" "$DISK" &&
+   partx -u -n "$N" "$DISK"; then
+    resize2fs "$ROOT" && echo "sistema allargato: $(df -h / | tail -n 1)"
+else
+    echo "ATTENZIONE: partizione non allargata (il sistema funziona, ma con poco spazio)"
+fi
+
+# 2. chiavi nuove, solo se mancano
+if ! ls /etc/ssh/ssh_host_*_key >/dev/null 2>&1; then
+    ssh-keygen -A && echo "chiavi SSH nuove create"
+fi
+if [ ! -f /etc/gs.key ] || [ ! -f /etc/drone.key ]; then
+    (cd /etc && wfb_keygen) && chmod 600 /etc/gs.key /etc/drone.key &&
+        echo "chiavi di collegamento nuove: copiare /etc/drone.key sull'unità aria"
+fi
+
+rm -f "$FLAG"
+sync
+echo "=== fatto"
+exit 0

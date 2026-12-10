@@ -1,0 +1,14 @@
+[Unit]
+Description=Ichnusa FPV: primo avvio (allarga il sistema, chiavi nuove)
+ConditionPathExists=/etc/ichnusa/primo-avvio
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target ssh.socket ssh.service wifibroadcast@gs.service alink_gs.service getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ichnusa-primo-avvio
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sysinit.target
