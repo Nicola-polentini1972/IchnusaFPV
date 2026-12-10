@@ -130,19 +130,22 @@ Struttura del menu:
 
 ```
 IMPOSTAZIONI
-├── MODELLI        modello attivo, rinomina, nuovo, elimina, abbina drone (solo sul VRX)
-├── VIDEO          risoluzione, fps, esposizione max (automatica)
-├── COLLEGAMENTO   canale, potenza in mW, modalità pit, link adattivo, MCS (solo con link adattivo spento), bitrate video (massimo se adattivo)
-├── OSD            trasparenza, colore testo, scala OSD (50 ... 150 %)
-│   ├── ELEMENTI VISIBILI   (due pagine: 1/2 riquadri principali, 2/2 il resto)
-│   └── POSIZIONE ELEMENTI
-├── REGISTRAZIONE  dove (spenta / SD unità aria / VRX / entrambi)
-│                  e quando (all'armo / sempre), bitrate della SD aria (12–30 Mbps)
-├── AUDIO          microfono unità aria (spento / con il REC), volume,
-│                  audio sull'uscita HDMI del VRX
-├── ALLARMI        batteria bassa (V/cella), segnale debole (LQ %),
-│                  altezza massima (m)
-├── LINGUA / LANGUAGE   ITALIANO / ENGLISH (per tutti i modelli)
+├── UNITA ARIA
+│   ├── VIDEO          risoluzione, fps, esposizione max (automatica)
+│   ├── COLLEGAMENTO   canale, potenza in mW, modalità pit, link adattivo, MCS (solo con link
+│   │                  adattivo spento), bitrate video (massimo se adattivo)
+│   └── MICROFONO      microfono unità aria (spento / con il REC), volume
+├── VRX
+│   ├── OSD            trasparenza, colore testo, scala OSD (50 ... 150 %)
+│   │   ├── ELEMENTI VISIBILI   (due pagine: 1/2 riquadri principali, 2/2 il resto)
+│   │   └── POSIZIONE ELEMENTI
+│   ├── ALLARMI        batteria bassa (V/cella), segnale debole (LQ %), altezza massima (m)
+│   └── AUDIO SU HDMI  audio sull'uscita HDMI del VRX
+├── SISTEMA
+│   ├── MODELLI        modello attivo, rinomina, nuovo, elimina, abbina drone (solo sul VRX)
+│   ├── REGISTRAZIONE  dove (spenta / SD unità aria / VRX / entrambi)
+│   │                  e quando (all'armo / sempre), bitrate della SD aria (12–30 Mbps)
+│   └── LINGUA / LANGUAGE   ITALIANO / ENGLISH (per tutti i modelli)
 └── ESCI
 ```
 

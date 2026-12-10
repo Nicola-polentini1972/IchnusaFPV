@@ -70,7 +70,7 @@ Deve rispondere `OK`. Poi estrarre con 7-Zip: si ottiene `ichnusa-vrx-pulita.img
 3. **Password**: è quella dell'immagine di partenza (Radxa/Ruby). Cambiarla subito:
    `passwd`.
 4. **Canale**: di serie 161, come l'unità aria installata con il manuale. Si cambia dal menu
-   (COLLEGAMENTO → CANALE), a terra.
+   (UNITA ARIA → COLLEGAMENTO → CANALE), a terra.
 
 Con l'immagine **completa** non serve nulla di tutto questo: tutto è come prima.
 

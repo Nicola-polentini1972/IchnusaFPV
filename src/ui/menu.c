@@ -10,14 +10,19 @@
  * ricorda da dove si è arrivati, così INDIETRO torna alla pagina giusta.
  *
  *   IMPOSTAZIONI
- *     MODELLI        un profilo per drone: scegli, rinomina, nuovo, elimina
- *     VIDEO          risoluzione, fps, esposizione
- *     COLLEGAMENTO   canale, potenza (mW), modalità pit, link adattivo, MCS (solo senza link adattivo), bitrate
- *     OSD            trasparenza, colore, dimensione,
- *                    ELEMENTI VISIBILI, POSIZIONE ELEMENTI
- *     REGISTRAZIONE  SD unità aria / VRX / entrambi, avvio, bitrate della SD aria
- *     AUDIO          microfono unità aria, volume
- *     ALLARMI        batteria
+ *     UNITA ARIA     ciò che si imposta sull'unità aria
+ *       VIDEO          risoluzione, fps, esposizione
+ *       COLLEGAMENTO   canale, potenza (mW), modalità pit, link adattivo, MCS (solo senza link adattivo), bitrate
+ *       MICROFONO      microfono unità aria, volume
+ *     VRX            ciò che fa il ricevitore
+ *       OSD            trasparenza, colore, dimensione,
+ *                      ELEMENTI VISIBILI, POSIZIONE ELEMENTI
+ *       ALLARMI        batteria, segnale, altezza
+ *       AUDIO SU HDMI
+ *     SISTEMA        vale per tutte e due le parti
+ *       MODELLI        un profilo per drone: scegli, rinomina, nuovo, elimina
+ *       REGISTRAZIONE  SD unità aria / VRX / entrambi, avvio, bitrate della SD aria
+ *       LINGUA / LANGUAGE
  *
  * Tipi di voce:
  *   - valore:        'change' + 'value_text'      (si cambia con sinistra/destra)
@@ -69,7 +74,7 @@ static int selected;
 static int page;          /* pagina mostrata */
 
 /* pila delle pagine aperte prima di quella attuale, con la voce selezionata */
-#define MAX_DEPTH 4
+#define MAX_DEPTH 6
 static struct { int page, sel; } stack[MAX_DEPTH];
 static int depth;
 static void (*close_cb)(void);
@@ -306,7 +311,7 @@ SHOW_FUNCS(OSD_EL_HOME)
 SHOW_FUNCS(OSD_EL_REC)
 SHOW_FUNCS(OSD_EL_MODE)
 
-enum { PAGE_MAIN, PAGE_VIDEO, PAGE_LINK, PAGE_OSD, PAGE_VISIBLE, PAGE_VISIBLE2, PAGE_POSITIONS, PAGE_ALARMS, PAGE_RECORD, PAGE_AUDIO,
+enum { PAGE_MAIN, PAGE_AIR, PAGE_VRX, PAGE_SYSTEM, PAGE_VIDEO, PAGE_LINK, PAGE_OSD, PAGE_VISIBLE, PAGE_VISIBLE2, PAGE_POSITIONS, PAGE_ALARMS, PAGE_RECORD, PAGE_AUDIO,
        PAGE_MODELS, PAGE_RENAME };
 
 /* --- modelli: un profilo di impostazioni per ogni drone (ui/models.c) --- */
@@ -407,16 +412,35 @@ static bool is_action_fn(void (*f)(int)) { return f == new_change || f == del_ch
 
 /* --- pagina principale: solo le categorie --- */
 static const menu_item_t main_items[] = {
-    {LV_SYMBOL_LIST "  MODELLI",         NULL, models_menu_text, NULL, PAGE_MODELS},
+    {LV_SYMBOL_UPLOAD "  UNITA ARIA",    NULL, NULL, NULL, PAGE_AIR},
+    {LV_SYMBOL_DOWNLOAD "  VRX",         NULL, NULL, NULL, PAGE_VRX},
+    {LV_SYMBOL_SETTINGS "  SISTEMA",     NULL, NULL, NULL, PAGE_SYSTEM},
+    {"ESCI",                             NULL, NULL, NULL, -1},
+};
+
+/* unità aria: camera, radio, microfono */
+static const menu_item_t air_items[] = {
     {LV_SYMBOL_VIDEO "  VIDEO",          NULL, NULL, NULL, PAGE_VIDEO},
     {LV_SYMBOL_WIFI "  COLLEGAMENTO",    NULL, NULL, NULL, PAGE_LINK},
+    {LV_SYMBOL_AUDIO "  MICROFONO",      NULL, NULL, NULL, PAGE_AUDIO},
+    {"INDIETRO",                         NULL, NULL, NULL, -1},
+};
+
+/* VRX: quello che si vede e si sente dal ricevitore */
+static const menu_item_t vrx_items[] = {
     {LV_SYMBOL_EYE_OPEN "  OSD",         NULL, NULL, NULL, PAGE_OSD},
-    {LV_SYMBOL_SD_CARD "  REGISTRAZIONE", NULL, NULL, NULL, PAGE_RECORD},
-    {LV_SYMBOL_AUDIO "  AUDIO",          NULL, NULL, NULL, PAGE_AUDIO},
     {LV_SYMBOL_WARNING "  ALLARMI",      NULL, NULL, NULL, PAGE_ALARMS},
+    {LV_SYMBOL_VOLUME_MAX "  AUDIO SU HDMI", hdmi_change, hdmi_text, NULL, -1},
+    {"INDIETRO",                         NULL, NULL, NULL, -1},
+};
+
+/* sistema: vale per tutte e due le parti */
+static const menu_item_t system_items[] = {
+    {LV_SYMBOL_LIST "  MODELLI",         NULL, models_menu_text, NULL, PAGE_MODELS},
+    {LV_SYMBOL_SD_CARD "  REGISTRAZIONE", NULL, NULL, NULL, PAGE_RECORD},
     /* in tutte e due le lingue: si trova anche senza capire l'italiano */
     {LV_SYMBOL_KEYBOARD "  LINGUA / LANGUAGE", lang_change, lang_text, NULL, -1},
-    {"ESCI",                             NULL, NULL, NULL, -1},
+    {"INDIETRO",                         NULL, NULL, NULL, -1},
 };
 
 static const menu_item_t video_items[] = {
@@ -457,7 +481,6 @@ static const menu_item_t record_items[] = {
 static const menu_item_t audio_items[] = {
     {"MICROFONO ARIA",  mic_change, mic_text, mic_color, -1},
     {"VOLUME",          vol_change, vol_text, NULL, -1},
-    {"AUDIO SU HDMI",   hdmi_change, hdmi_text, NULL, -1},
     {"INDIETRO",        NULL,       NULL,     NULL, -1},
 };
 
@@ -519,12 +542,15 @@ static const menu_item_t rename_items[] = {
 
 static const menu_page_t pages[] = {
     [PAGE_MAIN]      = {LV_SYMBOL_SETTINGS "  IMPOSTAZIONI",       main_items,     COUNT_OF(main_items)},
+    [PAGE_AIR]       = {LV_SYMBOL_UPLOAD "  UNITA ARIA",           air_items,      COUNT_OF(air_items)},
+    [PAGE_VRX]       = {LV_SYMBOL_DOWNLOAD "  VRX",                vrx_items,      COUNT_OF(vrx_items)},
+    [PAGE_SYSTEM]    = {LV_SYMBOL_SETTINGS "  SISTEMA",            system_items,   COUNT_OF(system_items)},
     [PAGE_VIDEO]     = {LV_SYMBOL_VIDEO "  VIDEO",                 video_items,    COUNT_OF(video_items)},
     [PAGE_LINK]      = {LV_SYMBOL_WIFI "  COLLEGAMENTO",           link_items,     COUNT_OF(link_items)},
     [PAGE_OSD]       = {LV_SYMBOL_EYE_OPEN "  OSD",                osd_items,      COUNT_OF(osd_items)},
     [PAGE_ALARMS]    = {LV_SYMBOL_WARNING "  ALLARMI",             alarm_items,    COUNT_OF(alarm_items)},
     [PAGE_RECORD]    = {LV_SYMBOL_SD_CARD "  REGISTRAZIONE",       record_items,   COUNT_OF(record_items)},
-    [PAGE_AUDIO]     = {LV_SYMBOL_AUDIO "  AUDIO",                 audio_items,    COUNT_OF(audio_items)},
+    [PAGE_AUDIO]     = {LV_SYMBOL_AUDIO "  MICROFONO",             audio_items,    COUNT_OF(audio_items)},
     [PAGE_VISIBLE]   = {LV_SYMBOL_EYE_OPEN "  ELEMENTI VISIBILI 1/2", visible_items,  COUNT_OF(visible_items)},
     [PAGE_VISIBLE2]  = {LV_SYMBOL_EYE_OPEN "  ELEMENTI VISIBILI 2/2", visible2_items, COUNT_OF(visible2_items)},
     [PAGE_POSITIONS] = {LV_SYMBOL_SETTINGS "  POSIZIONE ELEMENTI", position_items, COUNT_OF(position_items)},
