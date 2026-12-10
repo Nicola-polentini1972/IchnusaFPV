@@ -4,7 +4,10 @@
  * Sull'unità aria /usr/bin/ichnusa-txpower (avviato da nc sulla porta TCP 5610,
  * vedi air/) scrive una riga al secondo "TXPWR <dBm>": la potenza che il driver
  * della radio usa adesso. Ci colleghiamo nel tunnel di wfb-ng (air 10.5.0.10).
- * Senza righe nuove da 3 s il valore non è più valido (OSD: "POTENZA --").
+ * Quando il segnale traballa le righe arrivano a scatti (il TCP le ritrasmette
+ * in ritardo, o la connessione si riapre): l'ultimo valore resta valido per
+ * HOLD_MS, poi l'OSD scrive "POTENZA --". La potenza cambia di rado (menu,
+ * pit all'armo), quindi tenerla qualche secondo in più non inganna.
  * Ogni secondo arriva anche "SD <MB liberi>" / "SD NO" / "SD RO": lo stato della SD.
  */
 #include "air_source.h"
@@ -23,7 +26,7 @@
 #define AIR_HOST        "10.5.0.10"
 #define VRX_TUN_HOST    "10.5.0.1"   /* indirizzo del VRX nel tunnel */
 #define AIR_TXPWR_PORT  5610
-#define TXPWR_TIMEOUT_MS 3000
+#define HOLD_MS         15000    /* ultimo valore di potenza e SD ancora valido */
 #define AIR_CMD_PORT    5611     /* air/ichnusa-cmd: riceve le impostazioni */
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -199,10 +202,11 @@ void air_source_init(void)
 void air_source_update(ichnusa_data_t *d)
 {
     pthread_mutex_lock(&lock);
-    d->txpower_ok = txpwr_valid && now_ms() - txpwr_when_ms < TXPWR_TIMEOUT_MS;
+    d->txpower_ok = txpwr_valid && now_ms() - txpwr_when_ms < HOLD_MS;
     d->txpower_dbm = txpwr_dbm;
-    /* stato della SD: vale solo se arriva da poco */
-    bool sd_fresh = sd_state != AIR_SD_UNKNOWN && now_ms() - sd_when_ms < TXPWR_TIMEOUT_MS;
+    /* stato della SD: vale solo se arriva da poco (stessa tenuta della potenza,
+     * così gli avvisi della SD non vanno e vengono) */
+    bool sd_fresh = sd_state != AIR_SD_UNKNOWN && now_ms() - sd_when_ms < HOLD_MS;
     d->air_sd = sd_fresh ? sd_state : AIR_SD_UNKNOWN;
     d->air_sd_free_mb = sd_free_mb;
     pthread_mutex_unlock(&lock);
