@@ -1,0 +1,133 @@
+# Ichnusa FPV – caratteristiche principali
+
+Ichnusa FPV è un'interfaccia grafica propria (OSD e menu) per il sistema video digitale
+**OpenIPC** con **wfb-ng**. L'unità aria resta con il firmware OpenIPC originale: radio, video
+e correzione degli errori sono quelli già collaudati. Ichnusa aggiunge quello che si vede a
+schermo e il menu che comanda tutto il sistema, dal VRX.
+
+Installazione: [INSTALLAZIONE.md](INSTALLAZIONE.md). VRX pronto con RKDevTool:
+[IMMAGINE-VRX.md](IMMAGINE-VRX.md).
+
+---
+
+## Hardware
+
+| Parte | Componente |
+|---|---|
+| **Unità aria** | RunCam WiFiLink (SigmaStar SSC338Q, sensore Sony IMX415, radio RTL8812EU), firmware OpenIPC wfb-ng |
+| **VRX** | Radxa ZERO 3 (RK3566, 1 GB RAM, eMMC 32 GB), Debian 11, uscita HDMI |
+| **Radio del VRX** | due schede RTL8812EU che ricevono insieme |
+| **Comandi** | joystick a 5 direzioni e tasto REC del VRX, oppure una tastiera USB |
+
+## Video e collegamento
+
+- **Banda 5,8 GHz**, canali da **149 a 165** (5745–5825 MHz), larghezza 20 MHz.
+- **Ricezione con due schede**: per ogni pacchetto il VRX usa quello ricevuto meglio. Più
+  portata e meno interruzioni.
+- **Risoluzione e fps**: 720p fino a 120 fps, 1080p fino a 90 fps (30, 60, 90, 120).
+  L'esposizione massima si adatta da sola agli fps.
+- **Link adattivo** di OpenIPC: bitrate e velocità radio (MCS) cambiano da soli in base al
+  segnale, e il bitrate scelto nel menu diventa il massimo. Senza link adattivo si sceglie
+  un MCS fisso (da 0 a 7).
+- **Bitrate video**: 4, 8, 12, 16, 20, 25 Mbps.
+- **Potenza di uscita in milliwatt**: 25, 50, 100, 200, 350, 500 mW. Sopra i 25 mW, il
+  limite di legge in Europa, il menu mostra un `!`.
+- **Modalità PIT**: con i motori disarmati l'unità aria trasmette alla potenza minima, per non
+  disturbare ai box. All'armo torna da sola alla potenza scelta.
+- **Il menu comanda l'unità aria**: canale, video, potenza, link adattivo, registrazione e
+  microfono si cambiano dal VRX. Il cambio di canale avviene su unità aria e VRX insieme, e
+  se il collegamento non riparte torna da solo al canale di prima.
+
+## OSD
+
+Tutto in riquadri, sopra il video:
+
+| Riquadro | Cosa mostra |
+|---|---|
+| **Segnale** | barre e dBm delle due antenne (A1, A2), qualità del collegamento (LQ %) |
+| **Tempo di volo** | minuti:secondi, ARMATO / DISARMATO |
+| **Bitrate e canale** | Mbps ricevuti, MCS (adattivo o fisso), risoluzione e fps, canale e MHz, pacchetti corretti e persi, potenza vera della radio |
+| **Batteria** | tensione, tensione per cella, corrente, mAh consumati |
+| **Navigazione** | altitudine, velocità, satelliti GPS |
+| **Casa** | distanza e freccia che indica dove si trova il punto di decollo |
+| **REC e MIC** | registrazione in corso e dove (ARIA, VRX, ARIA+VRX), microfono acceso |
+| **Modo di volo** | ACRO, ANGLE, RTH, LOITER… con colore: bianco a mano, giallo assistito, rosso emergenza |
+
+Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti** al centro
+(SEGNALE PERSO, SEGNALE DEBOLE, BATTERIA BASSA, ALTEZZA MASSIMA, problemi della SD aria).
+
+**Personalizzabile dal menu:**
+- quali riquadri mostrare, più orizzonte e mirino;
+- posizione di ogni riquadro, in uno degli 8 punti del bordo (più riquadri nello stesso punto
+  si mettono uno sotto l'altro);
+- **scala** di tutto l'OSD dal 50 al 150 %;
+- **trasparenza** dello sfondo dei riquadri (0, 25, 50, 75, 100 %);
+- **colore** delle scritte: bianco, giallo, ciano, verde, arancio, rosa.
+
+## Allarmi
+
+| Allarme | Regolazione |
+|---|---|
+| Batteria bassa | da 3,20 a 3,80 V per cella |
+| Segnale debole | LQ sotto il 10 … 90 %, o spento |
+| Altezza massima | da 50 a 500 m, o spento (predefinito 120 m, il limite EASA) |
+| SD dell'unità aria | assente, in sola lettura o piena: avviso a terra prima del decollo |
+
+## Registrazione
+
+- **Dove**: sulla microSD dell'**unità aria** (qualità piena, senza disturbi radio), sul
+  **VRX** (quello che si vede, con eventuali disturbi), o **entrambi**.
+- **Quando**: dall'armo al disarmo (un file per volo), oppure sempre.
+- **Tasto REC** del VRX: avvia o ferma la registrazione a mano in qualsiasi momento.
+- **Bitrate della SD aria**: 12, 16, 20, 25, 30 Mbps. È un flusso separato da quello
+  trasmesso: il link adattivo non ne abbassa la qualità.
+- **Microfono** dell'unità aria nelle registrazioni, con volume.
+- **OSD per il montaggio**: mentre si registra, il VRX salva i dati dell'OSD 10 volte al
+  secondo. Sul PC `ichnusa-osd-render` li ridisegna come video **trasparente**, da mettere
+  sopra il video della SD aria in DaVinci Resolve, Premiere o Final Cut.
+
+## Audio
+
+- Microfono dell'unità aria (solo insieme alla registrazione), volume regolabile.
+- Audio sull'uscita **HDMI** del VRX.
+
+## Modelli
+
+- Fino a **8 modelli**, uno per drone, ognuno con tutte le sue impostazioni (canale, potenza,
+  video, OSD, allarmi, registrazione…).
+- Nome fino a 12 caratteri; nuovo modello copiando quello attivo; elimina con conferma.
+
+## Flight controller
+
+Telemetria letta direttamente dal flight controller, riconosciuta da sola:
+
+| Flight controller | Protocollo |
+|---|---|
+| **INAV** | MSP v2 |
+| **Betaflight** | MSP v2 |
+| **ArduCopter** | MAVLink |
+
+## Menu
+
+```
+IMPOSTAZIONI
+├── UNITA ARIA   video, collegamento (canale, potenza, pit, link adattivo, MCS, bitrate), microfono
+├── VRX          OSD (aspetto, elementi visibili, posizioni), allarmi, audio su HDMI
+├── SISTEMA      modelli, registrazione, lingua
+└── ESCI
+```
+
+- **Lingua**: italiano o inglese (LINGUA / LANGUAGE), per menu e OSD.
+- Sfondo semitrasparente: il video resta visibile dietro.
+- Le impostazioni si salvano da sole alla chiusura del menu e restano dopo lo spegnimento.
+
+## Installazione e sistema
+
+- **Immagine pronta** del VRX da scrivere con **RKDevTool**. Al primo avvio il sistema si
+  allarga a tutta la memoria e crea chiavi nuove, diverse per ogni VRX.
+- **Simulatore su Windows** per provare menu e OSD senza hardware.
+
+## Note legali
+
+In Italia e in Europa la banda 5,8 GHz a uso libero è limitata a **25 mW EIRP**. Canale e
+potenza vanno scelti rispettando i limiti del proprio paese.
