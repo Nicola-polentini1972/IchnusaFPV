@@ -662,10 +662,9 @@ void menu_create(lv_obj_t *parent, ichnusa_settings_t *settings)
     lv_obj_remove_style_all(panel);
     lv_obj_set_size(panel, 560, LV_SIZE_CONTENT);
     lv_obj_set_style_bg_color(panel, lv_color_hex(0x101418), 0);
-    lv_obj_set_style_bg_opa(panel, LV_OPA_90, 0);
+    lv_obj_set_style_bg_opa(panel, LV_OPA_60, 0);   /* si vede il video dietro */
     lv_obj_set_style_radius(panel, 14, 0);
-    lv_obj_set_style_border_color(panel, COL_SEL, 0);
-    lv_obj_set_style_border_width(panel, 2, 0);
+    /* niente cornice: solo il riquadro scuro trasparente */
     lv_obj_set_style_pad_all(panel, 16, 0);
     lv_obj_set_style_pad_row(panel, 4, 0);
     lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_COLUMN);
