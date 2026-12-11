@@ -3,7 +3,7 @@
  *
  * Costruisce la riga di stato che il VRX manda ogni secondo all'unità aria
  * (air/ichnusa-cmd), per esempio:
- *   S size=1920x1080 fps=60 exp=16 bitrate=8000 txmbm=2000 pit=1 mcs=3 alink=1 recair=1 rec=0 mic=0 vol=50 ch=161
+ *   S size=1920x1080 fps=60 exp=16 bitrate=8000 txmbm=2000 pit=1 mcs=3 alink=1 recair=1 rec=0 mic=0 vol=50 ch=161 dis=1
  *
  * Video, radio, registrazione e audio si mandano solo a menu chiuso: mentre si
  * scorrono i valori con SINISTRA/DESTRA l'unità aria non deve ricostruire il

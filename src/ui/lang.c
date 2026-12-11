@@ -35,6 +35,7 @@ static const struct { const char *it, *en; } EN[] = {
     {"INDIETRO", "BACK"},
     {"RISOLUZIONE", "RESOLUTION"},
     {"ESPOSIZIONE MAX", "MAX EXPOSURE"},
+    {"STABILIZZAZIONE", "STABILIZATION"},
     {"CANALE", "CHANNEL"},
     {"POTENZA", "POWER"},
     {"MODALITA PIT", "PIT MODE"},

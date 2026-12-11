@@ -28,6 +28,8 @@ Installazione: [INSTALLAZIONE.md](INSTALLAZIONE.md). VRX pronto con RKDevTool:
   portata e meno interruzioni.
 - **Risoluzione e fps**: 720p fino a 120 fps, 1080p fino a 90 fps (30, 60, 90, 120).
   L'esposizione massima si adatta da sola agli fps.
+- **Stabilizzazione digitale** della camera, accesa o spenta dal menu: toglie le piccole
+  vibrazioni, al prezzo di un leggero zoom (circa 20% di campo visivo in meno).
 - **Link adattivo** di OpenIPC: bitrate e velocità radio (MCS) cambiano da soli in base al
   segnale, e il bitrate scelto nel menu diventa il massimo. Senza link adattivo si sceglie
   un MCS fisso (da 0 a 7).

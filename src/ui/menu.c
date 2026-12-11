@@ -119,6 +119,10 @@ static void pwr_text(char *b, int n)
 static void pit_change(int dir) { (void)dir; cfg->pit_mode = !cfg->pit_mode; }
 static void pit_text(char *b, int n) { snprintf(b, n, "%s", cfg->pit_mode ? T("SI") : "NO"); }
 
+/* stabilizzazione digitale della camera: l'immagine si ritaglia un po' (~20%) */
+static void dis_change(int dir) { (void)dir; cfg->stabilization = !cfg->stabilization; }
+static void dis_text(char *b, int n) { snprintf(b, n, "%s", cfg->stabilization ? T("SI") : "NO"); }
+
 static void al_change(int dir) { (void)dir; cfg->adaptive_link = !cfg->adaptive_link; }
 static void al_text(char *b, int n) { snprintf(b, n, "%s", cfg->adaptive_link ? T("SI") : "NO"); }
 
@@ -447,6 +451,7 @@ static const menu_item_t video_items[] = {
     {"RISOLUZIONE",     res_change, res_text, NULL, -1},
     {"FPS",             fps_change, fps_text, NULL, -1},
     {"ESPOSIZIONE MAX", NULL,       exp_text, NULL, -1},
+    {"STABILIZZAZIONE", dis_change, dis_text, NULL, -1},
     {"INDIETRO",        NULL,       NULL,     NULL, -1},
 };
 

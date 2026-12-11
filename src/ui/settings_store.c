@@ -217,6 +217,7 @@ bool settings_load(ichnusa_settings_t *s, const char *path)
         }
         else if (strcmp(key, "mic") == 0) parse_bool(val, &s->mic_enabled);
         else if (strcmp(key, "audio_hdmi") == 0) parse_bool(val, &s->audio_hdmi);
+        else if (strcmp(key, "stabilization") == 0) parse_bool(val, &s->stabilization);
         else if (strcmp(key, "mic_volume") == 0) {
             int v = atoi(val);   /* 0 ... 100, a passi di 10 */
             if (v >= 0 && v <= 100 && v % 10 == 0 && val[0] >= '0' && val[0] <= '9') s->mic_volume = v;
@@ -287,6 +288,7 @@ bool settings_save(const ichnusa_settings_t *s, const char *path)
     fprintf(f, "mic=%d\n", s->mic_enabled ? 1 : 0);
     fprintf(f, "mic_volume=%d\n", s->mic_volume);
     fprintf(f, "audio_hdmi=%d\n", s->audio_hdmi ? 1 : 0);
+    fprintf(f, "stabilization=%d\n", s->stabilization ? 1 : 0);
 
     bool ok = (fflush(f) == 0);
 #ifndef _WIN32

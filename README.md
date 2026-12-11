@@ -133,7 +133,7 @@ Struttura del menu:
 ```
 IMPOSTAZIONI
 ├── UNITA ARIA
-│   ├── VIDEO          risoluzione, fps, esposizione max (automatica)
+│   ├── VIDEO          risoluzione, fps, esposizione max (automatica), stabilizzazione
 │   ├── COLLEGAMENTO   canale, potenza in mW, modalità pit, link adattivo, MCS (solo con link
 │   │                  adattivo spento), bitrate video (massimo se adattivo)
 │   └── MICROFONO      microfono unità aria (spento / con il REC), volume
@@ -276,7 +276,7 @@ aria può servire spostarlo di qualche frazione di secondo. Il `.mov` è grande
 
       | Voce | Sull'unità aria |
       |---|---|
-      | RISOLUZIONE, FPS, ESPOSIZIONE MAX | `majestic.yaml` + riavvio completo della camera (~5 s senza video; al volo il sensore restava a ~25 fps). Se la camera non riparte si torna ai valori di prima |
+      | RISOLUZIONE, FPS, ESPOSIZIONE MAX, STABILIZZAZIONE | `majestic.yaml` (stabilizzazione = `isp.dis`) + riavvio completo della camera (~5 s senza video; al volo il sensore restava a ~25 fps). Se la camera non riparte si torna ai valori di prima |
       | BITRATE VIDEO | fisso (`video0.bitrate`, al volo) o, con il link adattivo, massimo nei profili di alink (colonna 8 di `/etc/txprofiles.conf`, originale in `.ichnusa-orig`) |
       | POTENZA | `iw set txpower fixed` in mBm (= 1000·log10 mW) e `wfb.yaml` (`txpower` = mBm/50) |
       | MODALITA PIT | 50 mBm (0,5 dBm) da disarmato, non salvata. Se il VRX tace 10 s o la connessione cade torna la potenza di volo |

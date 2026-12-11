@@ -26,12 +26,13 @@ void air_settings_line(char *buf, int n, const ichnusa_settings_t *cfg,
 
     snprintf(buf, (size_t)n,
              "S size=%dx%d fps=%d exp=%d bitrate=%d txmbm=%d pit=%d mcs=%d alink=%d "
-             "recair=%d rec=%d recbr=%d mic=%d vol=%d ch=%d",
+             "recair=%d rec=%d recbr=%d mic=%d vol=%d ch=%d dis=%d",
              r->width, r->height, ICHNUSA_FPS[sent.fps_idx], exp_ms,
              ICHNUSA_BITRATES[sent.bitrate_idx] * 1000,
              air_mw_to_mbm(ICHNUSA_TXPOWERS_MW[sent.txpower_idx]), pit ? 1 : 0,
              sent.mcs, sent.adaptive_link ? 1 : 0,
              rec_air ? 1 : 0, rec_air && ichnusa_rec_active(&sent, d->armed) ? 1 : 0,
              ICHNUSA_REC_BITRATES[sent.rec_bitrate_idx] * 1000,
-             sent.mic_enabled ? 1 : 0, sent.mic_volume, ICHNUSA_CHANNELS[sent.channel_idx][0]);
+             sent.mic_enabled ? 1 : 0, sent.mic_volume, ICHNUSA_CHANNELS[sent.channel_idx][0],
+             sent.stabilization ? 1 : 0);
 }
