@@ -71,6 +71,43 @@ Serve anche:
 Collegare l'unità aria alla rete di casa con il cavo Ethernet e trovare il suo indirizzo IP
 nella pagina del router. Negli esempi è `192.168.1.7`: sostituirlo con il proprio.
 
+> **Strada veloce:** il firmware dell'unità aria già pronto, `unit-air-ssc338q-AAAAMMGG.tgz`
+> (nella pagina delle release su GitHub), contiene il firmware OpenIPC wfb-ng di serie per la
+> RunCam WiFiLink **più** gli script Ichnusa e la telemetria già impostata: sostituisce i punti
+> 3.2, 3.4, 3.5 e 3.6. Restano da fare la copia della flash (3.1, prima di tutto) e la chiave di
+> collegamento (3.3).
+>
+> Si installa con **OpenIPC Companion** (scheda Firmware, file locale) oppure a mano, come al
+> punto 3.2, con questo file al posto di quello di OpenIPC. Le impostazioni vecchie
+> dell'unità aria vengono cancellate.
+>
+> **Se l'unità aria ha già un OpenIPC recente** (disposizione della flash "split"),
+> l'aggiornamento si ferma senza scrivere nulla (Companion resta al 40%): il bootloader della
+> RunCam scrive la misura del rootfs come variabile (`${rootmtd}`) e il programma di
+> aggiornamento di OpenIPC non la capisce. Succede anche con il firmware ufficiale. Si
+> corregge una volta sola, scrivendo il numero al posto della variabile (stesso valore):
+>
+> ```bash
+> ssh root@192.168.1.7 'fw_printenv rootmtd; fw_setenv bootargs "$(fw_printenv -n bootargs | sed "s/\${rootmtd}(rootfs)/8192k(rootfs)/")"; fw_printenv bootargs'
+> ```
+>
+> `rootmtd` deve valere `8192k` e nella riga finale deve comparire `8192k(rootfs)`. Poi:
+>
+> ```bash
+> ssh root@192.168.1.7 "cat > /tmp/fw.tgz" < unit-air-ssc338q-AAAAMMGG.tgz
+> ssh root@192.168.1.7 "sysupgrade --archive=/tmp/fw.tgz --force_ver -n -z"
+> ```
+>
+> L'aggiornamento converte da solo il bootloader alla disposizione split e scrive
+> `firmware.bin` dalla RAM; l'avanzamento si segue su `http://192.168.1.7/`. Dopo il
+> riavvio: password di root al primo accesso, chiave SSH del PC (3.2) e chiave di
+> collegamento (3.3). Al primo avvio OpenIPC imposta video, radio e link
+> adattivo; l'unità aria ha la chiave di collegamento **di serie** di OpenIPC, quindi niente
+> video finché non si copia quella del VRX (3.3).
+>
+> Il file si crea dal firmware di serie con `air/crea-firmware.sh` (Linux o WSL, con
+> squashfs-tools e fakeroot): aggiunge solo i file Ichnusa, niente chiavi né password.
+
 ### 3.1 Copia della flash (prima di tutto)
 
 La flash è da 16 MB. Copiarla tutta sul PC, una partizione alla volta (Git Bash):
@@ -477,6 +514,7 @@ Negli occhiali o sul monitor HDMI:
 | `ssh`: "host key changed" | l'IP ora è di un altro dispositivo (DHCP) | ritrovare l'IP giusto nel router; non cancellare la chiave a caso |
 | Segnale debole già a 200 m, A2 sempre a −100 | il VRX riceve con una scheda sola | `WFB_NICS="wlan0 wlan1"` (4.4) |
 | Video perso per circa 10 s in volo | canale cambiato dal menu | unità aria e VRX riavviano la radio: cambiare canale solo a terra |
+| Companion fermo al 40% (unità aria) | bootloader RunCam con `${rootmtd}` | correzione all'inizio del punto 3 (strada veloce) |
 | Sul telefono nessun video | tethering non attivo o servizio fermo | `tail /var/log/ichnusa-telefono.log`: deve dire "telefono collegato" (4.9) |
 | Sul telefono immagine verde a blocchi | pacchetti troppo grandi | versione di `ichnusa-telefono` che li ritaglia (4.9) |
 | Registrazioni a scatti sulla SD aria | risorse dell'unità aria | BITRATE SD ARIA più basso; il flusso JPEG deve essere spento (`cli -g .jpeg.enabled` = `false`) |

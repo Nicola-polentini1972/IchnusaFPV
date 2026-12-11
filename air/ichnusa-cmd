@@ -134,10 +134,14 @@ apply_video() {
     # Riavvio completo della camera, non il cambio "al volo" dell'API: passando
     # per esempio da 30 a 60 fps al volo il sensore restava con l'esposizione
     # lunga dei 30 fps e dava circa 25 fps. Circa 5 s senza video.
+    # majestic fermo mentre si scrive il file: se nel frattempo riceve un comando
+    # dall'API (il link adattivo cambia spesso il bitrate) riscrive majestic.yaml
+    # con i valori che ha in memoria e cancella quelli appena scritti qui
+    /etc/init.d/S95majestic stop >/dev/null 2>&1
     cli -s .video0.size "$size"; cli -s .video0.fps "$fps"; cli -s .isp.exposure "$exp"
     [ "$dis" = 1 ] && cli -s .isp.dis true || cli -s .isp.dis false   # stabilizzazione
     set_video1 "$recair"
-    /etc/init.d/S95majestic restart >/dev/null 2>&1
+    /etc/init.d/S95majestic start >/dev/null 2>&1
     log "video: $size $fps fps, esposizione max $exp ms, stabilizzazione $dis, flusso SD $recair a $recbr kbps (camera riavviata)"
     # con due flussi majestic può metterci più di 10 s a ripartire. Appena
     # parte registra (la pausa di prima è persa): se non si deve registrare,
@@ -157,10 +161,11 @@ apply_video() {
     if ! pidof majestic >/dev/null; then
         log "majestic fermo con $size $fps fps: torno a $o_size $o_fps fps senza flusso SD"
         size=$o_size; fps=$o_fps; exp=$o_exp; dis=$o_dis
+        /etc/init.d/S95majestic stop >/dev/null 2>&1
         cli -s .video0.size "$size"; cli -s .video0.fps "$fps"; cli -s .isp.exposure "$exp"
         [ "$dis" = 1 ] && cli -s .isp.dis true || cli -s .isp.dis false
         set_video1 0
-        /etc/init.d/S95majestic restart >/dev/null 2>&1
+        /etc/init.d/S95majestic start >/dev/null 2>&1
         mark v1 0
     else
         mark v1 "$recair"
