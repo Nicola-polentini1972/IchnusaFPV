@@ -49,7 +49,7 @@ Tutto in riquadri, sopra il video:
 | Riquadro | Cosa mostra |
 |---|---|
 | **Segnale** | barre e dBm delle due antenne (A1, A2), qualità del collegamento (LQ %) |
-| **Tempo di volo** | minuti:secondi, ARMATO / DISARMATO |
+| **Tempo di volo** | minuti:secondi, ARMATO / DISARMATO; alla sua destra STAB (verde) o STAB OFF: stabilizzazione della camera |
 | **Bitrate e canale** | Mbps ricevuti, MCS (adattivo o fisso), risoluzione e fps, canale e MHz, pacchetti corretti e persi, potenza vera della radio |
 | **Batteria** | tensione, tensione per cella, corrente, mAh consumati |
 | **Navigazione** | altitudine, velocità, satelliti GPS |

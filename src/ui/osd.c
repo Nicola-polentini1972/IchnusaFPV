@@ -43,7 +43,7 @@ static int32_t scr_w, scr_h;
 /* pannelli */
 static lv_obj_t *link_panel, *stats_panel;
 static lv_obj_t *el_panel[OSD_EL_COUNT]; /* riquadro di ogni elemento spostabile */
-#define MAX_PANELS 8
+#define MAX_PANELS 9
 static lv_obj_t *panels[MAX_PANELS];   /* tutti i riquadri, per la trasparenza */
 static int panel_count;
 static int applied_transparency = -1;  /* ultimo valore applicato */
@@ -116,6 +116,7 @@ static lv_obj_t *time_lbl, *armed_lbl;
 static lv_obj_t *rec_row, *rec_dot, *rec_lbl;   /* indicatore "REC" */
 static lv_obj_t *mode_lbl;                       /* modalità di volo */
 static lv_obj_t *mic_lbl;                        /* microfono acceso (nel riquadro REC) */
+static lv_obj_t *stab_panel, *stab_lbl;          /* stabilizzazione, a destra del tempo volo */
 static lv_obj_t *link_title, *battery_title, *home_title;   /* titoli fissi dei riquadri */
 static int applied_lang = -1;                    /* lingua dei titoli fissi */
 
@@ -152,7 +153,7 @@ static void label_printf(lv_obj_t *lbl, const char *fmt, ...)
 }
 
 /* Riquadro semitrasparente che impila il contenuto in colonna */
-static lv_obj_t *panel_create(lv_obj_t *parent, osd_element_t el)
+static lv_obj_t *panel_create(lv_obj_t *parent, int el)   /* el < 0: riquadro che non sta in el_panel */
 {
     lv_obj_t *p = lv_obj_create(parent);
     lv_obj_remove_style_all(p);
@@ -165,7 +166,7 @@ static lv_obj_t *panel_create(lv_obj_t *parent, osd_element_t el)
     lv_obj_set_flex_flow(p, LV_FLEX_FLOW_COLUMN);
     lv_obj_remove_flag(p, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     /* la posizione la decide apply_positions() */
-    el_panel[el] = p;
+    if (el >= 0) el_panel[el] = p;
     if (panel_count < MAX_PANELS) panels[panel_count++] = p;
     return p;
 }
@@ -315,6 +316,14 @@ static void create_flight_panel(lv_obj_t *parent)
     lv_obj_t *p = panel_create(parent, OSD_EL_FLIGHT);
     time_lbl = label_create(p, SZ_BIG, ROLE_TEXT);
     armed_lbl = label_create(p, SZ_SMALL, ROLE_STATUS);
+}
+
+/* Stabilizzazione della camera: "STAB" verde se accesa, "STAB OFF" se spenta.
+ * Non è un riquadro spostabile: segue il tempo volo, vedi place_stab_beside() */
+static void create_stab_panel(lv_obj_t *parent)
+{
+    stab_panel = panel_create(parent, -1);
+    stab_lbl = label_create(stab_panel, SZ_BODY, ROLE_STATUS);
 }
 
 /* Modalità di volo: una parola sola, colorata in base al pericolo */
@@ -519,6 +528,7 @@ void osd_create(lv_obj_t *parent, const ichnusa_settings_t *settings)
     create_home_panel(parent);
     create_rec_panel(parent);
     create_mode_panel(parent);
+    create_stab_panel(parent);
     apply_osd_scale();     /* misure di mirino, orizzonte e avvisi (applied_scale = -1) */
 }
 
@@ -657,6 +667,46 @@ static void place_rec_beside(void)
     else if (pos == POS_TOP_RIGHT || pos == POS_RIGHT || pos == POS_BOTTOM_RIGHT)
         al = bottom ? LV_ALIGN_OUT_TOP_RIGHT : LV_ALIGN_OUT_BOTTOM_RIGHT;
     lv_obj_align_to(rec, end, al, 0, bottom ? -OSD_GAP : OSD_GAP);
+}
+
+static void set_visible(lv_obj_t *obj, bool visible);
+
+/* l'oggetto esce dallo schermo o copre un riquadro visibile? */
+static bool obj_collides(lv_obj_t *obj)
+{
+    lv_obj_update_layout(obj);
+    lv_area_t r;
+    lv_obj_get_coords(obj, &r);
+    if (r.x1 < 0 || r.y1 < 0 || r.x2 >= scr_w || r.y2 >= scr_h) return true;
+    for (int e = 0; e < OSD_EL_COUNT; e++) {
+        if (el_panel[e] == obj || lv_obj_has_flag(el_panel[e], LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t o;
+        lv_obj_get_coords(el_panel[e], &o);
+        if (r.x1 <= o.x2 && o.x1 <= r.x2 && r.y1 <= o.y2 && o.y1 <= r.y2) return true;
+    }
+    return false;
+}
+
+/* STAB a destra del tempo volo (o a destra di REC, se REC è lì). Se a destra
+ * non c'è posto (tempo volo sul bordo destro) prova a sinistra; se non c'è
+ * posto da nessuna parte non si mostra, per non coprire altro. */
+static void place_stab_beside(void)
+{
+    lv_obj_t *flight = el_panel[OSD_EL_FLIGHT], *rec = el_panel[OSD_EL_REC];
+    if (lv_obj_has_flag(flight, LV_OBJ_FLAG_HIDDEN)) { set_visible(stab_panel, false); return; }
+    set_visible(stab_panel, true);
+    bool rec_here = rec_beside() && !lv_obj_has_flag(rec, LV_OBJ_FLAG_HIDDEN);
+    lv_area_t f, r;
+    lv_obj_get_coords(flight, &f);
+    if (rec_here) lv_obj_get_coords(rec, &r);
+    bool rec_right = rec_here && r.x1 > f.x1;
+    lv_obj_t *right_of = rec_right ? rec : flight;
+    lv_obj_t *left_of = (rec_here && !rec_right) ? rec : flight;
+    lv_obj_align_to(stab_panel, right_of, LV_ALIGN_OUT_RIGHT_MID, OSD_GAP, 0);
+    if (!obj_collides(stab_panel)) return;
+    lv_obj_align_to(stab_panel, left_of, LV_ALIGN_OUT_LEFT_MID, -OSD_GAP, 0);
+    if (!obj_collides(stab_panel)) return;
+    set_visible(stab_panel, false);
 }
 
 static void apply_positions(void)
@@ -880,6 +930,8 @@ void osd_update(const ichnusa_data_t *d)
     lv_label_set_text(armed_lbl, T(d->armed ? "ARMATO" : "DISARMATO"));
     lv_obj_set_style_text_color(armed_lbl, d->armed ? COL_BAD : COL_GOOD, 0);
     update_rec(d);
+    lv_label_set_text(stab_lbl, cfg->stabilization ? "STAB" : "STAB OFF");
+    lv_obj_set_style_text_color(stab_lbl, cfg->stabilization ? COL_GOOD : COL_DIM, 0);
 
     /* --- modalità di volo --- */
     char mode[sizeof(d->flight_mode) + 1];
@@ -915,6 +967,7 @@ void osd_update(const ichnusa_data_t *d)
     apply_positions();
     lv_obj_update_layout(lv_obj_get_parent(el_panel[0]));
     place_rec_beside();
+    place_stab_beside();
     update_horizon(d);
     update_warning(d, bat_low, too_high);
 }

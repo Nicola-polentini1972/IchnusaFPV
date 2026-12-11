@@ -49,7 +49,7 @@ Everything in panels, over the video:
 | Panel | What it shows |
 |---|---|
 | **Signal** | bars and dBm of both antennas (A1, A2), link quality (LQ %) |
-| **Flight time** | minutes:seconds, ARMED / DISARMED |
+| **Flight time** | minutes:seconds, ARMED / DISARMED; on its right STAB (green) or STAB OFF: camera stabilization |
 | **Bitrate & channel** | received Mbps, MCS (adaptive or fixed), resolution and fps, channel and MHz, recovered and lost packets, actual radio power |
 | **Battery** | voltage, voltage per cell, current, mAh used |
 | **Navigation** | altitude, speed, GPS satellites |
