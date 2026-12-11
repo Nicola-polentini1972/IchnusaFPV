@@ -77,33 +77,55 @@ nella pagina del router. Negli esempi è `192.168.1.7`: sostituirlo con il propr
 > 3.2, 3.4, 3.5 e 3.6. Restano da fare la copia della flash (3.1, prima di tutto) e la chiave di
 > collegamento (3.3).
 >
-> Si installa con **OpenIPC Companion** (scheda Firmware, file locale) oppure a mano, come al
-> punto 3.2, con questo file al posto di quello di OpenIPC. Le impostazioni vecchie
-> dell'unità aria vengono cancellate.
+> **Come si installa dipende da cosa c'è già sull'unità aria.** Per saperlo:
+> `ssh root@192.168.1.7 "cat /proc/mtd"` (con il firmware RunCam o Ruby, oppure dalla scheda
+> dei comandi di Companion).
 >
-> **Se l'unità aria ha già un OpenIPC recente** (disposizione della flash "split"),
-> l'aggiornamento si ferma senza scrivere nulla (Companion resta al 40%): il bootloader della
-> RunCam scrive la misura del rootfs come variabile (`${rootmtd}`) e il programma di
-> aggiornamento di OpenIPC non la capisce. Succede anche con il firmware ufficiale. Si
-> corregge una volta sola, scrivendo il numero al posto della variabile (stesso valore):
+> **Caso 1: nell'elenco NON c'è una partizione `"firmware"`** (unità nuova, firmware RunCam o
+> Ruby). Si installa con **OpenIPC Companion**: scheda Firmware, file locale
+> `unit-air-ssc338q-AAAAMMGG.tgz`. Companion usa i due file che ci sono dentro, kernel e rootfs.
+> Oppure a mano come al punto 3.2, con i file di questo pacchetto. *Non ancora provato con
+> questo pacchetto; è la stessa strada del punto 3.2, provata dal firmware Ruby.*
 >
-> ```bash
-> ssh root@192.168.1.7 'fw_printenv rootmtd; fw_setenv bootargs "$(fw_printenv -n bootargs | sed "s/\${rootmtd}(rootfs)/8192k(rootfs)/")"; fw_printenv bootargs'
-> ```
+> **Caso 2: nell'elenco c'è `"firmware"`** (OpenIPC recente già installato, disposizione della
+> flash "split"). **Companion non funziona:** si ferma al 40% senza scrivere nulla, anche con il
+> firmware ufficiale di OpenIPC. Queste unità si aggiornano solo con il file `firmware.bin` che
+> sta nel pacchetto, e Companion non sa mandarlo. Si fa da SSH, in due passi.
 >
-> `rootmtd` deve valere `8192k` e nella riga finale deve comparire `8192k(rootfs)`. Poi:
+> 1. **Una volta sola**, correggere il bootloader. La RunCam vi scrive la misura del rootfs
+>    come variabile (`${rootmtd}`) e il programma di aggiornamento di OpenIPC non la capisce.
+>    Si scrive il numero al posto della variabile (stesso valore):
 >
-> ```bash
-> ssh root@192.168.1.7 "cat > /tmp/fw.tgz" < unit-air-ssc338q-AAAAMMGG.tgz
-> ssh root@192.168.1.7 "sysupgrade --archive=/tmp/fw.tgz --force_ver -n -z"
-> ```
+>    ```bash
+>    ssh root@192.168.1.7 'fw_printenv rootmtd; fw_setenv bootargs "$(fw_printenv -n bootargs | sed "s/\${rootmtd}(rootfs)/8192k(rootfs)/")"; fw_printenv bootargs'
+>    ```
 >
-> L'aggiornamento converte da solo il bootloader alla disposizione split e scrive
-> `firmware.bin` dalla RAM; l'avanzamento si segue su `http://192.168.1.7/`. Dopo il
-> riavvio: password di root al primo accesso, chiave SSH del PC (3.2) e chiave di
-> collegamento (3.3). Al primo avvio OpenIPC imposta video, radio e link
-> adattivo; l'unità aria ha la chiave di collegamento **di serie** di OpenIPC, quindi niente
-> video finché non si copia quella del VRX (3.3).
+>    `rootmtd` deve valere `8192k` e nella riga finale deve comparire `8192k(rootfs)` (o già
+>    `-(firmware)`, se la correzione era stata fatta). Se `bootargs` non contiene `${rootmtd}`
+>    il comando non cambia nulla.
+>
+> 2. **Ogni volta**, caricare il pacchetto e aggiornare:
+>
+>    ```bash
+>    ssh root@192.168.1.7 "cat > /tmp/fw.tgz" < unit-air-ssc338q-AAAAMMGG.tgz
+>    ssh root@192.168.1.7 "sysupgrade --archive=/tmp/fw.tgz --force_ver -n -z"
+>    ```
+>
+>    `sysupgrade` prende da solo `firmware.bin` e, la prima volta, porta il bootloader alla
+>    disposizione split. Scrive dalla RAM: la connessione SSH si chiude e l'avanzamento si segue
+>    su `http://192.168.1.7/`. Alla fine l'unità si riavvia da sola. Vale anche per gli
+>    aggiornamenti futuri, compreso il firmware ufficiale di OpenIPC.
+>
+> **In tutti e due i casi** le impostazioni vecchie dell'unità aria vengono cancellate. Dopo il
+> riavvio:
+> - SSH avvisa "host key changed": l'unità ha chiavi nuove. Togliere la vecchia riga con
+>   `ssh-keygen -R 192.168.1.7`, solo se si è sicuri che sia la propria unità appena aggiornata;
+> - al primo accesso con `ssh root@192.168.1.7` si sceglie la password di root;
+> - chiave SSH del PC, come alla fine del punto 3.2;
+> - chiave di collegamento dal VRX (3.3): fino ad allora niente video, perché l'unità ha la
+>   chiave **di serie** di OpenIPC.
+>
+> Al primo avvio OpenIPC imposta da solo video, radio e link adattivo.
 >
 > Il file si crea dal firmware di serie con `air/crea-firmware.sh` (Linux o WSL, con
 > squashfs-tools e fakeroot): aggiunge solo i file Ichnusa, niente chiavi né password.
@@ -514,7 +536,7 @@ Negli occhiali o sul monitor HDMI:
 | `ssh`: "host key changed" | l'IP ora è di un altro dispositivo (DHCP) | ritrovare l'IP giusto nel router; non cancellare la chiave a caso |
 | Segnale debole già a 200 m, A2 sempre a −100 | il VRX riceve con una scheda sola | `WFB_NICS="wlan0 wlan1"` (4.4) |
 | Video perso per circa 10 s in volo | canale cambiato dal menu | unità aria e VRX riavviano la radio: cambiare canale solo a terra |
-| Companion fermo al 40% (unità aria) | bootloader RunCam con `${rootmtd}` | correzione all'inizio del punto 3 (strada veloce) |
+| Companion fermo al 40% (unità aria) | l'unità ha già un OpenIPC recente (flash "split"): Companion non può aggiornarla | aggiornare da SSH, caso 2 all'inizio del punto 3 |
 | Sul telefono nessun video | tethering non attivo o servizio fermo | `tail /var/log/ichnusa-telefono.log`: deve dire "telefono collegato" (4.9) |
 | Sul telefono immagine verde a blocchi | pacchetti troppo grandi | versione di `ichnusa-telefono` che li ritaglia (4.9) |
 | Registrazioni a scatti sulla SD aria | risorse dell'unità aria | BITRATE SD ARIA più basso; il flusso JPEG deve essere spento (`cli -g .jpeg.enabled` = `false`) |

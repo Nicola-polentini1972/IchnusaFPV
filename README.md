@@ -12,7 +12,7 @@ radio, video e FEC sono quelli già collaudati, noi scriviamo solo quello che si
 
 💾 **VRX pronto con RKDevTool: [docs/IMMAGINE-VRX.md](docs/IMMAGINE-VRX.md)**
 
-📡 **Unità aria pronta con OpenIPC Companion: `unit-air-ssc338q-AAAAMMGG.tgz` nelle release, vedi [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md#3-unità-aria)**
+📡 **Unità aria pronta (OpenIPC Companion o SSH): `unit-air-ssc338q-AAAAMMGG.tgz` nelle release, vedi [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md#3-unità-aria)**
 
 La versione compare in basso nella schermata di avvio e nel menu. Si cambia in un solo
 posto, la riga `project(ichnusa_ui VERSION 1.6.0 LANGUAGES C)` in `CMakeLists.txt`, poi si
