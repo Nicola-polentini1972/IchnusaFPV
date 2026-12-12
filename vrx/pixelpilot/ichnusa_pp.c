@@ -353,6 +353,30 @@ static void update_audio_hdmi(const ichnusa_settings_t *cfg, bool menu_open)
     exit(0);
 }
 
+/* --- risoluzione dell'uscita HDMI ---------------------------------------
+ * Lo script di avvio legge /etc/ichnusa/hdmi-mode (720 o 1080) e passa a
+ * PixelPilot --screen-mode 1280x720@60, solo se lo schermo collegato lo offre.
+ * Il menu mostra la risoluzione con cui PixelPilot è partito davvero; se cambia,
+ * si scrive il file e si chiude PixelPilot, che riparte con quella nuova
+ * (circa 3 s senza video, solo quando si cambia questa voce). */
+#define HDMI_MODE_FILE "/etc/ichnusa/hdmi-mode"
+
+static void update_hdmi_mode(bool menu_open)
+{
+    static int started_720 = -1;
+    if (started_720 < 0) {
+        started_720 = lv_display_get_vertical_resolution(NULL) <= 720;
+        ichnusa_hdmi_720 = started_720;
+    }
+    if (menu_open || (int)ichnusa_hdmi_720 == started_720) return;
+    FILE *f = fopen(HDMI_MODE_FILE, "w");
+    if (!f) return;
+    fprintf(f, "%s\n", ichnusa_hdmi_720 ? "720" : "1080");
+    fclose(f);
+    printf("ichnusa: uscita HDMI a %s, riavvio PixelPilot\n", ichnusa_hdmi_720 ? "720p" : "1080p");
+    exit(0);
+}
+
 static void data_timer_cb(lv_timer_t *t)
 {
     (void)t;
@@ -370,6 +394,7 @@ static void data_timer_cb(lv_timer_t *t)
     update_osd_log(ui_settings());
     update_channel(ui_settings(), menu_is_open());
     update_audio_hdmi(ui_settings(), menu_is_open());
+    update_hdmi_mode(menu_is_open());
 }
 
 void ichnusa_pp_start(const char *config_path)

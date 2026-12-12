@@ -144,7 +144,8 @@ IMPOSTAZIONI
 │   │   ├── ELEMENTI VISIBILI   (due pagine: 1/2 riquadri principali, 2/2 il resto)
 │   │   └── POSIZIONE ELEMENTI
 │   ├── ALLARMI        batteria bassa (V/cella), segnale debole (LQ %), altezza massima (m)
-│   └── AUDIO SU HDMI  audio sull'uscita HDMI del VRX
+│   ├── AUDIO SU HDMI  audio sull'uscita HDMI del VRX
+│   └── RISOLUZIONE HDMI  uscita HDMI del VRX a 1080p o 720p
 ├── SISTEMA
 │   ├── MODELLI        modello attivo, rinomina, nuovo, elimina, abbina drone (solo sul VRX)
 │   ├── REGISTRAZIONE  dove (spenta / SD unità aria / VRX / entrambi)
@@ -192,7 +193,11 @@ a passi di 10: scritte, riquadri, barre del segnale, freccia di casa, REC, mirin
 avvisi al centro e distanza dal bordo dello schermo. Per le scritte si usa il font Montserrat
 più vicino alla misura giusta (da 10 a 48 punti). Se a scala grande il riquadro REC non sta
 più accanto al tempo di volo, si mette da solo in fondo alla sua pila.
-Il vecchio valore `osd_size` (PICCOLO / MEDIO / GRANDE) diventa 80 / 100 / 130 %.
+La scala è relativa allo schermo: 100 % ha le stesse proporzioni a 1080p e a 720p
+(RISOLUZIONE HDMI). Le versioni fino alla 1.6 la contavano in pixel di 1280x720
+(`osd_scale`): all'aggiornamento il valore si divide per 1,5 (150 % diventa 100 %, stessa misura
+sullo schermo a 1080p) e si salva come `osd_scale_rel`. Il vecchio valore `osd_size`
+(PICCOLO / MEDIO / GRANDE) diventa 80 / 100 / 130 % e poi si converte allo stesso modo.
 
 ![SCALA OSD a 50 %, 100 % e 150 %](docs/scala-osd.png)
 
@@ -295,7 +300,9 @@ aria può servire spostarlo di qualche frazione di secondo. Il `.mov` è grande
       aria; senza risposta in 40 s torna indietro e rimette la voce del menu); REGISTRA SU (VRX)
       con il DVR di PixelPilot (`--dvr-template`, SIGUSR1) in `/home/radxa/Video`; AUDIO SU HDMI
       con `--audio --audio-device rockchiphdmi0` (file `/etc/ichnusa/audio-hdmi`, riavvio
-      dell'interfaccia quando cambia). I canali sono 149–165: 169 e 173 sono disabilitati sulla
+      dell'interfaccia quando cambia); RISOLUZIONE HDMI con `--screen-mode 1280x720@60` (file
+      `/etc/ichnusa/hdmi-mode`, `720` o `1080`; 720p solo se lo schermo collegato la offre,
+      altrimenti resta 1080p; riavvio dell'interfaccia quando cambia). I canali sono 149–165: 169 e 173 sono disabilitati sulla
       radio del VRX (regione 'BO').
 
       Installazione sull'unità aria: copiare `air/ichnusa-cmd`, `air/ichnusa-txpower` in

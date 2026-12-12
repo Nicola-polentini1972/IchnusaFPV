@@ -17,7 +17,7 @@ Installazione: [INSTALLAZIONE.md](INSTALLAZIONE.md). VRX pronto con RKDevTool:
 | Parte | Componente |
 |---|---|
 | **Unità aria** | RunCam WiFiLink (SigmaStar SSC338Q, sensore Sony IMX415, radio RTL8812EU), firmware OpenIPC wfb-ng |
-| **VRX** | Radxa ZERO 3 (RK3566, 1 GB RAM, eMMC 32 GB), Debian 11, uscita HDMI |
+| **VRX** | Radxa ZERO 3 (RK3566, 1 GB RAM, eMMC 32 GB), Debian 11, uscita HDMI 1080p o 720p (si sceglie nel menu) |
 | **Radio del VRX** | due schede RTL8812EU che ricevono insieme |
 | **Comandi** | joystick a 5 direzioni e tasto REC del VRX, oppure una tastiera USB |
 
@@ -64,7 +64,7 @@ Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti
 - quali riquadri mostrare, più orizzonte e mirino;
 - posizione di ogni riquadro, in uno degli 8 punti del bordo (più riquadri nello stesso punto
   si mettono uno sotto l'altro);
-- **scala** di tutto l'OSD dal 50 al 150 %;
+- **scala** di tutto l'OSD dal 50 al 150 %, con le stesse proporzioni a 1080p e a 720p;
 - **trasparenza** dello sfondo dei riquadri (0, 25, 50, 75, 100 %);
 - **colore** delle scritte: bianco, giallo, ciano, verde, arancio, rosa.
 
@@ -122,7 +122,8 @@ Telemetria letta direttamente dal flight controller, riconosciuta da sola:
 ```
 IMPOSTAZIONI
 ├── UNITA ARIA   video, collegamento (canale, potenza, pit, link adattivo, MCS, bitrate), microfono
-├── VRX          OSD (aspetto, elementi visibili, posizioni), allarmi, audio su HDMI
+├── VRX          OSD (aspetto, elementi visibili, posizioni), allarmi, audio su HDMI,
+│                risoluzione HDMI (1080p / 720p)
 ├── SISTEMA      modelli, registrazione, lingua
 └── ESCI
 ```

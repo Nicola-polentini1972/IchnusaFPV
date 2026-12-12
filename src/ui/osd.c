@@ -78,10 +78,15 @@ static const struct { int32_t px; const lv_font_t *font; } FONTS[] = {
     {48, &lv_font_montserrat_48},
 };
 
-/* tutte le misure dell'OSD (spazi, angoli, barre, mirino...) seguono SCALA OSD */
+/* Tutte le misure dell'OSD (spazi, angoli, barre, mirino...) seguono SCALA OSD
+ * e l'altezza dello schermo: le misure di base sono per 1280x720, a 1920x1080
+ * diventano 1,5 volte più grandi. Così 100 % ha le stesse proporzioni a 720p e a
+ * 1080p (RISOLUZIONE HDMI nel menu VRX). */
+#define OSD_BASE_H 720
 static int32_t scaled(int32_t v)
 {
-    return (v * cfg->osd_scale + 50) / 100;
+    int32_t h = scr_h > 0 ? scr_h : OSD_BASE_H;
+    return (v * cfg->osd_scale * h + 50 * OSD_BASE_H) / (100 * OSD_BASE_H);
 }
 
 /* il font più vicino alla misura giusta per questa grandezza di scritta */

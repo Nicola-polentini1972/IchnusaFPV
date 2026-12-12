@@ -32,6 +32,7 @@
  *   - azione:        'change' che agisce solo con INVIO (NUOVO, ELIMINA)
  */
 #include "ui/menu.h"
+#include "ui/ui.h"
 
 #ifndef ICHNUSA_VERSION          /* lo passa CMake da project(... VERSION ...) */
 #define ICHNUSA_VERSION "?"
@@ -243,6 +244,9 @@ static void vol_change(int dir)
 static void vol_text(char *b, int n) { snprintf(b, n, "%d %%", cfg->mic_volume); }
 static void hdmi_change(int dir) { (void)dir; cfg->audio_hdmi = !cfg->audio_hdmi; }
 static void hdmi_text(char *b, int n) { snprintf(b, n, "%s", cfg->audio_hdmi ? T("SI") : "NO"); }
+/* risoluzione dell'uscita HDMI: si applica a menu chiuso, PixelPilot riparte (~3 s senza video) */
+static void hres_change(int dir) { (void)dir; ichnusa_hdmi_720 = !ichnusa_hdmi_720; }
+static void hres_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_hdmi_720 ? "720p" : "1080p"); }
 
 /* righe informative: cosa succede con la scelta attuale */
 static void rec_air_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_rec_air(cfg) ? T("SI (OSD A PARTE)") : "NO"); }
@@ -435,6 +439,7 @@ static const menu_item_t vrx_items[] = {
     {LV_SYMBOL_EYE_OPEN "  OSD",         NULL, NULL, NULL, PAGE_OSD},
     {LV_SYMBOL_WARNING "  ALLARMI",      NULL, NULL, NULL, PAGE_ALARMS},
     {LV_SYMBOL_VOLUME_MAX "  AUDIO SU HDMI", hdmi_change, hdmi_text, NULL, -1},
+    {LV_SYMBOL_IMAGE "  RISOLUZIONE HDMI", hres_change, hres_text, NULL, -1},
     {"INDIETRO",                         NULL, NULL, NULL, -1},
 };
 

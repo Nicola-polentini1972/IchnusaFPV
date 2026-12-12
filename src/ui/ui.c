@@ -9,6 +9,8 @@
 #include <stdio.h>
 #include <string.h>
 
+bool ichnusa_hdmi_720;
+
 static ichnusa_settings_t settings = {
     .channel_idx = 3,     /* 161 = 5805 MHz, il canale predefinito di OpenIPC */
     .bitrate_idx = 2,

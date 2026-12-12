@@ -9,6 +9,8 @@
  *                          nella cartella da cui si avvia il simulatore)
  *   --no-config            non legge e non salva impostazioni
  *   --no-splash            salta la schermata di avvio con il logo
+ *   --size LxA             dimensione dello schermo, come l'uscita HDMI del VRX
+ *                          (1280x720 predefinita, oppure 1920x1080)
  */
 #define SDL_MAIN_HANDLED
 #include <SDL2/SDL.h>
@@ -22,8 +24,7 @@
 #include "data/ichnusa_data.h"
 #include "ui/menu.h"
 
-#define SIM_W 1280
-#define SIM_H 720
+static int sim_w = 1280, sim_h = 720;
 #define DATA_PERIOD_MS 50   /* 20 aggiornamenti al secondo, come una telemetria reale */
 
 static ichnusa_data_t data;
@@ -94,6 +95,11 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--config") == 0 && i + 1 < argc) config_path = argv[++i];
         else if (strcmp(argv[i], "--no-config") == 0) config_path = NULL;
         else if (strcmp(argv[i], "--no-splash") == 0) splash = 0;
+        else if (strcmp(argv[i], "--size") == 0 && i + 1 < argc) {
+            if (sscanf(argv[++i], "%dx%d", &sim_w, &sim_h) != 2 || sim_w < 320 || sim_h < 240) {
+                sim_w = 1280; sim_h = 720;
+            }
+        }
         else if (strcmp(argv[i], "--shot") == 0 && i + 2 < argc) {
             shot_path = argv[++i];
             shot_ms = (uint32_t)atoi(argv[++i]);
@@ -103,11 +109,12 @@ int main(int argc, char **argv)
     SDL_SetMainReady();
     lv_init();
 
-    lv_display_t *disp = lv_sdl_window_create(SIM_W, SIM_H);
+    lv_display_t *disp = lv_sdl_window_create(sim_w, sim_h);
     lv_sdl_window_set_title(disp, "Ichnusa FPV - simulatore VRX");
 
     fake_video_background();
     ui_init(config_path);
+    ichnusa_hdmi_720 = sim_h <= 720;
     if (splash) ui_show_splash(2500);
 
     lv_indev_t *kb = lv_sdl_keyboard_create();

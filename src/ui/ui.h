@@ -14,6 +14,11 @@
  * si chiude dopo una modifica. NULL = nessun salvataggio. */
 void ui_init(const char *config_path);
 
+/* RISOLUZIONE HDMI del VRX (menu VRX): true = 1280x720, false = 1920x1080.
+ * Vale per il VRX, non per il modello: sul VRX la legge e la applica
+ * ichnusa_pp.c (file /etc/ichnusa/hdmi-mode e riavvio di PixelPilot). */
+extern bool ichnusa_hdmi_720;
+
 /* Schermata di avvio: logo grande su sfondo nero, visibile per ms millisecondi,
  * poi sfuma e mostra l'OSD. Da chiamare dopo ui_init. */
 void ui_show_splash(uint32_t ms);

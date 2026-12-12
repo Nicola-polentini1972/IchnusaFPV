@@ -21,10 +21,17 @@ while true; do
     # Audio del microfono sull'HDMI: menu AUDIO -> AUDIO SU HDMI (file scritto dall'interfaccia)
     AUDIO=""
     [ "$(cat /etc/ichnusa/audio-hdmi 2>/dev/null || echo 1)" = "0" ] || AUDIO="--audio --audio-device rockchiphdmi0"
+    # Risoluzione HDMI: menu VRX -> RISOLUZIONE HDMI (file scritto dall'interfaccia).
+    # 720p solo se lo schermo collegato la offre; altrimenti la predefinita (1080p).
+    SCREEN=""
+    if [ "$(cat /etc/ichnusa/hdmi-mode 2>/dev/null)" = "720" ] &&
+       cat /sys/class/drm/card*-HDMI-A-*/modes 2>/dev/null | grep -qx 1280x720; then
+      SCREEN="--screen-mode 1280x720@60"
+    fi
     ICHNUSA_UI=1 ICHNUSA_DVR=1 ICHNUSA_CONF=/etc/ichnusa/ichnusa.conf \
       /usr/local/bin/pixelpilot-ichnusa --codec auto --osd \
       --osd-config /etc/ichnusa/pixelpilot-vuoto.json \
-      --dvr-template "$DVR_DIR/ichnusa_%Y-%m-%d_%H-%M-%S.mp4" $AUDIO
+      --dvr-template "$DVR_DIR/ichnusa_%Y-%m-%d_%H-%M-%S.mp4" $AUDIO $SCREEN
   else
     /usr/local/bin/pixelpilot --codec auto --osd --osd-config /etc/pixelpilot-osd.json
   fi

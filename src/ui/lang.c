@@ -35,6 +35,7 @@ static const struct { const char *it, *en; } EN[] = {
     {"INDIETRO", "BACK"},
     {"RISOLUZIONE", "RESOLUTION"},
     {"ESPOSIZIONE MAX", "MAX EXPOSURE"},
+    {"RISOLUZIONE HDMI", "HDMI RESOLUTION"},
     {"STABILIZZAZIONE", "STABILIZATION"},
     {"CANALE", "CHANNEL"},
     {"POTENZA", "POWER"},

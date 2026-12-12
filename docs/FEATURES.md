@@ -17,7 +17,7 @@ RKDevTool (Italian): [IMMAGINE-VRX.md](IMMAGINE-VRX.md).
 | Part | Component |
 |---|---|
 | **Air unit** | RunCam WiFiLink (SigmaStar SSC338Q, Sony IMX415 sensor, RTL8812EU radio), OpenIPC wfb-ng firmware |
-| **VRX** | Radxa ZERO 3 (RK3566, 1 GB RAM, 32 GB eMMC), Debian 11, HDMI output |
+| **VRX** | Radxa ZERO 3 (RK3566, 1 GB RAM, 32 GB eMMC), Debian 11, HDMI output at 1080p or 720p (chosen in the menu) |
 | **VRX radios** | two RTL8812EU adapters receiving together |
 | **Controls** | VRX 5-way joystick and REC button, or a USB keyboard |
 
@@ -64,7 +64,7 @@ Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in 
 - which panels to show, plus horizon and crosshair;
 - position of each panel, at one of 8 points on the screen edge (panels at the same point
   stack one below the other);
-- **scale** of the whole OSD from 50 to 150 %;
+- **scale** of the whole OSD from 50 to 150 %, with the same proportions at 1080p and 720p;
 - **transparency** of the panel background (0, 25, 50, 75, 100 %);
 - text **colour**: white, yellow, cyan, green, orange, pink.
 
@@ -122,7 +122,8 @@ Telemetry read directly from the flight controller, detected automatically:
 ```
 SETTINGS
 ├── AIR UNIT   video, link (channel, power, pit, adaptive link, MCS, bitrate), microphone
-├── VRX        OSD (look, visible elements, positions), alarms, audio on HDMI
+├── VRX        OSD (look, visible elements, positions), alarms, audio on HDMI,
+│              HDMI resolution (1080p / 720p)
 ├── SYSTEM     models, recording, language
 └── EXIT
 ```

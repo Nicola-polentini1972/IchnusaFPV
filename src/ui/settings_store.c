@@ -100,20 +100,35 @@ static void load_text_color(ichnusa_settings_t *s, const char *v)
 }
 
 /* SCALA OSD in %: solo valori del menu (50, 60 ... 150) */
-static void load_osd_scale(ichnusa_settings_t *s, const char *v)
+/* SCALA OSD: "osd_scale_rel" è relativa allo schermo (100 % = stesse proporzioni
+ * a 720p e a 1080p). Le versioni fino alla 1.6 salvavano "osd_scale" in pixel di
+ * 1280x720, mentre il VRX esce a 1920x1080: il valore vecchio si divide per 1,5
+ * (150 % di prima = 100 % di adesso, stessa misura sullo schermo). */
+static int load_osd_pct(const char *v)
 {
     int pct = atoi(v);
     if (pct >= ICHNUSA_OSD_SCALE_MIN && pct <= ICHNUSA_OSD_SCALE_MAX && pct % ICHNUSA_OSD_SCALE_STEP == 0)
-        s->osd_scale = pct;
+        return pct;
+    return -1;
+}
+
+static int osd_pct_from_old(int old)
+{
+    int step = ICHNUSA_OSD_SCALE_STEP;
+    int pct = (old * 2 / 3 + step / 2) / step * step;
+    if (pct < ICHNUSA_OSD_SCALE_MIN) pct = ICHNUSA_OSD_SCALE_MIN;
+    if (pct > ICHNUSA_OSD_SCALE_MAX) pct = ICHNUSA_OSD_SCALE_MAX;
+    return pct;
 }
 
 /* chiave delle versioni fino alla 1.3.0: tre misure fisse, diventano una scala */
-static void load_osd_size(ichnusa_settings_t *s, const char *v)
+static int load_osd_size(const char *v)
 {
     static const char *const names[] = {"PICCOLO", "MEDIO", "GRANDE"};
     static const int pct[] = {80, 100, 130};
     for (int i = 0; i < 3; i++)
-        if (strcmp(names[i], v) == 0) s->osd_scale = pct[i];
+        if (strcmp(names[i], v) == 0) return pct[i];
+    return -1;
 }
 
 static void load_rec_start(ichnusa_settings_t *s, const char *v)
@@ -180,6 +195,7 @@ bool settings_load(ichnusa_settings_t *s, const char *path)
     if (f == NULL) return false;
 
     char line[128];
+    int osd_rel = -1, osd_old = -1;   /* SCALA OSD: chiave nuova e vecchia */
     while (fgets(line, sizeof(line), f)) {
         char *l = trim(line);
         if (*l == '\0' || *l == '#') continue;      /* riga vuota o commento */
@@ -203,8 +219,9 @@ bool settings_load(ichnusa_settings_t *s, const char *path)
         else if (load_show(s, key, val)) { /* show_... */ }
         else if (strcmp(key, "osd_transparency") == 0) load_transparency(s, val);
         else if (strcmp(key, "text_color") == 0) load_text_color(s, val);
-        else if (strcmp(key, "osd_scale") == 0) load_osd_scale(s, val);
-        else if (strcmp(key, "osd_size") == 0) load_osd_size(s, val);
+        else if (strcmp(key, "osd_scale_rel") == 0) osd_rel = load_osd_pct(val);
+        else if (strcmp(key, "osd_scale") == 0) osd_old = load_osd_pct(val);
+        else if (strcmp(key, "osd_size") == 0) osd_old = load_osd_size(val);
         else if (strcmp(key, "record") == 0) load_rec_mode(s, val);
         else if (strcmp(key, "record_start") == 0) load_rec_start(s, val);
         else if (strcmp(key, "record_bitrate") == 0) load_rec_bitrate(s, val);
@@ -241,6 +258,8 @@ bool settings_load(ichnusa_settings_t *s, const char *path)
         /* chiavi sconosciute: ignorate */
     }
     fclose(f);
+    if (osd_rel > 0) s->osd_scale = osd_rel;
+    else if (osd_old > 0) s->osd_scale = osd_pct_from_old(osd_old);
 
     /* fps oltre il limite della risoluzione (file scritto a mano): scendi al massimo */
     int max = ICHNUSA_RESOLUTIONS[s->resolution_idx].max_fps;
@@ -270,7 +289,7 @@ bool settings_save(const ichnusa_settings_t *s, const char *path)
         fprintf(f, "%s=%d\n", ICHNUSA_OSD_ELEMENT_SHOW_KEYS[e], s->show_el[e] ? 1 : 0);
     fprintf(f, "osd_transparency=%d\n", s->osd_transparency);
     fprintf(f, "text_color=%s\n", ICHNUSA_TEXT_COLORS[s->text_color_idx].name);
-    fprintf(f, "osd_scale=%d\n", s->osd_scale);
+    fprintf(f, "osd_scale_rel=%d\n", s->osd_scale);   /* relativa allo schermo, vedi load_osd_pct */
     for (int e = 0; e < OSD_EL_COUNT; e++)
         fprintf(f, "%s=%s\n", ICHNUSA_OSD_ELEMENT_KEYS[e], ICHNUSA_OSD_POS_NAMES[s->osd_pos[e]]);
     fprintf(f, "battery_warn=%d.%02d\n", s->warn_cell_cv / 100, s->warn_cell_cv % 100);
