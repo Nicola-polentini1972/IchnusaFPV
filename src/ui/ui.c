@@ -128,7 +128,7 @@ void ui_show_splash(uint32_t ms)
 #endif
 
     lv_obj_t *sub = lv_label_create(splash);
-    lv_label_set_text(sub, "VRX  -  OpenIPC");
+    lv_label_set_text(sub, "VRX  -  Ichnusa Digital System");
     lv_obj_set_style_text_font(sub, &lv_font_montserrat_20, 0);
     lv_obj_set_style_text_color(sub, lv_color_hex(0x8090A0), 0);
     lv_obj_align_to(sub, logo, LV_ALIGN_OUT_BOTTOM_MID, 0, 24);
