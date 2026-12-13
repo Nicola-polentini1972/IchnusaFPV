@@ -649,9 +649,9 @@ static void apply_osd_scale(void)
     }
     for (int i = 0; i < col_count; i++) lv_obj_set_style_pad_row(cols[i], scaled(4), 0);
     for (int b = 0; b < 2; b++)
-        for (int k = 0; k < 3; k++) lv_obj_set_style_pad_column(bar_slot[b][k], scaled(36), 0);
+        for (int k = 0; k < 3; k++) lv_obj_set_style_pad_column(bar_slot[b][k], scaled(22), 0);
     for (int i = 0; i < ICHNUSA_ANTENNAS; i++)
-        lv_obj_set_size(rssi_bar[i], scaled(bars ? 90 : 140), scaled(10));
+        lv_obj_set_size(rssi_bar[i], scaled(bars ? 60 : 140), scaled(10));
 }
 
 /* --- Posizione dei riquadri ------------------------------------------------ */
@@ -820,6 +820,10 @@ static void bar_place(int pos, int *b, int *k)
     else *k = 2;
 }
 
+#define BAR_PAD_X  scaled(16)   /* spazio tra il bordo della barra e le scritte */
+#define BAR_MARGIN scaled(40)   /* distanza delle barre dal bordo dello schermo */
+static int32_t bar_width(void) { return scr_w - 2 * BAR_MARGIN; }
+
 /* Il gruppo al centro di una barra tocca quelli ai lati? Allora si mette a
  * metà dello spazio libero tra i due (le misure cambiano con le cifre: si
  * ricontrolla a ogni aggiornamento). */
@@ -831,9 +835,10 @@ static void center_bar_slots(void)
         lv_obj_update_layout(bar[b]);
         int32_t lw = lv_obj_get_width(l), cw = lv_obj_get_width(c), rw = lv_obj_get_width(rr);
         int32_t gap = scaled(24);
-        int32_t free_x1 = OSD_MARGIN + (lw > 0 ? lw + gap : 0);
-        int32_t free_x2 = scr_w - OSD_MARGIN - (rw > 0 ? rw + gap : 0);
-        int32_t x = (scr_w - cw) / 2;                 /* al centro dello schermo */
+        int32_t w = bar_width();                      /* misure dentro la barra */
+        int32_t free_x1 = BAR_PAD_X + (lw > 0 ? lw + gap : 0);
+        int32_t free_x2 = w - BAR_PAD_X - (rw > 0 ? rw + gap : 0);
+        int32_t x = (w - cw) / 2;                     /* al centro della barra */
         if (x < free_x1 || x + cw > free_x2) x = (free_x1 + free_x2 - cw) / 2;
         lv_obj_align(c, LV_ALIGN_LEFT_MID, x, 0);
     }
@@ -875,11 +880,15 @@ static void apply_bar_positions(const bool *hidden)
                 if (!lv_obj_has_flag(lv_obj_get_child(sl, (int32_t)i), LV_OBJ_FLAG_HIDDEN)) any = true;
         }
         set_visible(bar[b], any);
-        lv_obj_set_size(bar[b], scr_w, h + 2 * pad);
-        lv_obj_align(bar[b], b == 0 ? LV_ALIGN_TOP_MID : LV_ALIGN_BOTTOM_MID, 0, 0);
-        lv_obj_align(bar_slot[b][0], LV_ALIGN_LEFT_MID, OSD_MARGIN, 0);
+        /* staccate dal bordo come i riquadri (alcuni schermi e occhiali tagliano
+         * un poco i bordi), con gli angoli arrotondati */
+        lv_obj_set_size(bar[b], bar_width(), h + 2 * pad);
+        lv_obj_set_style_radius(bar[b], scaled(10), 0);
+        lv_obj_align(bar[b], b == 0 ? LV_ALIGN_TOP_MID : LV_ALIGN_BOTTOM_MID, 0,
+                     b == 0 ? BAR_MARGIN : -BAR_MARGIN);
+        lv_obj_align(bar_slot[b][0], LV_ALIGN_LEFT_MID, BAR_PAD_X, 0);
         lv_obj_align(bar_slot[b][1], LV_ALIGN_CENTER, 0, 0);
-        lv_obj_align(bar_slot[b][2], LV_ALIGN_RIGHT_MID, -OSD_MARGIN, 0);
+        lv_obj_align(bar_slot[b][2], LV_ALIGN_RIGHT_MID, -BAR_PAD_X, 0);
     }
     center_bar_slots();
 }
