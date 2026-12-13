@@ -131,6 +131,7 @@ SETTINGS
 ```
 
 - **Language**: Italian or English (LINGUA / LANGUAGE), for menu and OSD.
+- **VRX restart** from the SYSTEM menu, with confirmation; settings are saved first.
 - Semi-transparent background: the video stays visible behind it.
 - Settings are saved automatically when the menu closes and survive power-off.
 

@@ -46,6 +46,7 @@ static const struct { const char *it, *en; } EN[] = {
     {"COLORE TESTO", "TEXT COLOR"},
     {"SCALA OSD", "OSD SCALE"},
     {"STILE OSD", "OSD STYLE"},
+    {LV_SYMBOL_REFRESH "  RIAVVIA VRX", LV_SYMBOL_REFRESH "  RESTART VRX"},
     {"RIQUADRI", "BOXES"},
     {"BARRE", "BARS"},
     {"ELEMENTI VISIBILI", "VISIBLE ELEMENTS"},

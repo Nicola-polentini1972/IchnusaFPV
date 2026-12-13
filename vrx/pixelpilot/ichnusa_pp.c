@@ -377,6 +377,21 @@ static void update_hdmi_mode(bool menu_open)
     exit(0);
 }
 
+/* --- RIAVVIA VRX dal menu ------------------------------------------------
+ * Il menu si è già chiuso e ha salvato le impostazioni: si scrive tutto
+ * sulla memoria e si riavvia (PixelPilot gira come root). */
+static void update_reboot(void)
+{
+    static bool done;
+    if (!ichnusa_reboot_request || done) return;
+    done = true;
+    printf("ichnusa: riavvio del VRX chiesto dal menu\n");
+    fflush(stdout);
+    sync();
+    if (system("systemctl reboot") != 0) done = false;   /* non riuscito: si può riprovare */
+    ichnusa_reboot_request = false;
+}
+
 static void data_timer_cb(lv_timer_t *t)
 {
     (void)t;
@@ -395,6 +410,7 @@ static void data_timer_cb(lv_timer_t *t)
     update_channel(ui_settings(), menu_is_open());
     update_audio_hdmi(ui_settings(), menu_is_open());
     update_hdmi_mode(menu_is_open());
+    update_reboot();
 }
 
 void ichnusa_pp_start(const char *config_path)

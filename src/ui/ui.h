@@ -19,6 +19,10 @@ void ui_init(const char *config_path);
  * ichnusa_pp.c (file /etc/ichnusa/hdmi-mode e riavvio di PixelPilot). */
 extern bool ichnusa_hdmi_720;
 
+/* RIAVVIA VRX (menu SISTEMA): confermato e menu chiuso (impostazioni salvate).
+ * Sul VRX ichnusa_pp.c lo vede e riavvia; nel simulatore non succede niente. */
+extern bool ichnusa_reboot_request;
+
 /* Schermata di avvio: logo grande su sfondo nero, visibile per ms millisecondi,
  * poi sfuma e mostra l'OSD. Da chiamare dopo ui_init. */
 void ui_show_splash(uint32_t ms);

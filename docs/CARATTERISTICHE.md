@@ -131,6 +131,7 @@ IMPOSTAZIONI
 ```
 
 - **Lingua**: italiano o inglese (LINGUA / LANGUAGE), per menu e OSD.
+- **Riavvio del VRX** dal menu SISTEMA, con conferma; le impostazioni si salvano prima.
 - Sfondo semitrasparente: il video resta visibile dietro.
 - Le impostazioni si salvano da sole alla chiusura del menu e restano dopo lo spegnimento.
 

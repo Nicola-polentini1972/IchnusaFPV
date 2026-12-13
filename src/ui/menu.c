@@ -326,6 +326,8 @@ enum { PAGE_MAIN, PAGE_AIR, PAGE_VRX, PAGE_SYSTEM, PAGE_VIDEO, PAGE_LINK, PAGE_O
 
 /* --- modelli: un profilo di impostazioni per ogni drone (ui/models.c) --- */
 static bool del_pending;      /* ELIMINA premuto una volta: aspetta la conferma */
+static bool reboot_pending;   /* RIAVVIA VRX premuto una volta: aspetta la conferma */
+static void menu_close(void);
 static int name_cursor;       /* RINOMINA: posizione del carattere in modifica  */
 
 /* lunghezza del nome senza gli spazi in fondo (durante RINOMINA il nome ne ha) */
@@ -358,6 +360,18 @@ static void del_change(int dir)
     models_delete_active();
     del_pending = false;
 }
+/* RIAVVIA VRX in due tempi, come ELIMINA: il secondo INVIO chiude il menu
+ * (così le impostazioni si salvano) e chiede il riavvio */
+static void reboot_change(int dir)
+{
+    if (dir <= 0) return;
+    if (!reboot_pending) { reboot_pending = true; return; }
+    reboot_pending = false;
+    ichnusa_reboot_request = true;
+    menu_close();
+}
+static void reboot_text(char *b, int n) { snprintf(b, n, "%s", T(reboot_pending ? "SICURO? INVIO" : "INVIO")); }
+
 static void del_text(char *b, int n)
 {
     if (models_count() <= 1) snprintf(b, n, "%s", T("ULTIMO MODELLO"));
@@ -418,7 +432,7 @@ static void lang_change(int dir) { ichnusa_lang = wrap(ichnusa_lang + dir, LANG_
 static void lang_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_LANG_NAMES[ichnusa_lang]); }
 
 /* voci "azione": si attivano solo con INVIO, senza frecce */
-static bool is_action_fn(void (*f)(int)) { return f == new_change || f == del_change; }
+static bool is_action_fn(void (*f)(int)) { return f == new_change || f == del_change || f == reboot_change; }
 
 /* --- pagina principale: solo le categorie --- */
 static const menu_item_t main_items[] = {
@@ -451,6 +465,7 @@ static const menu_item_t system_items[] = {
     {LV_SYMBOL_SD_CARD "  REGISTRAZIONE", NULL, NULL, NULL, PAGE_RECORD},
     /* in tutte e due le lingue: si trova anche senza capire l'italiano */
     {LV_SYMBOL_KEYBOARD "  LINGUA / LANGUAGE", lang_change, lang_text, NULL, -1},
+    {LV_SYMBOL_REFRESH "  RIAVVIA VRX",  reboot_change, reboot_text, NULL, -1},
     {"INDIETRO",                         NULL, NULL, NULL, -1},
 };
 
@@ -784,6 +799,11 @@ void menu_handle_key(uint32_t key)
     bool action = is_action_fn(it->change);
     /* la conferma di ELIMINA vale solo per il tasto subito dopo */
     if (!(key == LV_KEY_ENTER && it->change == del_change)) del_pending = false;
+    if (!(key == LV_KEY_ENTER && it->change == reboot_change)) reboot_pending = false;
+    if (key == LV_KEY_ENTER && it->change == reboot_change && reboot_pending) {
+        reboot_change(+1);   /* chiude il menu: niente da ridisegnare dopo */
+        return;
+    }
     switch (key) {
     case LV_KEY_UP:    move_selection(-1); break;
     case LV_KEY_DOWN:  move_selection(+1); break;
