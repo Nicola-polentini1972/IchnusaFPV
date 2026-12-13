@@ -200,6 +200,8 @@ static void sz_change(int dir)
     if (v >= ICHNUSA_OSD_SCALE_MIN && v <= ICHNUSA_OSD_SCALE_MAX) cfg->osd_scale = v;
 }
 static void sz_text(char *b, int n) { snprintf(b, n, "%d %%", cfg->osd_scale); }
+static void st_change(int dir) { cfg->osd_style = wrap(cfg->osd_style + dir, OSD_STYLE_COUNT); }
+static void st_text(char *b, int n) { snprintf(b, n, "%s", T(ICHNUSA_OSD_STYLE_NAMES[cfg->osd_style])); }
 
 static void rec_change(int dir) { cfg->rec_mode = wrap(cfg->rec_mode + dir, REC_MODE_COUNT); }
 static void rec_text(char *b, int n) { snprintf(b, n, "%s", T(ICHNUSA_REC_MODE_NAMES[cfg->rec_mode])); }
@@ -471,6 +473,7 @@ static const menu_item_t link_items[] = {
 };
 
 static const menu_item_t osd_items[] = {
+    {"STILE OSD",          st_change, st_text, NULL,     -1},
     {"TRASPARENZA",        tr_change, tr_text, NULL,     -1},
     {"COLORE TESTO",       tc_change, tc_text, tc_color, -1},
     {"SCALA OSD",          sz_change, sz_text, NULL,     -1},

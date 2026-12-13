@@ -140,7 +140,7 @@ IMPOSTAZIONI
 │   │                  adattivo spento), bitrate video (massimo se adattivo)
 │   └── MICROFONO      microfono unità aria (spento / con il REC), volume
 ├── VRX
-│   ├── OSD            trasparenza, colore testo, scala OSD (50 ... 150 %)
+│   ├── OSD            stile (riquadri / barre), trasparenza, colore testo, scala OSD (50 ... 150 %)
 │   │   ├── ELEMENTI VISIBILI   (due pagine: 1/2 riquadri principali, 2/2 il resto)
 │   │   └── POSIZIONE ELEMENTI
 │   ├── ALLARMI        batteria bassa (V/cella), segnale debole (LQ %), altezza massima (m)
@@ -187,6 +187,15 @@ impostazioni (canale, MCS, OSD, allarmi, registrazione...).
   (coppia di chiavi wfb-ng `gs.key` / `drone.key`) e a riconoscere il drone da solo.
 
 ![Menu MODELLI, RINOMINA e conferma di ELIMINA](docs/modelli.png)
+
+**STILE OSD** (menu OSD): **RIQUADRI**, i riquadri sparsi sul bordo dello schermo, oppure
+**BARRE**, gli stessi dati in fila dentro due barre a tutta larghezza, in alto e in basso, con il
+centro dell'immagine libero. Nelle barre ogni riquadro diventa una riga (valore grande e, accanto,
+i dati piccoli in colonna); le posizioni dicono in quale barra e in quale punto (sinistra, centro,
+destra) va ogni gruppo, e quelle a metà altezza vanno nella barra in alto. REC sta prima del tempo
+di volo, STAB dopo; il gruppo al centro, se non ci sta, si sposta nello spazio libero. Per farci
+stare tutto alcuni testi sono più corti (niente titoli SEGNALE e BATTERIA, canale senza MHz,
+potenza solo in mW, MIC solo con l'icona). Trasparenza e colore testo valgono anche per le barre.
 
 **SCALA OSD** (menu OSD) ingrandisce o rimpicciolisce tutto l'OSD insieme, dal 50 al 150 %
 a passi di 10: scritte, riquadri, barre del segnale, freccia di casa, REC, mirino, orizzonte,

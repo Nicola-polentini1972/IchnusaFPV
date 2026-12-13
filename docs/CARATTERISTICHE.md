@@ -61,11 +61,13 @@ Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti
 (SEGNALE PERSO, SEGNALE DEBOLE, BATTERIA BASSA, ALTEZZA MASSIMA, problemi della SD aria).
 
 **Personalizzabile dal menu:**
+- **stile**: riquadri sul bordo dello schermo oppure **due barre**, in alto e in basso, con il
+  centro dell'immagine libero;
 - quali riquadri mostrare, più orizzonte e mirino;
 - posizione di ogni riquadro, in uno degli 8 punti del bordo (più riquadri nello stesso punto
   si mettono uno sotto l'altro);
 - **scala** di tutto l'OSD dal 50 al 150 %, con le stesse proporzioni a 1080p e a 720p;
-- **trasparenza** dello sfondo dei riquadri (0, 25, 50, 75, 100 %);
+- **trasparenza** dello sfondo dei riquadri o delle barre (0, 25, 50, 75, 100 %);
 - **colore** delle scritte: bianco, giallo, ciano, verde, arancio, rosa.
 
 ## Allarmi

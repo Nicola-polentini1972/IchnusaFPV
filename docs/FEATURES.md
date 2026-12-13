@@ -61,11 +61,13 @@ Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in 
 (SIGNAL LOST, WEAK SIGNAL, LOW BATTERY, MAX ALTITUDE, air unit SD problems).
 
 **Customisable from the menu:**
+- **style**: panels on the screen edge or **two bars**, top and bottom, leaving the centre
+  of the picture clear;
 - which panels to show, plus horizon and crosshair;
 - position of each panel, at one of 8 points on the screen edge (panels at the same point
   stack one below the other);
 - **scale** of the whole OSD from 50 to 150 %, with the same proportions at 1080p and 720p;
-- **transparency** of the panel background (0, 25, 50, 75, 100 %);
+- **transparency** of the panel or bar background (0, 25, 50, 75, 100 %);
 - text **colour**: white, yellow, cyan, green, orange, pink.
 
 ## Alarms

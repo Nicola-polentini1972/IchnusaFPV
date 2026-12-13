@@ -219,6 +219,10 @@ bool settings_load(ichnusa_settings_t *s, const char *path)
         else if (load_show(s, key, val)) { /* show_... */ }
         else if (strcmp(key, "osd_transparency") == 0) load_transparency(s, val);
         else if (strcmp(key, "text_color") == 0) load_text_color(s, val);
+        else if (strcmp(key, "osd_style") == 0) {
+            for (int i = 0; i < OSD_STYLE_COUNT; i++)
+                if (strcmp(ICHNUSA_OSD_STYLE_NAMES[i], val) == 0) s->osd_style = i;
+        }
         else if (strcmp(key, "osd_scale_rel") == 0) osd_rel = load_osd_pct(val);
         else if (strcmp(key, "osd_scale") == 0) osd_old = load_osd_pct(val);
         else if (strcmp(key, "osd_size") == 0) osd_old = load_osd_size(val);
@@ -289,6 +293,7 @@ bool settings_save(const ichnusa_settings_t *s, const char *path)
         fprintf(f, "%s=%d\n", ICHNUSA_OSD_ELEMENT_SHOW_KEYS[e], s->show_el[e] ? 1 : 0);
     fprintf(f, "osd_transparency=%d\n", s->osd_transparency);
     fprintf(f, "text_color=%s\n", ICHNUSA_TEXT_COLORS[s->text_color_idx].name);
+    fprintf(f, "osd_style=%s\n", ICHNUSA_OSD_STYLE_NAMES[s->osd_style]);
     fprintf(f, "osd_scale_rel=%d\n", s->osd_scale);   /* relativa allo schermo, vedi load_osd_pct */
     for (int e = 0; e < OSD_EL_COUNT; e++)
         fprintf(f, "%s=%s\n", ICHNUSA_OSD_ELEMENT_KEYS[e], ICHNUSA_OSD_POS_NAMES[s->osd_pos[e]]);

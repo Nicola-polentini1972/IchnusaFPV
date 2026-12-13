@@ -38,6 +38,7 @@ typedef struct {
     int  osd_transparency; /* sfondo riquadri OSD: 0 = pieno, 100 = invisibile (passi di 25) */
     int  text_color_idx;   /* indice in ICHNUSA_TEXT_COLORS       */
     int  osd_scale;        /* SCALA OSD in %, da ICHNUSA_OSD_SCALE_MIN a _MAX a passi di _STEP */
+    int  osd_style;        /* STILE OSD: OSD_STYLE_BOXES (riquadri) o OSD_STYLE_BARS (due barre) */
     int  osd_pos[OSD_EL_COUNT]; /* posizione di ogni riquadro, indice in ICHNUSA_OSD_POS_NAMES */
     int  warn_cell_cv;     /* allarme batteria, centesimi di V per cella (350 = 3.50 V) */
     int  warn_alt_idx;     /* allarme altezza massima, indice in ICHNUSA_ALT_LIMITS */
@@ -135,6 +136,12 @@ static const ichnusa_text_color_t ICHNUSA_TEXT_COLORS[] = {
 #define ICHNUSA_OSD_SCALE_MIN  50
 #define ICHNUSA_OSD_SCALE_MAX  150
 #define ICHNUSA_OSD_SCALE_STEP 10
+
+/* STILE OSD: riquadri spostabili oppure due barre, in alto e in basso.
+ * Nelle barre le posizioni in alto (e a metà altezza) vanno nella barra in
+ * alto, quelle in basso nella barra in basso: sinistra, centro, destra. */
+enum { OSD_STYLE_BOXES, OSD_STYLE_BARS, OSD_STYLE_COUNT };
+static const char *const ICHNUSA_OSD_STYLE_NAMES[OSD_STYLE_COUNT] = {"RIQUADRI", "BARRE"};
 
 /* Registrazione video:
  *  - SD ARIA:  la camera salva il video originale sulla microSD dell'unità aria

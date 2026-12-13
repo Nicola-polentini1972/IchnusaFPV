@@ -9,6 +9,10 @@
  *   basso-sinistra : batteria
  *   basso-destra   : altitudine, velocità, distanza casa, GPS
  *
+ * STILE OSD "BARRE": gli stessi riquadri, messi in fila dentro due barre a
+ * tutta larghezza (in alto e in basso), al posto dei riquadri sparsi. Ogni
+ * riquadro diventa una riga: valore grande + colonne di dati piccoli.
+ *
  * Nota: i font integrati in LVGL contengono solo caratteri ASCII,
  * quindi nei testi a schermo niente lettere accentate.
  */
@@ -47,6 +51,20 @@ static lv_obj_t *el_panel[OSD_EL_COUNT]; /* riquadro di ogni elemento spostabile
 static lv_obj_t *panels[MAX_PANELS];   /* tutti i riquadri, per la trasparenza */
 static int panel_count;
 static int applied_transparency = -1;  /* ultimo valore applicato */
+
+/* STILE OSD a barre: due barre (in alto, in basso), ognuna con tre posti
+ * (sinistra, centro, destra) in cui si mettono in fila i riquadri */
+static lv_obj_t *osd_parent;           /* dove stanno i riquadri nello stile a riquadri */
+static lv_obj_t *bar[2];               /* 0 = in alto, 1 = in basso */
+static lv_obj_t *bar_slot[2][3];       /* sinistra, centro, destra */
+static int applied_style = -1;         /* ultimo STILE OSD applicato */
+static bool bars_mode(void) { return cfg->osd_style == OSD_STYLE_BARS; }
+
+/* colonne di dati dentro i riquadri (es. V/cella sopra ampere): nei riquadri
+ * si impilano come il resto, nelle barre stanno accanto al valore grande */
+#define MAX_COLS 8
+static lv_obj_t *cols[MAX_COLS];
+static int col_count;
 
 /* Ruolo di ogni scritta: decide quale colore riceve quando cambia COLORE TESTO */
 typedef enum {
@@ -92,6 +110,7 @@ static int32_t scaled(int32_t v)
 /* il font più vicino alla misura giusta per questa grandezza di scritta */
 static const lv_font_t *font_for(text_size_t size)
 {
+    if (bars_mode() && size == SZ_HUGE) size = SZ_BIG;   /* le barre restano basse */
     int32_t want = scaled(BASE_FONT_PX[size]);
     int best = 0;
     for (int i = 1; i < (int)(sizeof(FONTS) / sizeof(FONTS[0])); i++) {
@@ -259,6 +278,19 @@ static lv_obj_t *row_create(lv_obj_t *parent)
     return r;
 }
 
+/* Colonna senza sfondo (dati piccoli uno sopra l'altro) */
+static lv_obj_t *col_create(lv_obj_t *parent)
+{
+    lv_obj_t *c = lv_obj_create(parent);
+    lv_obj_remove_style_all(c);
+    lv_obj_set_size(c, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(c, scaled(4), 0);
+    lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    if (col_count < MAX_COLS) cols[col_count++] = c;
+    return c;
+}
+
 static lv_obj_t *line_create(lv_obj_t *parent, lv_color_t color, int32_t width)
 {
     lv_obj_t *ln = lv_line_create(parent);
@@ -288,8 +320,9 @@ static void create_link_panel(lv_obj_t *parent)
     lv_obj_t *title = link_title = label_create(link_panel, SZ_SMALL, ROLE_DIM);
     lv_label_set_text(title, T(LV_SYMBOL_WIFI "  SEGNALE"));
 
+    lv_obj_t *ant = col_create(link_panel);
     for (int i = 0; i < ICHNUSA_ANTENNAS; i++) {
-        lv_obj_t *row = row_create(link_panel);
+        lv_obj_t *row = row_create(ant);
         lv_obj_t *name = label_create(row, SZ_SMALL, ROLE_DIM);
         label_printf(name, "A%d", i + 1);
 
@@ -310,10 +343,11 @@ static void create_stats_panel(lv_obj_t *parent)
     stats_panel = panel_create(parent, OSD_EL_STATS);
 
     bitrate_lbl = label_create(stats_panel, SZ_BIG, ROLE_TEXT);
-    mcs_lbl = label_create(stats_panel, SZ_SMALL, ROLE_DIM);
-    channel_lbl = label_create(stats_panel, SZ_SMALL, ROLE_DIM);
-    pkts_lbl = label_create(stats_panel, SZ_SMALL, ROLE_DIM);
-    power_lbl = label_create(stats_panel, SZ_SMALL, ROLE_STATUS);
+    lv_obj_t *c1 = col_create(stats_panel), *c2 = col_create(stats_panel);
+    mcs_lbl = label_create(c1, SZ_SMALL, ROLE_DIM);
+    channel_lbl = label_create(c1, SZ_SMALL, ROLE_DIM);
+    pkts_lbl = label_create(c2, SZ_SMALL, ROLE_DIM);
+    power_lbl = label_create(c2, SZ_SMALL, ROLE_STATUS);
 }
 
 static void create_flight_panel(lv_obj_t *parent)
@@ -378,8 +412,9 @@ static void create_battery_panel(lv_obj_t *parent)
     lv_obj_t *title = battery_title = label_create(p, SZ_SMALL, ROLE_DIM);
     lv_label_set_text(title, T(LV_SYMBOL_BATTERY_FULL "  BATTERIA"));
     volt_lbl = label_create(p, SZ_HUGE, ROLE_TEXT);
-    cell_lbl = label_create(p, SZ_SMALL, ROLE_DIM);
-    amp_lbl = label_create(p, SZ_BODY, ROLE_TEXT);
+    lv_obj_t *c = col_create(p);
+    cell_lbl = label_create(c, SZ_SMALL, ROLE_DIM);
+    amp_lbl = label_create(c, SZ_BODY, ROLE_TEXT);
 }
 
 static void create_nav_panel(lv_obj_t *parent)
@@ -534,6 +569,22 @@ void osd_create(lv_obj_t *parent, const ichnusa_settings_t *settings)
     create_rec_panel(parent);
     create_mode_panel(parent);
     create_stab_panel(parent);
+    osd_parent = parent;
+    for (int b = 0; b < 2; b++) {
+        bar[b] = lv_obj_create(parent);
+        lv_obj_remove_style_all(bar[b]);
+        lv_obj_set_style_bg_color(bar[b], COL_PANEL, 0);
+        lv_obj_remove_flag(bar[b], LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_flag(bar[b], LV_OBJ_FLAG_HIDDEN);
+        for (int k = 0; k < 3; k++) {
+            lv_obj_t *sl = bar_slot[b][k] = lv_obj_create(bar[b]);
+            lv_obj_remove_style_all(sl);
+            lv_obj_set_size(sl, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_flex_flow(sl, LV_FLEX_FLOW_ROW);
+            lv_obj_set_flex_align(sl, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+            lv_obj_remove_flag(sl, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+        }
+    }
     apply_osd_scale();     /* misure di mirino, orizzonte e avvisi (applied_scale = -1) */
 }
 
@@ -549,8 +600,12 @@ static void apply_transparency(void)
     applied_transparency = cfg->osd_transparency;
     lv_opa_t opa = (lv_opa_t)(LV_OPA_COVER * (100 - applied_transparency) / 100);
     for (int i = 0; i < panel_count; i++) {
-        lv_obj_set_style_bg_opa(panels[i], opa, 0);
+        lv_obj_set_style_bg_opa(panels[i], bars_mode() ? LV_OPA_TRANSP : opa, 0);
         lv_obj_invalidate(panels[i]); /* ridisegna anche il contorno delle scritte */
+    }
+    for (int b = 0; b < 2; b++) {
+        lv_obj_set_style_bg_opa(bar[b], bars_mode() ? opa : LV_OPA_TRANSP, 0);
+        lv_obj_invalidate(bar[b]);
     }
 }
 
@@ -585,12 +640,18 @@ static void apply_osd_scale(void)
     apply_crosshair();
     apply_warning_box();
     lv_obj_set_style_line_width(horizon, scaled(3) < 2 ? 2 : scaled(3), 0);
+    bool bars = bars_mode();
     for (int i = 0; i < panel_count; i++) {
-        lv_obj_set_style_radius(panels[i], scaled(10), 0);
-        lv_obj_set_style_pad_all(panels[i], scaled(12), 0);
+        lv_obj_set_style_radius(panels[i], bars ? 0 : scaled(10), 0);
+        lv_obj_set_style_pad_all(panels[i], bars ? 0 : scaled(12), 0);
         lv_obj_set_style_pad_row(panels[i], scaled(4), 0);
+        lv_obj_set_style_pad_column(panels[i], scaled(12), 0);
     }
-    for (int i = 0; i < ICHNUSA_ANTENNAS; i++) lv_obj_set_size(rssi_bar[i], scaled(140), scaled(10));
+    for (int i = 0; i < col_count; i++) lv_obj_set_style_pad_row(cols[i], scaled(4), 0);
+    for (int b = 0; b < 2; b++)
+        for (int k = 0; k < 3; k++) lv_obj_set_style_pad_column(bar_slot[b][k], scaled(36), 0);
+    for (int i = 0; i < ICHNUSA_ANTENNAS; i++)
+        lv_obj_set_size(rssi_bar[i], scaled(bars ? 90 : 140), scaled(10));
 }
 
 /* --- Posizione dei riquadri ------------------------------------------------ */
@@ -611,6 +672,7 @@ typedef struct {
     int size;
     bool hidden[OSD_EL_COUNT];
     bool rec_parts[2];       /* REC e MIC cambiano la misura del loro riquadro */
+    int style;               /* STILE OSD */
 } layout_key_t;
 static layout_key_t applied_layout;
 static bool layout_valid;
@@ -714,6 +776,114 @@ static void place_stab_beside(void)
     set_visible(stab_panel, false);
 }
 
+/* allinea il contenuto di un riquadro (e delle sue colonne) verso un bordo */
+static void set_cross(lv_obj_t *panel, lv_flex_align_t cross)
+{
+    lv_obj_set_style_flex_cross_place(panel, cross, 0);
+    for (int i = 0; i < col_count; i++)
+        if (lv_obj_get_parent(cols[i]) == panel) lv_obj_set_style_flex_cross_place(cols[i], cross, 0);
+}
+
+/* STILE OSD: riquadri in colonna (sparsi sullo schermo) o in riga (dentro
+ * le barre). Si applica solo quando cambia. */
+static void apply_style(void)
+{
+    if (cfg->osd_style == applied_style) return;
+    applied_style = cfg->osd_style;
+    bool bars = bars_mode();
+    for (int i = 0; i < panel_count; i++) {
+        lv_obj_t *p = panels[i];
+        if (!bars) lv_obj_set_parent(p, osd_parent);
+        lv_obj_set_flex_flow(p, bars ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(p, LV_FLEX_ALIGN_START,
+                              bars ? LV_FLEX_ALIGN_CENTER : LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        set_cross(p, bars ? LV_FLEX_ALIGN_CENTER : LV_FLEX_ALIGN_START);
+    }
+    /* nelle barre i dati in colonna stanno allineati a sinistra */
+    if (bars)
+        for (int i = 0; i < col_count; i++) lv_obj_set_style_flex_cross_place(cols[i], LV_FLEX_ALIGN_START, 0);
+    /* nelle barre i titoli SEGNALE e BATTERIA non servono: si capisce dai valori */
+    set_visible(link_title, !bars);
+    set_visible(battery_title, !bars);
+    for (int b = 0; b < 2; b++) set_visible(bar[b], bars);
+    applied_transparency = applied_scale = -1;   /* sfondi, font e misure da rifare */
+    layout_valid = false;
+}
+
+/* in quale barra (0 in alto, 1 in basso) e in quale posto (0 sinistra,
+ * 1 centro, 2 destra) va una posizione dello stile a riquadri */
+static void bar_place(int pos, int *b, int *k)
+{
+    *b = pos >= POS_BOTTOM_LEFT;
+    if (pos == POS_TOP_LEFT || pos == POS_LEFT || pos == POS_BOTTOM_LEFT) *k = 0;
+    else if (pos == POS_TOP_MID || pos == POS_BOTTOM_MID) *k = 1;
+    else *k = 2;
+}
+
+/* Il gruppo al centro di una barra tocca quelli ai lati? Allora si mette a
+ * metà dello spazio libero tra i due (le misure cambiano con le cifre: si
+ * ricontrolla a ogni aggiornamento). */
+static void center_bar_slots(void)
+{
+    if (!bars_mode()) return;
+    for (int b = 0; b < 2; b++) {
+        lv_obj_t *l = bar_slot[b][0], *c = bar_slot[b][1], *rr = bar_slot[b][2];
+        lv_obj_update_layout(bar[b]);
+        int32_t lw = lv_obj_get_width(l), cw = lv_obj_get_width(c), rw = lv_obj_get_width(rr);
+        int32_t gap = scaled(24);
+        int32_t free_x1 = OSD_MARGIN + (lw > 0 ? lw + gap : 0);
+        int32_t free_x2 = scr_w - OSD_MARGIN - (rw > 0 ? rw + gap : 0);
+        int32_t x = (scr_w - cw) / 2;                 /* al centro dello schermo */
+        if (x < free_x1 || x + cw > free_x2) x = (free_x1 + free_x2 - cw) / 2;
+        lv_obj_align(c, LV_ALIGN_LEFT_MID, x, 0);
+    }
+}
+
+/* Mette i riquadri nelle barre, in fila nell'ordine di osd_element_t.
+ * REC sta subito prima del tempo di volo, STAB subito dopo. */
+static void apply_bar_positions(const bool *hidden)
+{
+    int idx[2][3] = {{0}};
+    for (int e = 0; e < OSD_EL_COUNT; e++) {
+        if (e == OSD_EL_REC) continue;   /* lo mette il tempo di volo */
+        int b, k;
+        bar_place(cfg->osd_pos[e], &b, &k);
+        lv_obj_t *sl = bar_slot[b][k];
+        if (e == OSD_EL_FLIGHT) {
+            lv_obj_set_parent(el_panel[OSD_EL_REC], sl);
+            lv_obj_move_to_index(el_panel[OSD_EL_REC], idx[b][k]++);
+        }
+        lv_obj_set_parent(el_panel[e], sl);
+        lv_obj_move_to_index(el_panel[e], idx[b][k]++);
+        if (e == OSD_EL_FLIGHT) {
+            lv_obj_set_parent(stab_panel, sl);
+            lv_obj_move_to_index(stab_panel, idx[b][k]++);
+            set_visible(stab_panel, !hidden[OSD_EL_FLIGHT]);
+        }
+    }
+
+    lv_obj_update_layout(osd_parent);
+    int32_t pad = scaled(8);
+    for (int b = 0; b < 2; b++) {
+        int32_t h = 0;
+        bool any = false;
+        for (int k = 0; k < 3; k++) {
+            lv_obj_t *sl = bar_slot[b][k];
+            int32_t sh = lv_obj_get_height(sl);
+            if (sh > h) h = sh;
+            for (uint32_t i = 0; i < lv_obj_get_child_count(sl); i++)
+                if (!lv_obj_has_flag(lv_obj_get_child(sl, (int32_t)i), LV_OBJ_FLAG_HIDDEN)) any = true;
+        }
+        set_visible(bar[b], any);
+        lv_obj_set_size(bar[b], scr_w, h + 2 * pad);
+        lv_obj_align(bar[b], b == 0 ? LV_ALIGN_TOP_MID : LV_ALIGN_BOTTOM_MID, 0, 0);
+        lv_obj_align(bar_slot[b][0], LV_ALIGN_LEFT_MID, OSD_MARGIN, 0);
+        lv_obj_align(bar_slot[b][1], LV_ALIGN_CENTER, 0, 0);
+        lv_obj_align(bar_slot[b][2], LV_ALIGN_RIGHT_MID, -OSD_MARGIN, 0);
+    }
+    center_bar_slots();
+}
+
 static void apply_positions(void)
 {
     layout_key_t key;
@@ -723,11 +893,13 @@ static void apply_positions(void)
         key.hidden[e] = lv_obj_has_flag(el_panel[e], LV_OBJ_FLAG_HIDDEN);
     }
     key.size = cfg->osd_scale;
+    key.style = cfg->osd_style;
     key.rec_parts[0] = !lv_obj_has_flag(rec_row, LV_OBJ_FLAG_HIDDEN);
     key.rec_parts[1] = !lv_obj_has_flag(mic_lbl, LV_OBJ_FLAG_HIDDEN);
     if (layout_valid && memcmp(&key, &applied_layout, sizeof(key)) == 0) return;
     applied_layout = key;
     layout_valid = true;
+    if (bars_mode()) { apply_bar_positions(key.hidden); return; }
 
     /* le altezze servono aggiornate (es. dopo un cambio di DIMENSIONE OSD) */
     lv_obj_update_layout(lv_obj_get_parent(el_panel[0]));
@@ -756,14 +928,14 @@ static void apply_positions(void)
         if (top) {                       /* dall'alto verso il basso */
             int32_t y = OSD_MARGIN;
             for (int i = 0; i < n; i++) {
-                lv_obj_set_style_flex_cross_place(stack[i], cross, 0);
+                set_cross(stack[i], cross);
                 lv_obj_align(stack[i], align, x, y);
                 y += lv_obj_get_height(stack[i]) + OSD_GAP;
             }
         } else if (bottom) {             /* dal basso verso l'alto, l'ultimo in fondo */
             int32_t y = -OSD_MARGIN;
             for (int i = n - 1; i >= 0; i--) {
-                lv_obj_set_style_flex_cross_place(stack[i], cross, 0);
+                set_cross(stack[i], cross);
                 lv_obj_align(stack[i], align, x, y);
                 y -= lv_obj_get_height(stack[i]) + OSD_GAP;
             }
@@ -771,7 +943,7 @@ static void apply_positions(void)
             int32_t y = -total / 2;
             for (int i = 0; i < n; i++) {
                 int32_t h = lv_obj_get_height(stack[i]);
-                lv_obj_set_style_flex_cross_place(stack[i], cross, 0);
+                set_cross(stack[i], cross);
                 lv_obj_align(stack[i], align, x, y + h / 2);
                 y += h + OSD_GAP;
             }
@@ -859,6 +1031,7 @@ static void update_rec(const ichnusa_data_t *d)
     set_visible(panel, cfg->show_el[OSD_EL_REC] && recording);
     set_visible(rec_row, recording);
     set_visible(mic_lbl, mic);
+    lv_label_set_text(mic_lbl, bars_mode() ? LV_SYMBOL_AUDIO : LV_SYMBOL_AUDIO " MIC");
     lv_obj_set_style_opa(panel, LV_OPA_COVER, 0);
     lv_obj_set_style_opa(rec_row, LV_OPA_COVER, 0);
     if (!recording) return;
@@ -867,7 +1040,7 @@ static void update_rec(const ichnusa_data_t *d)
     /* accanto al tempo volo lo spazio è poco: solo "REC" */
     int w = ichnusa_rec_where(cfg);
     bool no_sd = (w == REC_AIR || w == REC_BOTH) && air_sd_unusable(d);
-    if (rec_beside()) lv_label_set_text(rec_lbl, no_sd ? "NO SD" : "REC");
+    if (rec_beside() || bars_mode()) lv_label_set_text(rec_lbl, no_sd ? "NO SD" : "REC");
     else if (no_sd && w == REC_AIR) lv_label_set_text(rec_lbl, T("NO SD ARIA"));
     else if (no_sd) lv_label_set_text(rec_lbl, T("REC VRX  NO SD ARIA"));
     else label_printf(rec_lbl, "REC %s", T(where[w]));
@@ -911,11 +1084,18 @@ void osd_update(const ichnusa_data_t *d)
 
     label_printf(bitrate_lbl, "%.1f Mbps", d->bitrate_mbps);
     /* con il link adattivo l'MCS arriva dalla radio; fisso e' quello scelto nel menu */
-    label_printf(mcs_lbl, "MCS %u  -  %s", cfg->adaptive_link ? d->mcs : (unsigned)cfg->mcs,
-                 T(cfg->adaptive_link ? "ADATTIVO" : "FISSO"));
-    label_printf(channel_lbl, "%s%d   CH %d  -  %d MHz",
-                 ICHNUSA_RESOLUTIONS[cfg->resolution_idx].name, ICHNUSA_FPS[cfg->fps_idx],
-                 ICHNUSA_CHANNELS[cfg->channel_idx][0], ICHNUSA_CHANNELS[cfg->channel_idx][1]);
+    if (bars_mode()) label_printf(mcs_lbl, "MCS %u", cfg->adaptive_link ? d->mcs : (unsigned)cfg->mcs);
+    else label_printf(mcs_lbl, "MCS %u  -  %s", cfg->adaptive_link ? d->mcs : (unsigned)cfg->mcs,
+                      T(cfg->adaptive_link ? "ADATTIVO" : "FISSO"));
+    bool bars = bars_mode();   /* nelle barre lo spazio è poco: testi più corti */
+    if (bars)
+        label_printf(channel_lbl, "%s%d   CH %d",
+                     ICHNUSA_RESOLUTIONS[cfg->resolution_idx].name, ICHNUSA_FPS[cfg->fps_idx],
+                     ICHNUSA_CHANNELS[cfg->channel_idx][0]);
+    else
+        label_printf(channel_lbl, "%s%d   CH %d  -  %d MHz",
+                     ICHNUSA_RESOLUTIONS[cfg->resolution_idx].name, ICHNUSA_FPS[cfg->fps_idx],
+                     ICHNUSA_CHANNELS[cfg->channel_idx][0], ICHNUSA_CHANNELS[cfg->channel_idx][1]);
     label_printf(pkts_lbl, T("FEC %lu   PERSI %lu"),
                  (unsigned long)d->pkts_fec_recovered, (unsigned long)d->pkts_lost);
     lv_obj_set_style_text_color(pkts_lbl, d->pkts_lost > 0 ? COL_WARN : COL_DIM, 0);
@@ -923,10 +1103,11 @@ void osd_update(const ichnusa_data_t *d)
     bool pit;
     int mw = link_power_target_mw(cfg, d, &pit);
     (void)mw;
-    if (pit) label_printf(power_lbl, "%s", T("PIT  -  POTENZA MINIMA"));
+    if (pit) label_printf(power_lbl, "%s", bars ? "PIT" : T("PIT  -  POTENZA MINIMA"));
     else if (d->txpower_ok)   /* potenza vera che la radio sta usando adesso */
-        label_printf(power_lbl, T("POTENZA %d mW"), (int)lroundf(powf(10.0f, d->txpower_dbm / 10.0f)));
-    else label_printf(power_lbl, "%s", T("POTENZA --"));
+        label_printf(power_lbl, bars ? "%d mW" : T("POTENZA %d mW"),
+                     (int)lroundf(powf(10.0f, d->txpower_dbm / 10.0f)));
+    else label_printf(power_lbl, "%s", bars ? "-- mW" : T("POTENZA --"));
     lv_obj_set_style_text_color(power_lbl, pit ? COL_WARN : COL_DIM, 0);
 
     /* --- volo --- */
@@ -966,13 +1147,16 @@ void osd_update(const ichnusa_data_t *d)
     label_printf(gps_lbl, T(LV_SYMBOL_GPS " %u satelliti"), d->gps_sats);
     lv_obj_set_style_text_color(gps_lbl, d->gps_sats >= 6 ? COL_DIM : COL_BAD, 0);
 
+    apply_style();
     apply_transparency();
     apply_text_color();
     apply_osd_scale();
     apply_positions();
-    lv_obj_update_layout(lv_obj_get_parent(el_panel[0]));
-    place_rec_beside();
-    place_stab_beside();
+    lv_obj_update_layout(osd_parent);
+    if (!bars_mode()) {
+        place_rec_beside();
+        place_stab_beside();
+    } else center_bar_slots();
     update_horizon(d);
     update_warning(d, bat_low, too_high);
 }
