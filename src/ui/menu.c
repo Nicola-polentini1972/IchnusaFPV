@@ -214,6 +214,14 @@ static void rbr_change(int dir)
     if (v >= 0 && v < ICHNUSA_REC_BITRATE_COUNT) cfg->rec_bitrate_idx = v;
 }
 static void rbr_text(char *b, int n) { snprintf(b, n, "%d Mbps", ICHNUSA_REC_BITRATES[cfg->rec_bitrate_idx]); }
+/* DIVIDI FILE SD: mostra anche i minuti che corrispondono al bitrate scelto */
+static void rsp_change(int dir) { cfg->rec_split = wrap(cfg->rec_split + dir, REC_SPLIT_COUNT); }
+static void rsp_text(char *b, int n)
+{
+    if (cfg->rec_split == REC_SPLIT_1MIN) { snprintf(b, n, "%s", T("1 MINUTO")); return; }
+    snprintf(b, n, "%s (%d MIN)", ICHNUSA_REC_SPLIT_NAMES[cfg->rec_split],
+             ichnusa_rec_split_min(cfg->rec_split, ICHNUSA_REC_BITRATES[cfg->rec_bitrate_idx]));
+}
 /* grigio se la SD aria non registra: il valore non si usa */
 static bool rbr_color(lv_color_t *c)
 {
@@ -502,6 +510,7 @@ static const menu_item_t record_items[] = {
     {"AVVIO",           rs_change,  rs_text,      NULL,      -1},
     {"SD UNITA ARIA",   NULL,       rec_air_text, NULL,      -1},
     {"BITRATE SD ARIA", rbr_change, rbr_text,     rbr_color, -1},
+    {"DIVIDI FILE SD",  rsp_change, rsp_text,     rbr_color, -1},
     {"VRX",             NULL,       rec_vrx_text, NULL,      -1},
     {"INDIETRO",        NULL,       NULL,         NULL,      -1},
 };

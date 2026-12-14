@@ -87,6 +87,9 @@ Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti
 - **Tasto REC** del VRX: avvia o ferma la registrazione a mano in qualsiasi momento.
 - **Bitrate della SD aria**: 12, 16, 20, 25, 30, 40 Mbps. È un flusso separato da quello
   trasmesso: il link adattivo non ne abbassa la qualità.
+- **Dividi file SD**: un file nuovo ogni minuto, ogni ~1 GB o ogni ~2 GB. La camera
+  divide solo a tempo: il menu calcola i minuti dal bitrate (a 40 Mbps: 3 e 7 minuti).
+  File più corti = meno video perso se la batteria si stacca durante la registrazione.
 - **Microfono** dell'unità aria nelle registrazioni, con volume.
 - **OSD per il montaggio**: mentre si registra, il VRX salva i dati dell'OSD 10 volte al
   secondo. Sul PC `ichnusa-osd-render` li ridisegna come video **trasparente**, da mettere

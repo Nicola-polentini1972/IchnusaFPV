@@ -46,6 +46,7 @@ typedef struct {
     int  rec_mode;         /* dove registrare, vedi rec_mode_t    */
     int  rec_start;        /* quando registrare, vedi rec_start_t */
     int  rec_bitrate_idx;  /* bitrate della registrazione sulla SD aria, indice in ICHNUSA_REC_BITRATES */
+    int  rec_split;        /* DIVIDI FILE SD: ogni quanto majestic apre un file nuovo, vedi rec_split_t */
     bool adaptive_link;    /* link adattivo OpenIPC: bitrate/MCS automatici, il bitrate è un massimo */
     int  mcs;              /* MCS fisso, 0 ... ICHNUSA_MCS_MAX: usato solo con il link adattivo spento */
     int  txpower_idx;      /* potenza di uscita dell'air unit, indice in ICHNUSA_TXPOWERS_MW */
@@ -71,6 +72,20 @@ static const int ICHNUSA_BITRATES[] = {4, 8, 12, 16, 20, 25};
  * ma lascia poco processore libero: non in lista). */
 static const int ICHNUSA_REC_BITRATES[] = {12, 16, 20, 25, 30, 40};
 #define ICHNUSA_REC_BITRATE_COUNT ((int)(sizeof(ICHNUSA_REC_BITRATES) / sizeof(ICHNUSA_REC_BITRATES[0])))
+/* DIVIDI FILE SD: majestic divide i file solo a tempo (records.split, minuti
+ * interi). Il bitrate della SD è costante, quindi "1 GB" e "2 GB" diventano
+ * i minuti che a quel bitrate fanno circa quella dimensione (40 Mbps: 3 e 7 min).
+ * File più corti = meno video perso se la batteria si stacca a metà file. */
+typedef enum { REC_SPLIT_1MIN, REC_SPLIT_1GB, REC_SPLIT_2GB, REC_SPLIT_COUNT } rec_split_t;
+static const char *const ICHNUSA_REC_SPLIT_NAMES[REC_SPLIT_COUNT] = { "1 MINUTO", "1 GB", "2 GB" };
+static const char *const ICHNUSA_REC_SPLIT_KEYS[REC_SPLIT_COUNT] = { "1min", "1gb", "2gb" };
+static inline int ichnusa_rec_split_min(int split, int mbps)
+{
+    if (split == REC_SPLIT_1MIN || mbps <= 0) return 1;
+    int mb = split == REC_SPLIT_2GB ? 2000 : 1000;
+    int m = (mb * 8 + mbps * 30) / (mbps * 60);   /* MB -> minuti, arrotondato */
+    return m < 1 ? 1 : m;
+}
 /* MCS = velocità della radio: più alto = più Mbps ma serve segnale più forte.
  * Una sola antenna in trasmissione sull'air unit: da MCS 0 a MCS 7. */
 #define ICHNUSA_MCS_MAX 7

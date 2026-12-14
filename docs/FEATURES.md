@@ -87,6 +87,9 @@ Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in 
 - **VRX REC button**: starts or stops recording by hand at any time.
 - **Air SD bitrate**: 12, 16, 20, 25, 30, 40 Mbps. It is a stream separate from the transmitted
   one: the adaptive link does not lower its quality.
+- **Split SD files**: a new file every minute, every ~1 GB or every ~2 GB. The camera
+  only splits by time: the menu works out the minutes from the bitrate (at 40 Mbps: 3 and 7 minutes).
+  Shorter files = less video lost if the battery comes off while recording.
 - Air unit **microphone** in the recordings, with volume.
 - **OSD for editing**: while recording, the VRX saves the OSD data 10 times per second. On
   the PC `ichnusa-osd-render` redraws it as a **transparent** video, to put over the air SD

@@ -88,10 +88,12 @@ int main(int argc, char **argv)
     const char *shot_path = NULL;
     uint32_t shot_ms = 0;
     int open_menu = 0;
+    const char *keys = NULL;   /* --keys: tasti del menu da premere subito (U D L R E=invio B=esc) */
     const char *config_path = "ichnusa.conf";
     int splash = 1;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--menu") == 0) open_menu = 1;
+        else if (strcmp(argv[i], "--keys") == 0 && i + 1 < argc) { keys = argv[++i]; open_menu = 1; }
         else if (strcmp(argv[i], "--config") == 0 && i + 1 < argc) config_path = argv[++i];
         else if (strcmp(argv[i], "--no-config") == 0) config_path = NULL;
         else if (strcmp(argv[i], "--no-splash") == 0) splash = 0;
@@ -124,6 +126,12 @@ int main(int argc, char **argv)
     lv_timer_create(data_timer_cb, DATA_PERIOD_MS, NULL);
     data_timer_cb(NULL);
     if (open_menu) menu_open();
+    for (const char *k = keys; k && *k; k++) {
+        static const char map[] = "UDLREB";
+        static const uint32_t codes[] = {LV_KEY_UP, LV_KEY_DOWN, LV_KEY_LEFT, LV_KEY_RIGHT, LV_KEY_ENTER, LV_KEY_ESC};
+        const char *m = strchr(map, *k);
+        if (m) { menu_handle_key(codes[m - map]); lv_timer_handler(); }
+    }
 
     uint32_t start = lv_tick_get();
     while (1) {

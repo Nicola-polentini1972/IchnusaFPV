@@ -229,6 +229,10 @@ bool settings_load(ichnusa_settings_t *s, const char *path)
         else if (strcmp(key, "record") == 0) load_rec_mode(s, val);
         else if (strcmp(key, "record_start") == 0) load_rec_start(s, val);
         else if (strcmp(key, "record_bitrate") == 0) load_rec_bitrate(s, val);
+        else if (strcmp(key, "record_split") == 0) {
+            for (int i = 0; i < REC_SPLIT_COUNT; i++)
+                if (strcmp(ICHNUSA_REC_SPLIT_KEYS[i], val) == 0) s->rec_split = i;
+        }
         else if (strcmp(key, "adaptive_link") == 0) parse_bool(val, &s->adaptive_link);
         else if (strcmp(key, "txpower_mw") == 0) load_txpower(s, val);
         else if (strcmp(key, "pit_mode") == 0) parse_bool(val, &s->pit_mode);
@@ -305,6 +309,7 @@ bool settings_save(const ichnusa_settings_t *s, const char *path)
     fprintf(f, "record=%s\n", ICHNUSA_REC_MODE_KEYS[s->rec_mode]);
     fprintf(f, "record_start=%s\n", ICHNUSA_REC_START_KEYS[s->rec_start]);
     fprintf(f, "record_bitrate=%d\n", ICHNUSA_REC_BITRATES[s->rec_bitrate_idx]);
+    fprintf(f, "record_split=%s\n", ICHNUSA_REC_SPLIT_KEYS[s->rec_split]);
     fprintf(f, "adaptive_link=%d\n", s->adaptive_link ? 1 : 0);
     fprintf(f, "mcs=%d\n", s->mcs);
     fprintf(f, "txpower_mw=%d\n", ICHNUSA_TXPOWERS_MW[s->txpower_idx]);

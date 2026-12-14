@@ -149,7 +149,8 @@ IMPOSTAZIONI
 ├── SISTEMA
 │   ├── MODELLI        modello attivo, rinomina, nuovo, elimina, abbina drone (solo sul VRX)
 │   ├── REGISTRAZIONE  dove (spenta / SD unità aria / VRX / entrambi)
-│   │                  e quando (all'armo / sempre), bitrate della SD aria (12–40 Mbps)
+│   │                  e quando (all'armo / sempre), bitrate della SD aria (12–40 Mbps),
+│   │                  file divisi ogni 1 minuto / ~1 GB / ~2 GB
 │   ├── LINGUA / LANGUAGE   ITALIANO / ENGLISH (per tutti i modelli)
 │   └── RIAVVIA VRX    riavvia il VRX (secondo INVIO di conferma; le impostazioni si salvano prima)
 └── ESCI
