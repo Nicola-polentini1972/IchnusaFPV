@@ -74,6 +74,9 @@ int main(int argc, char **argv)
     if (!out_arg) snprintf(out, sizeof(out), "%s.mov", base);
 
     osd_log_reader_t r;
+    FILE *test = fopen(csv, "r");
+    if (!test) { fprintf(stderr, "file non trovato: %s\n", csv); return 1; }
+    fclose(test);
     if (!osd_log_open(&r, csv)) { fprintf(stderr, "non e' un file OSD Ichnusa: %s\n", csv); return 1; }
     const int w = r.screen_w, h = r.screen_h;
 

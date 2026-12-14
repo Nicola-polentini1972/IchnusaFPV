@@ -96,7 +96,8 @@ Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti
 - **OSD per il montaggio**: mentre si registra, il VRX salva i dati dell'OSD 10 volte al
   secondo. Sul PC `ichnusa-osd-render` li ridisegna come video **trasparente**, da mettere
   sopra il video della SD aria in DaVinci Resolve, Premiere o Final Cut. Si spegne da
-  REGISTRAZIONE → FILE OSD.
+  REGISTRAZIONE → FILE OSD. Per farlo senza comandi c'è **Ichnusa OSD**, un programma con
+  finestra e installatore per Windows ([guida](ICHNUSA-OSD.md)).
 
 ## Video sul telefono
 

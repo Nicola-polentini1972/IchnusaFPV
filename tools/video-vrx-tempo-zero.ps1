@@ -15,7 +15,8 @@
 #       .\tools\video-vrx-tempo-zero.ps1 D:\Video         video in un'altra cartella
 #
 # Serve ffmpeg: nel PATH oppure installato con  winget install Gyan.FFmpeg
-param([string]$Cartella = '.')
+#       .\tools\video-vrx-tempo-zero.ps1 D:\Video -Nome ichnusa_2026-12-14_21-43-16   solo quel video
+param([string]$Cartella = '.', [string]$Nome = '')
 
 $ErrorActionPreference = 'Stop'
 $inv = [cultureinfo]::InvariantCulture
@@ -32,7 +33,9 @@ if (-not $bin -or -not (Test-Path "$bin\ffprobe.exe")) {
     throw 'ffmpeg non trovato: installalo con  winget install Gyan.FFmpeg'
 }
 
-$video = Get-ChildItem -Path $Cartella -Filter 'ichnusa_*.mp4' | Where-Object { $_.Name -notlike '*_zero.mp4' }
+$filtro = 'ichnusa_*.mp4'
+if ($Nome) { $filtro = "$Nome.mp4" }
+$video = Get-ChildItem -Path $Cartella -Filter $filtro | Where-Object { $_.Name -notlike '*_zero.mp4' }
 if (-not $video) { Write-Host "Nessun video ichnusa_*.mp4 in $((Resolve-Path $Cartella).Path)"; exit 0 }
 
 foreach ($f in $video) {

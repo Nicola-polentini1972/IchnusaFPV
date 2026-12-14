@@ -245,6 +245,26 @@ va sulla traccia sopra il video, allineato all'inizio; con il video della SD
 aria può servire spostarlo di qualche frazione di secondo. Il `.mov` è grande
 (circa 13 MB al secondo): si può cancellare dopo il montaggio.
 
+### Ichnusa OSD: finestra per creare l'OSD
+
+Guida completa per l'uso e l'installazione: [docs/ICHNUSA-OSD.md](docs/ICHNUSA-OSD.md)
+(in inglese: [docs/ICHNUSA-OSD-EN.md](docs/ICHNUSA-OSD-EN.md)).
+
+
+Senza comandi: doppio clic su **`tools\ichnusa-osd.cmd`** (o trascinarci sopra la
+cartella dei file). Nella finestra si sceglie o si trascina la cartella con i
+file copiati dalla microSD del VRX, si spuntano le registrazioni e si preme
+**Crea OSD**: per ognuna crea il `.osd.mov`. Con "Allinea al video del VRX" prima
+rimette il video a tempo zero (vedi sotto) e crea l'OSD del file `_zero`, che va
+a tempo con quel video. Servono ffmpeg e `build\ichnusa-osd-render.exe`.
+
+**Installatore** (per un PC senza il progetto): `tools\crea-installatore-osd.cmd`
+crea `build\Ichnusa-OSD-<versione>.exe` con IExpress di Windows (serve prima
+`build\ichnusa-osd-render.exe`). L'exe installa per l'utente, senza permessi di
+amministratore, in `%LOCALAPPDATA%\Programs\Ichnusa OSD`, con icona nel menu Start
+e sul desktop; se manca ffmpeg propone di installarlo con winget. Si disinstalla
+da Impostazioni → App → Ichnusa OSD (video e `.osd.mov` restano).
+
 ### Video del VRX: tempo a zero
 
 PixelPilot scrive nei video del VRX i tempi da quando ha cominciato a ricevere,
