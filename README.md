@@ -221,8 +221,9 @@ schermo. Più riquadri nello stesso punto vengono impilati.
 
 ## OSD per la post produzione
 
-Mentre si registra (sul VRX o sulla SD dell'unità aria) il VRX salva in
-`/home/radxa/Video`, con lo stesso nome del video del VRX:
+Mentre si registra (sul VRX o sulla SD dell'unità aria) il VRX salva nella
+cartella delle sue registrazioni (`Video` sulla microSD del VRX, se c'è, altrimenti
+`/home/radxa/Video`), con lo stesso nome del video del VRX:
 
 - `ichnusa_AAAA-MM-GG_hh-mm-ss.osd.csv`: i dati dell'OSD 10 volte al secondo
   (si apre anche con un foglio di calcolo);
@@ -309,7 +310,7 @@ aria può servire spostarlo di qualche frazione di secondo. Il `.mov` è grande
 
       Sul VRX: CANALE con `/usr/local/bin/ichnusa-set-channel` (riavvia wfb-ng, 3 s dopo l'unità
       aria; senza risposta in 40 s torna indietro e rimette la voce del menu); REGISTRA SU (VRX)
-      con il DVR di PixelPilot (`--dvr-template`, SIGUSR1) in `/home/radxa/Video`; AUDIO SU HDMI
+      con il DVR di PixelPilot (`--dvr-template`, SIGUSR1) nella cartella `Video` della microSD del VRX se all'avvio c'è (exFAT/FAT32, montata in `/mnt/sd-vrx`), altrimenti in `/home/radxa/Video`; la riga VRX del menu mostra dove e lo spazio libero; AUDIO SU HDMI
       con `--audio --audio-device rockchiphdmi0` (file `/etc/ichnusa/audio-hdmi`, riavvio
       dell'interfaccia quando cambia); RISOLUZIONE HDMI con `--screen-mode 1280x720@60` (file
       `/etc/ichnusa/hdmi-mode`, `720` o `1080`; 720p solo se lo schermo collegato la offre,

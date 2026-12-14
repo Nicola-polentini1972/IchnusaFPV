@@ -10,12 +10,40 @@ systemctl start wifibroadcast@gs
 
 UI=$(cat /etc/ichnusa/ui 2>/dev/null || echo ichnusa)
 
-# Registrazioni del VRX (menu REGISTRAZIONE -> VRX): un file per volo
-DVR_DIR=/home/radxa/Video
-mkdir -p "$DVR_DIR"
+# Registrazioni del VRX (menu REGISTRAZIONE -> VRX): un file per volo.
+# Sulla microSD del VRX se c'è (exFAT o FAT32, formattata dal PC), nella
+# cartella Video; altrimenti nella memoria interna. Si guarda a ogni avvio di
+# PixelPilot: una scheda inserita dopo l'accensione vale dal riavvio successivo.
+# Il sistema è sulla eMMC (mmcblk0): la microSD è l'altro disco mmc.
+SD_MNT=/mnt/sd-vrx
+find_dvr_dir() {
+  DVR_DIR=/home/radxa/Video
+  DVR_SD=0
+  if ! grep -q " $SD_MNT " /proc/mounts; then
+    root_disk=$(lsblk -no PKNAME "$(findmnt -no SOURCE /)" 2>/dev/null)
+    for dev in /dev/mmcblk[0-9]p1 /dev/mmcblk[0-9]; do
+      [ -b "$dev" ] || continue
+      case "$dev" in /dev/"$root_disk"*) continue ;; esac
+      mkdir -p "$SD_MNT"
+      if mount -o noatime,uid=1000,gid=1000 "$dev" "$SD_MNT" 2>/dev/null ||
+         mount -o noatime "$dev" "$SD_MNT" 2>/dev/null; then
+        echo "microSD $dev montata in $SD_MNT"
+        break
+      fi
+    done
+  fi
+  if grep " $SD_MNT " /proc/mounts | grep -q " rw," && mkdir -p "$SD_MNT/Video" &&
+     touch "$SD_MNT/Video/.prova" 2>/dev/null; then
+    rm -f "$SD_MNT/Video/.prova"
+    DVR_DIR=$SD_MNT/Video
+    DVR_SD=1
+  fi
+  mkdir -p "$DVR_DIR"
+}
 
 while true; do
   if [ "$UI" = "ichnusa" ] && [ -x /usr/local/bin/pixelpilot-ichnusa ]; then
+    find_dvr_dir
     # PixelPilot disegna il video; OSD e menu sono i nostri.
     # L'OSD di PixelPilot resta attivo ma senza elementi (pixelpilot-vuoto.json).
     # Audio del microfono sull'HDMI: menu AUDIO -> AUDIO SU HDMI (file scritto dall'interfaccia)
@@ -28,7 +56,8 @@ while true; do
        cat /sys/class/drm/card*-HDMI-A-*/modes 2>/dev/null | grep -qx 1280x720; then
       SCREEN="--screen-mode 1280x720@60"
     fi
-    ICHNUSA_UI=1 ICHNUSA_DVR=1 ICHNUSA_CONF=/etc/ichnusa/ichnusa.conf \
+    ICHNUSA_UI=1 ICHNUSA_DVR=1 ICHNUSA_DVR_DIR="$DVR_DIR" ICHNUSA_DVR_SD=$DVR_SD ICHNUSA_OSD_DIR="$DVR_DIR" \
+      ICHNUSA_CONF=/etc/ichnusa/ichnusa.conf \
       /usr/local/bin/pixelpilot-ichnusa --codec auto --osd \
       --osd-config /etc/ichnusa/pixelpilot-vuoto.json \
       --dvr-template "$DVR_DIR/ichnusa_%Y-%m-%d_%H-%M-%S.mp4" $AUDIO $SCREEN

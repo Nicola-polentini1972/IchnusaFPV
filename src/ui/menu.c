@@ -42,7 +42,13 @@
 #include "ui/lang.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/statvfs.h>
+#endif
 
 #define COL_SEL lv_color_hex(0x2F7DF6)
 #define MENU_HINT LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " cambia    ESC indietro"
@@ -260,7 +266,46 @@ static void hres_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_hdmi_720 ? 
 
 /* righe informative: cosa succede con la scelta attuale */
 static void rec_air_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_rec_air(cfg) ? T("SI (OSD A PARTE)") : "NO"); }
-static void rec_vrx_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_rec_vrx(cfg) ? T("SI") : "NO"); }
+/* Registrazioni del VRX: lo script di avvio sceglie la cartella (microSD del
+ * VRX se c'è, altrimenti memoria interna) e la passa in ICHNUSA_DVR_DIR;
+ * ICHNUSA_DVR_SD=1 se è la microSD. Ritorna i MB liberi, -1 se non si sa. */
+static long long dvr_free_mb(void)
+{
+    const char *dir = getenv("ICHNUSA_DVR_DIR");
+    if (!dir || !*dir) return -1;
+#ifdef _WIN32
+    ULARGE_INTEGER avail;
+    if (!GetDiskFreeSpaceExA(dir, &avail, NULL, NULL)) return -1;
+    return (long long)(avail.QuadPart / (1024 * 1024));
+#else
+    struct statvfs v;
+    if (statvfs(dir, &v) != 0) return -1;
+    return (long long)v.f_bavail * (long long)v.f_frsize / (1024 * 1024);
+#endif
+}
+static bool dvr_on_sd(void)
+{
+    const char *s = getenv("ICHNUSA_DVR_SD");
+    return s && strcmp(s, "1") == 0;
+}
+static void rec_vrx_text(char *b, int n)
+{
+    if (!ichnusa_rec_vrx(cfg)) { snprintf(b, n, "NO"); return; }
+    const char *where = dvr_on_sd() ? T("MICROSD") : T("INTERNA");
+    long long mb = dvr_free_mb();
+    if (mb < 0) snprintf(b, n, "%s", where);
+    else if (mb < 10 * 1024) snprintf(b, n, "%s  %.1f GB %s", where, mb / 1024.0, T("LIBERI"));
+    else snprintf(b, n, "%s  %lld GB %s", where, mb / 1024, T("LIBERI"));
+}
+/* giallo sotto 1 GB libero: circa 15 minuti di registrazione del VRX */
+static bool rec_vrx_color(lv_color_t *c)
+{
+    if (!ichnusa_rec_vrx(cfg)) return false;
+    long long mb = dvr_free_mb();
+    if (mb < 0 || mb >= 1024) return false;
+    *c = lv_color_hex(0xFFC107);
+    return true;
+}
 
 /* segnale debole: SPENTO, 10 ... 90 % di qualità link (LQ) */
 static void lq_change(int dir)
@@ -511,7 +556,7 @@ static const menu_item_t record_items[] = {
     {"SD UNITA ARIA",   NULL,       rec_air_text, NULL,      -1},
     {"BITRATE SD ARIA", rbr_change, rbr_text,     rbr_color, -1},
     {"DIVIDI FILE SD",  rsp_change, rsp_text,     rbr_color, -1},
-    {"VRX",             NULL,       rec_vrx_text, NULL,      -1},
+    {"VRX",             NULL,       rec_vrx_text, rec_vrx_color, -1},
     {"INDIETRO",        NULL,       NULL,         NULL,      -1},
 };
 

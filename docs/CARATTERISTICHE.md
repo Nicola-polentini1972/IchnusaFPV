@@ -82,7 +82,9 @@ Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti
 ## Registrazione
 
 - **Dove**: sulla microSD dell'**unità aria** (qualità piena, senza disturbi radio), sul
-  **VRX** (quello che si vede, con eventuali disturbi), o **entrambi**.
+  **VRX** (quello che si vede, con eventuali disturbi), o **entrambi**. Il VRX registra
+  sulla sua **microSD** se all'accensione c'è (si toglie e si legge sul PC), altrimenti
+  nella memoria interna; il menu mostra dove e quanto spazio resta.
 - **Quando**: dall'armo al disarmo (un file per volo), oppure sempre.
 - **Tasto REC** del VRX: avvia o ferma la registrazione a mano in qualsiasi momento.
 - **Bitrate della SD aria**: 12, 16, 20, 25, 30, 40 Mbps. È un flusso separato da quello

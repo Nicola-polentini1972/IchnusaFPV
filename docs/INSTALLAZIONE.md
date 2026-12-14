@@ -430,7 +430,10 @@ Riavviare (`sudo reboot`): dopo il logo Ichnusa compaiono il video e l'OSD.
 | `echo pixelpilot \| sudo tee /etc/ichnusa/ui` | OSD originale di PixelPilot (`ichnusa` per tornare) |
 | `sudo pkill -x pixelpilot-ichn` | riavvia l'interfaccia (riparte da sola in 2 s) |
 
-Le registrazioni del VRX e i file OSD per il montaggio vanno in `/home/radxa/Video`.
+Le registrazioni del VRX e i file OSD per il montaggio vanno nella cartella `Video`
+della **microSD del VRX**, se all'accensione c'è una scheda (formattata dal PC in exFAT
+o FAT32), altrimenti in `/home/radxa/Video`. Il menu REGISTRAZIONE → VRX mostra quale
+e quanto spazio resta. Una scheda inserita a VRX acceso vale dal riavvio successivo.
 Impostazioni e modelli sono in `/etc/ichnusa/`.
 
 ### 4.8 Tasti

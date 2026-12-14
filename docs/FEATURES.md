@@ -82,7 +82,9 @@ Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in 
 ## Recording
 
 - **Where**: on the **air unit** microSD (full quality, no radio glitches), on the **VRX**
-  (what you see, including any glitches), or **both**.
+  (what you see, including any glitches), or **both**. The VRX records
+  to its own **microSD** if one is in at power-on (take it out and read it on the PC),
+  otherwise to internal memory; the menu shows where and how much space is left.
 - **When**: from arming to disarming (one file per flight), or always.
 - **VRX REC button**: starts or stops recording by hand at any time.
 - **Air SD bitrate**: 12, 16, 20, 25, 30, 40 Mbps. It is a stream separate from the transmitted

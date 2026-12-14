@@ -85,6 +85,9 @@ static const struct { const char *it, *en; } EN[] = {
 
     /* --- menu: valori --- */
     {"SI", "YES"},
+    {"MICROSD", "MICROSD"},
+    {"INTERNA", "INTERNAL"},
+    {"LIBERI", "FREE"},
     {"SPENTO", "OFF"},
     {"CON REC", "WITH REC"},
     {"CON REC (REC SPENTA)", "WITH REC (REC OFF)"},
