@@ -85,7 +85,7 @@ Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in 
   (what you see, including any glitches), or **both**.
 - **When**: from arming to disarming (one file per flight), or always.
 - **VRX REC button**: starts or stops recording by hand at any time.
-- **Air SD bitrate**: 12, 16, 20, 25, 30 Mbps. It is a stream separate from the transmitted
+- **Air SD bitrate**: 12, 16, 20, 25, 30, 40 Mbps. It is a stream separate from the transmitted
   one: the adaptive link does not lower its quality.
 - Air unit **microphone** in the recordings, with volume.
 - **OSD for editing**: while recording, the VRX saves the OSD data 10 times per second. On

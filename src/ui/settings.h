@@ -67,8 +67,9 @@ static const int ICHNUSA_CHANNELS[][2] = {
 static const int ICHNUSA_BITRATES[] = {4, 8, 12, 16, 20, 25};
 /* Registrazione sulla SD dell'unità aria: secondo flusso video (video1 di
  * majestic), separato da quello trasmesso, a bitrate fisso: non scende col
- * link adattivo. Provato pulito fino a 30 Mbps a 1080p60 (con il JPEG spento). */
-static const int ICHNUSA_REC_BITRATES[] = {12, 16, 20, 25, 30};
+ * link adattivo. Provato pulito fino a 40 Mbps a 1080p60 (con il JPEG spento; 50 regge
+ * ma lascia poco processore libero: non in lista). */
+static const int ICHNUSA_REC_BITRATES[] = {12, 16, 20, 25, 30, 40};
 #define ICHNUSA_REC_BITRATE_COUNT ((int)(sizeof(ICHNUSA_REC_BITRATES) / sizeof(ICHNUSA_REC_BITRATES[0])))
 /* MCS = velocità della radio: più alto = più Mbps ma serve segnale più forte.
  * Una sola antenna in trasmissione sull'air unit: da MCS 0 a MCS 7. */

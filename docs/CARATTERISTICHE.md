@@ -85,7 +85,7 @@ Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti
   **VRX** (quello che si vede, con eventuali disturbi), o **entrambi**.
 - **Quando**: dall'armo al disarmo (un file per volo), oppure sempre.
 - **Tasto REC** del VRX: avvia o ferma la registrazione a mano in qualsiasi momento.
-- **Bitrate della SD aria**: 12, 16, 20, 25, 30 Mbps. È un flusso separato da quello
+- **Bitrate della SD aria**: 12, 16, 20, 25, 30, 40 Mbps. È un flusso separato da quello
   trasmesso: il link adattivo non ne abbassa la qualità.
 - **Microfono** dell'unità aria nelle registrazioni, con volume.
 - **OSD per il montaggio**: mentre si registra, il VRX salva i dati dell'OSD 10 volte al

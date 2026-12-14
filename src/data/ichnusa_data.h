@@ -21,7 +21,7 @@ typedef enum {
     AIR_SD_MISSING,   /* non c'è */
     AIR_SD_READONLY,  /* in sola lettura: non si registra */
 } air_sd_t;
-#define AIR_SD_FULL_MB 500   /* sotto questo spazio libero: "SD ARIA PIENA" (~2 min a 30 Mbps) */
+#define AIR_SD_FULL_MB 500   /* sotto questo spazio libero: "SD ARIA PIENA" (~1,5 min a 40 Mbps) */
 
 typedef struct {
     /* --- link radio (da wfb-ng) --- */
