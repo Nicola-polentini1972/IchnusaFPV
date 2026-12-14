@@ -238,7 +238,7 @@ static void update_vrx_record(const ichnusa_settings_t *cfg)
 
 /* --- file OSD per la post produzione --------------------------------------
  * Mentre si registra (VRX o SD dell'unità aria) salva i dati dell'OSD accanto
- * ai video del VRX: sul PC tools/osd_render.c li ridisegna come video
+ * ai video del VRX (se FILE OSD è SI): sul PC tools/osd_render.c li ridisegna come video
  * trasparente. Cartella: ICHNUSA_OSD_DIR, altrimenti /home/radxa/Video. */
 static void update_osd_log(const ichnusa_settings_t *cfg)
 {
@@ -247,7 +247,8 @@ static void update_osd_log(const ichnusa_settings_t *cfg)
         dir = getenv("ICHNUSA_OSD_DIR");
         if (!dir || !*dir) dir = "/home/radxa/Video";
     }
-    bool rec = (ichnusa_rec_vrx(cfg) || ichnusa_rec_air(cfg)) && ichnusa_rec_active(cfg, data.armed);
+    bool rec = cfg->rec_osd_file &&            /* menu REGISTRAZIONE -> FILE OSD */
+               (ichnusa_rec_vrx(cfg) || ichnusa_rec_air(cfg)) && ichnusa_rec_active(cfg, data.armed);
     osd_log_update(cfg, &data, rec, lv_tick_get(), dir,
                    lv_display_get_horizontal_resolution(NULL),
                    lv_display_get_vertical_resolution(NULL));

@@ -39,6 +39,7 @@ static ichnusa_settings_t settings = {
     .rec_mode = REC_OFF,
     .rec_bitrate_idx = 2,      /* 20 Mbps */
     .rec_split = REC_SPLIT_1GB,
+    .rec_osd_file = true,
     .rec_start = REC_START_ARM,
     .adaptive_link = true,
     .mcs = 3,

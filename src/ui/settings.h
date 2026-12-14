@@ -47,6 +47,7 @@ typedef struct {
     int  rec_start;        /* quando registrare, vedi rec_start_t */
     int  rec_bitrate_idx;  /* bitrate della registrazione sulla SD aria, indice in ICHNUSA_REC_BITRATES */
     int  rec_split;        /* DIVIDI FILE SD: ogni quanto majestic apre un file nuovo, vedi rec_split_t */
+    bool rec_osd_file;     /* FILE OSD: mentre si registra il VRX salva .osd.csv/.osd.conf per il montaggio */
     bool adaptive_link;    /* link adattivo OpenIPC: bitrate/MCS automatici, il bitrate è un massimo */
     int  mcs;              /* MCS fisso, 0 ... ICHNUSA_MCS_MAX: usato solo con il link adattivo spento */
     int  txpower_idx;      /* potenza di uscita dell'air unit, indice in ICHNUSA_TXPOWERS_MW */

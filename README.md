@@ -148,7 +148,8 @@ IMPOSTAZIONI
 │   └── RISOLUZIONE HDMI  uscita HDMI del VRX a 1080p o 720p
 ├── REGISTRAZIONE      dove (spenta / SD unità aria / VRX / entrambi)
 │                      e quando (all'armo / sempre), bitrate della SD aria (12–40 Mbps),
-│                      file divisi ogni 1 minuto / ~1 GB / ~2 GB, dove registra il VRX
+│                      file divisi ogni 1 minuto / ~1 GB / ~2 GB, file OSD per il montaggio
+│                      sì / no, dove registra il VRX
 │                      (microSD / interna) e spazio libero
 ├── SISTEMA
 │   ├── MODELLI        modello attivo, rinomina, nuovo, elimina, abbina drone (solo sul VRX)
@@ -222,7 +223,8 @@ schermo. Più riquadri nello stesso punto vengono impilati.
 
 ## OSD per la post produzione
 
-Mentre si registra (sul VRX o sulla SD dell'unità aria) il VRX salva nella
+Mentre si registra (sul VRX o sulla SD dell'unità aria), se REGISTRAZIONE → FILE OSD
+è SI (predefinito), il VRX salva nella
 cartella delle sue registrazioni (`Video` sulla microSD del VRX, se c'è, altrimenti
 `/home/radxa/Video`), con lo stesso nome del video del VRX:
 

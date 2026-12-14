@@ -95,7 +95,8 @@ Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti
 - **Microfono** dell'unità aria nelle registrazioni, con volume.
 - **OSD per il montaggio**: mentre si registra, il VRX salva i dati dell'OSD 10 volte al
   secondo. Sul PC `ichnusa-osd-render` li ridisegna come video **trasparente**, da mettere
-  sopra il video della SD aria in DaVinci Resolve, Premiere o Final Cut.
+  sopra il video della SD aria in DaVinci Resolve, Premiere o Final Cut. Si spegne da
+  REGISTRAZIONE → FILE OSD.
 
 ## Video sul telefono
 

@@ -243,6 +243,7 @@ bool settings_load(ichnusa_settings_t *s, const char *path)
         else if (strcmp(key, "mic") == 0) parse_bool(val, &s->mic_enabled);
         else if (strcmp(key, "audio_hdmi") == 0) parse_bool(val, &s->audio_hdmi);
         else if (strcmp(key, "stabilization") == 0) parse_bool(val, &s->stabilization);
+        else if (strcmp(key, "record_osd_file") == 0) parse_bool(val, &s->rec_osd_file);
         else if (strcmp(key, "mic_volume") == 0) {
             int v = atoi(val);   /* 0 ... 100, a passi di 10 */
             if (v >= 0 && v <= 100 && v % 10 == 0 && val[0] >= '0' && val[0] <= '9') s->mic_volume = v;
@@ -310,6 +311,7 @@ bool settings_save(const ichnusa_settings_t *s, const char *path)
     fprintf(f, "record_start=%s\n", ICHNUSA_REC_START_KEYS[s->rec_start]);
     fprintf(f, "record_bitrate=%d\n", ICHNUSA_REC_BITRATES[s->rec_bitrate_idx]);
     fprintf(f, "record_split=%s\n", ICHNUSA_REC_SPLIT_KEYS[s->rec_split]);
+    fprintf(f, "record_osd_file=%d\n", s->rec_osd_file ? 1 : 0);
     fprintf(f, "adaptive_link=%d\n", s->adaptive_link ? 1 : 0);
     fprintf(f, "mcs=%d\n", s->mcs);
     fprintf(f, "txpower_mw=%d\n", ICHNUSA_TXPOWERS_MW[s->txpower_idx]);

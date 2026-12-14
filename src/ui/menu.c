@@ -228,6 +228,9 @@ static void rsp_text(char *b, int n)
     snprintf(b, n, "%s (%d MIN)", ICHNUSA_REC_SPLIT_NAMES[cfg->rec_split],
              ichnusa_rec_split_min(cfg->rec_split, ICHNUSA_REC_BITRATES[cfg->rec_bitrate_idx]));
 }
+/* FILE OSD: i dati dell'OSD accanto ai video, per rifare l'OSD nel montaggio */
+static void osdf_change(int dir) { (void)dir; cfg->rec_osd_file = !cfg->rec_osd_file; }
+static void osdf_text(char *b, int n) { snprintf(b, n, "%s", cfg->rec_osd_file ? T("SI") : "NO"); }
 /* grigio se la SD aria non registra: il valore non si usa */
 static bool rbr_color(lv_color_t *c)
 {
@@ -556,6 +559,7 @@ static const menu_item_t record_items[] = {
     {"SD UNITA ARIA",   NULL,       rec_air_text, NULL,      -1},
     {"BITRATE SD ARIA", rbr_change, rbr_text,     rbr_color, -1},
     {"DIVIDI FILE SD",  rsp_change, rsp_text,     rbr_color, -1},
+    {"FILE OSD",        osdf_change, osdf_text,   NULL,      -1},
     {"VRX",             NULL,       rec_vrx_text, rec_vrx_color, -1},
     {"INDIETRO",        NULL,       NULL,         NULL,      -1},
 };

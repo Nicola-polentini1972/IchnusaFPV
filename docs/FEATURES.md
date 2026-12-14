@@ -95,7 +95,7 @@ Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in 
 - Air unit **microphone** in the recordings, with volume.
 - **OSD for editing**: while recording, the VRX saves the OSD data 10 times per second. On
   the PC `ichnusa-osd-render` redraws it as a **transparent** video, to put over the air SD
-  video in DaVinci Resolve, Premiere or Final Cut.
+  video in DaVinci Resolve, Premiere or Final Cut. It can be turned off in RECORDING → OSD FILES.
 
 ## Video on a phone
 
