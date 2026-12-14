@@ -254,8 +254,12 @@ di montaggio mostrano minuti vuoti. `tools/video-vrx-tempo-zero.ps1` crea per og
 ffmpeg, per esempio `winget install Gyan.FFmpeg`); gli originali restano:
 
 ```powershell
-.\tools\video-vrx-tempo-zero.ps1 D:\Video
+.\tools\video-vrx-tempo-zero.cmd D:\Video
 ```
+
+Il `.cmd` evita il blocco degli script di Windows ("L'esecuzione di script è
+disabilitata"): si può anche trascinarci sopra la cartella dei video, o fare
+doppio clic e scrivere la cartella.
 
 Toglie anche i secondi di solo audio prima del primo fotogramma. Il `.osd.csv`
 parte con l'audio: se è accanto al video, lo script scrive anche
