@@ -146,11 +146,12 @@ IMPOSTAZIONI
 │   ├── ALLARMI        batteria bassa (V/cella), segnale debole (LQ %), altezza massima (m)
 │   ├── AUDIO SU HDMI  audio sull'uscita HDMI del VRX
 │   └── RISOLUZIONE HDMI  uscita HDMI del VRX a 1080p o 720p
+├── REGISTRAZIONE      dove (spenta / SD unità aria / VRX / entrambi)
+│                      e quando (all'armo / sempre), bitrate della SD aria (12–40 Mbps),
+│                      file divisi ogni 1 minuto / ~1 GB / ~2 GB, dove registra il VRX
+│                      (microSD / interna) e spazio libero
 ├── SISTEMA
 │   ├── MODELLI        modello attivo, rinomina, nuovo, elimina, abbina drone (solo sul VRX)
-│   ├── REGISTRAZIONE  dove (spenta / SD unità aria / VRX / entrambi)
-│   │                  e quando (all'armo / sempre), bitrate della SD aria (12–40 Mbps),
-│   │                  file divisi ogni 1 minuto / ~1 GB / ~2 GB
 │   ├── LINGUA / LANGUAGE   ITALIANO / ENGLISH (per tutti i modelli)
 │   └── RIAVVIA VRX    riavvia il VRX (secondo INVIO di conferma; le impostazioni si salvano prima)
 └── ESCI

@@ -491,6 +491,7 @@ static bool is_action_fn(void (*f)(int)) { return f == new_change || f == del_ch
 static const menu_item_t main_items[] = {
     {LV_SYMBOL_UPLOAD "  UNITA ARIA",    NULL, NULL, NULL, PAGE_AIR},
     {LV_SYMBOL_DOWNLOAD "  VRX",         NULL, NULL, NULL, PAGE_VRX},
+    {LV_SYMBOL_SD_CARD "  REGISTRAZIONE", NULL, NULL, NULL, PAGE_RECORD},
     {LV_SYMBOL_SETTINGS "  SISTEMA",     NULL, NULL, NULL, PAGE_SYSTEM},
     {"ESCI",                             NULL, NULL, NULL, -1},
 };
@@ -515,7 +516,6 @@ static const menu_item_t vrx_items[] = {
 /* sistema: vale per tutte e due le parti */
 static const menu_item_t system_items[] = {
     {LV_SYMBOL_LIST "  MODELLI",         NULL, models_menu_text, NULL, PAGE_MODELS},
-    {LV_SYMBOL_SD_CARD "  REGISTRAZIONE", NULL, NULL, NULL, PAGE_RECORD},
     /* in tutte e due le lingue: si trova anche senza capire l'italiano */
     {LV_SYMBOL_KEYBOARD "  LINGUA / LANGUAGE", lang_change, lang_text, NULL, -1},
     {LV_SYMBOL_REFRESH "  RIAVVIA VRX",  reboot_change, reboot_text, NULL, -1},
