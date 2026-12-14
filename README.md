@@ -242,6 +242,21 @@ va sulla traccia sopra il video, allineato all'inizio; con il video della SD
 aria può servire spostarlo di qualche frazione di secondo. Il `.mov` è grande
 (circa 13 MB al secondo): si può cancellare dopo il montaggio.
 
+### Video del VRX: tempo a zero
+
+PixelPilot scrive nei video del VRX i tempi da quando ha cominciato a ricevere,
+non da zero: un video di 30 s può dire di iniziare a 4 minuti e alcuni programmi
+di montaggio mostrano minuti vuoti. `tools/video-vrx-tempo-zero.ps1` crea per ogni
+`ichnusa_*.mp4` una copia `_zero.mp4` che parte da 0 s, senza ricodificare (serve
+ffmpeg, per esempio `winget install Gyan.FFmpeg`); gli originali restano:
+
+```powershell
+.\tools\video-vrx-tempo-zero.ps1 D:\Video
+```
+
+Toglie anche i secondi di solo audio prima del primo fotogramma. Allineamento con
+l'OSD di `ichnusa-osd-render` sui file `_zero` non ancora provato.
+
 ## Roadmap
 
 ### Fase 0 – Sicurezza e informazioni
