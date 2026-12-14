@@ -8,6 +8,8 @@
 # Per ogni video crea una copia <nome>_zero.mp4 che parte da 0 s, con video e
 # audio insieme (si toglie il pezzo di solo audio iniziale). Non ricodifica:
 # qualita' identica, pochi secondi a file. Gli originali non si toccano.
+# Se accanto al video c'e' il suo .osd.csv, scrive anche <nome>_zero.osd.csv
+# (e .osd.conf) spostato degli stessi secondi: l'OSD resta a tempo col video.
 #
 # Uso:  .\tools\video-vrx-tempo-zero.ps1                  video nella cartella attuale
 #       .\tools\video-vrx-tempo-zero.ps1 D:\Video         video in un'altra cartella
@@ -47,4 +49,31 @@ foreach ($f in $video) {
     if ($LASTEXITCODE -ne 0) { Write-Host "$($f.Name): ERRORE"; continue }
     $d = & "$bin\ffprobe.exe" -v error -show_entries format=duration -of csv=p=0 $out
     Write-Host ("{0} -> {1}  ({2:N1} s, tolti {3:N1} s di solo audio)" -f $f.Name, (Split-Path $out -Leaf), [double]::Parse($d, $inv), $ss)
+
+    # OSD per il montaggio: il .osd.csv parte con il file (t_ms 0 = inizio
+    # dell'audio). Se c'e', se ne scrive una copia _zero.osd.csv spostata degli
+    # stessi secondi tolti al video, con il suo .osd.conf: poi
+    # ichnusa-osd-render <nome>_zero.osd.csv da' un .mov da mettere all'inizio.
+    $csv = Join-Path $f.DirectoryName ($f.BaseName + '.osd.csv')
+    if (Test-Path $csv) {
+        $cut = [long][math]::Round($ss * 1000)
+        $righe = New-Object System.Collections.Generic.List[string]
+        $prima = $null                     # ultima riga prima del taglio: diventa t_ms 0
+        foreach ($r in [IO.File]::ReadAllLines($csv)) {
+            if ($r -match '^(\d+),(.*)$') {
+                $t = [long]$Matches[1] - $cut
+                if ($t -lt 0) { $prima = $Matches[2]; continue }
+                if ($null -ne $prima -and $t -gt 0) { $righe.Add("0,$prima") }
+                $prima = $null
+                $righe.Add("$t,$($Matches[2])")
+            } else {
+                $righe.Add($r)              # intestazione e commenti
+            }
+        }
+        $csvOut = Join-Path $f.DirectoryName ($f.BaseName + '_zero.osd.csv')
+        [IO.File]::WriteAllText($csvOut, (($righe -join "`n") + "`n"))   # a capo come sul VRX
+        $conf = Join-Path $f.DirectoryName ($f.BaseName + '.osd.conf')
+        if (Test-Path $conf) { Copy-Item $conf (Join-Path $f.DirectoryName ($f.BaseName + '_zero.osd.conf')) -Force }
+        Write-Host "    OSD: $(Split-Path $csvOut -Leaf)"
+    }
 }

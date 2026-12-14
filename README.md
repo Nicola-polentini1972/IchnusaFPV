@@ -254,8 +254,16 @@ ffmpeg, per esempio `winget install Gyan.FFmpeg`); gli originali restano:
 .\tools\video-vrx-tempo-zero.ps1 D:\Video
 ```
 
-Toglie anche i secondi di solo audio prima del primo fotogramma. Allineamento con
-l'OSD di `ichnusa-osd-render` sui file `_zero` non ancora provato.
+Toglie anche i secondi di solo audio prima del primo fotogramma. Il `.osd.csv`
+parte con l'audio: se è accanto al video, lo script scrive anche
+`_zero.osd.csv` (e `.osd.conf`) spostato degli stessi secondi. Per l'OSD dei
+video `_zero` si usa quello:
+
+```powershell
+./build/ichnusa-osd-render.exe D:\Video\ichnusa_2026-12-14_21-43-16_zero.osd.csv
+```
+
+Provato: video `_zero` e OSD durano uguale, 2029 fotogrammi tutti e due.
 
 ## Roadmap
 
