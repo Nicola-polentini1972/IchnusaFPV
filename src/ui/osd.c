@@ -309,6 +309,18 @@ static lv_color_t quality_color(int pct)
     return COL_BAD;
 }
 
+/* Colore della barra di un'antenna, in dBm (non in percentuale della barra:
+ * con le schede RTL8812 il video è perfetto fino a circa -70 dBm e regge fin
+ * verso -85). Verde fino a -65, giallo fino a -78, poi rosso. */
+#define RSSI_WARN (-65)
+#define RSSI_BAD  (-78)
+static lv_color_t rssi_color(int dbm)
+{
+    if (dbm >= RSSI_WARN) return COL_GOOD;
+    if (dbm >= RSSI_BAD) return COL_WARN;
+    return COL_BAD;
+}
+
 /* ------------------------------------------------------------------------- */
 /* Creazione                                                                  */
 /* ------------------------------------------------------------------------- */
@@ -1107,9 +1119,8 @@ void osd_update(const ichnusa_data_t *d)
     /* --- segnale --- */
 
     for (int i = 0; i < ICHNUSA_ANTENNAS; i++) {
-        int pct = (d->rssi_dbm[i] - RSSI_MIN) * 100 / (RSSI_MAX - RSSI_MIN);
         lv_bar_set_value(rssi_bar[i], d->rssi_dbm[i], LV_ANIM_OFF);
-        lv_obj_set_style_bg_color(rssi_bar[i], quality_color(pct), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(rssi_bar[i], rssi_color(d->rssi_dbm[i]), LV_PART_INDICATOR);
         label_printf(rssi_lbl[i], "%4d dBm", d->rssi_dbm[i]);
     }
     label_printf(lq_lbl, "LQ %u%%", d->link_quality);
