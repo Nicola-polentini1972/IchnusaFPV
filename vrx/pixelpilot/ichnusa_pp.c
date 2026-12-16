@@ -21,6 +21,7 @@
 #include "data/fc_source.h"
 #include "data/air_source.h"
 #include "ui/air_settings.h"
+#include "ui/media.h"
 #include "ui/menu.h"
 #include "ui/osd_log.h"
 
@@ -419,6 +420,7 @@ void ichnusa_pp_start(const char *config_path)
     data_source_init();
     fc_source_init();
     air_source_init();
+    media_set_air_request(air_source_files_request);   /* GESTIONE MULTIMEDIA */
 
     ui_init(config_path);
     ui_show_splash(2500);

@@ -98,6 +98,10 @@ Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti
   sopra il video della SD aria in DaVinci Resolve, Premiere o Final Cut. Si spegne da
   REGISTRAZIONE → FILE OSD. Per farlo senza comandi c'è **Ichnusa OSD**, un programma con
   finestra e installatore per Windows ([guida](ICHNUSA-OSD.md)).
+- **Gestione multimedia** dagli occhiali: elenco dei video del VRX e della SD dell'unità
+  aria (data, ora, dimensione, spazio libero), cancellazione di un video (INVIO due volte)
+  o di tutti. Il video che si sta registrando non si cancella. Sul VRX si cancellano
+  insieme video e file OSD dello stesso volo; sull'unità aria solo i video della camera.
 
 ## Video sul telefono
 

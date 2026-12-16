@@ -55,10 +55,12 @@ Serve anche:
  alink_drone ◄═══════════════════ qualità segnale ═══ alink_gs
  ichnusa-cmd ◄═══════════════════ impostazioni menu ═ Ichnusa  (tunnel 10.5.0.1 ↔ 10.5.0.10)
  ichnusa-txpower ════════════════ potenza reale ═══►  Ichnusa
+ ichnusa-files ◄═════════════════ elenco/cancella video SD ═ Ichnusa (GESTIONE MULTIMEDIA)
 ```
 
-- **Unità aria:** firmware OpenIPC wfb-ng originale. Ichnusa aggiunge solo tre piccoli script
-  (`air/`) che applicano le impostazioni del menu e mandano la potenza reale.
+- **Unità aria:** firmware OpenIPC wfb-ng originale. Ichnusa aggiunge solo quattro piccoli script
+  (`air/`) che applicano le impostazioni del menu, mandano la potenza reale ed elencano o
+  cancellano i video della SD.
 - **VRX:** wfb-ng (ricevitore), alink_gs (parte di terra del link adattivo) e PixelPilot
   (decodifica il video). L'interfaccia Ichnusa è compilata **dentro** PixelPilot.
 - **PC:** il programma `ichnusa-osd-render` trasforma i file OSD salvati dal VRX in un video
@@ -206,6 +208,7 @@ Dalla cartella del progetto sul PC:
 ```bash
 ssh root@192.168.1.7 "cat > /usr/bin/ichnusa-cmd && chmod 755 /usr/bin/ichnusa-cmd" < air/ichnusa-cmd
 ssh root@192.168.1.7 "cat > /usr/bin/ichnusa-txpower && chmod 755 /usr/bin/ichnusa-txpower" < air/ichnusa-txpower
+ssh root@192.168.1.7 "cat > /usr/bin/ichnusa-files && chmod 755 /usr/bin/ichnusa-files" < air/ichnusa-files
 ssh root@192.168.1.7 "cat > /etc/init.d/S99ichnusa-txpower && chmod 755 /etc/init.d/S99ichnusa-txpower" < air/S99ichnusa-txpower
 ```
 
@@ -218,7 +221,7 @@ Controllo e avvio:
 ssh root@192.168.1.7 "sh -n /usr/bin/ichnusa-cmd && /etc/init.d/S99ichnusa-txpower start && ps | grep 'nc -ll'"
 ```
 
-Devono comparire due righe `nc -ll -p 5610` e `nc -ll -p 5611`. Lo script all'avvio mette
+Devono comparire tre righe: `nc -ll -p 5610`, `nc -ll -p 5611` e `nc -ll -p 5612`. Lo script all'avvio mette
 anche `allow_set_power=0` in `/etc/alink.conf`: la potenza la decidono il menu e la modalità PIT,
 non il link adattivo.
 
@@ -552,7 +555,7 @@ Negli occhiali o sul monitor HDMI:
 - **VRX, all'OSD originale di PixelPilot:** `echo pixelpilot | sudo tee /etc/ichnusa/ui`.
 - **Unità aria, togliere Ichnusa:**
   ```
-  rm /etc/init.d/S99ichnusa-txpower /usr/bin/ichnusa-txpower /usr/bin/ichnusa-cmd
+  rm /etc/init.d/S99ichnusa-txpower /usr/bin/ichnusa-txpower /usr/bin/ichnusa-cmd /usr/bin/ichnusa-files
   cp /etc/wfb.yaml.prima-di-ichnusa /etc/wfb.yaml
   cp /root/wifibroadcast.prima-di-ichnusa /usr/bin/wifibroadcast
   reboot

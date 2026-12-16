@@ -2,19 +2,22 @@
 # Ichnusa FPV - collegamento con il VRX:
 #   porta TCP 5610: invia la potenza di uscita reale (ichnusa-txpower)
 #   porta TCP 5611: riceve le impostazioni del menu (ichnusa-cmd)
-# Per toglierlo: rm /etc/init.d/S99ichnusa-txpower /usr/bin/ichnusa-txpower /usr/bin/ichnusa-cmd
+#   porta TCP 5612: elenco e cancellazione dei video della SD (ichnusa-files)
+# Per toglierlo: rm /etc/init.d/S99ichnusa-txpower /usr/bin/ichnusa-txpower /usr/bin/ichnusa-cmd /usr/bin/ichnusa-files
 PIDFILE=/var/run/ichnusa-txpower.pid
 PIDFILE_CMD=/var/run/ichnusa-cmd.pid
+PIDFILE_FILES=/var/run/ichnusa-files.pid
 
 case "$1" in
     start)
-        echo "Avvio ichnusa-txpower e ichnusa-cmd"
+        echo "Avvio ichnusa-txpower, ichnusa-cmd e ichnusa-files"
         nc -ll -p 5610 -e /usr/bin/ichnusa-txpower >/dev/null 2>&1 &
         echo $! > "$PIDFILE"
         # il link adattivo non deve toccare la potenza: la decide il menu (e la pit)
         sed -i 's/^allow_set_power=1/allow_set_power=0/' /etc/alink.conf
         nc -ll -p 5611 -e /usr/bin/ichnusa-cmd >/dev/null 2>&1 &
         echo $! > "$PIDFILE_CMD"
+        [ -x /usr/bin/ichnusa-files ] && { nc -ll -p 5612 -e /usr/bin/ichnusa-files >/dev/null 2>&1 & echo $! > "$PIDFILE_FILES"; }
         # Con la registrazione SD abilitata majestic registra appena parte: in
         # pausa subito, senza aspettare il VRX (decide lui quando registrare)
         if [ "$(cli -g .records.enabled)" = true ]; then
@@ -34,7 +37,7 @@ case "$1" in
         fi
         ;;
     stop)
-        for f in "$PIDFILE" "$PIDFILE_CMD"; do
+        for f in "$PIDFILE" "$PIDFILE_CMD" "$PIDFILE_FILES"; do
             [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null
             rm -f "$f"
         done

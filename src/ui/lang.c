@@ -26,9 +26,12 @@ static const struct { const char *it, *en; } EN[] = {
     {LV_SYMBOL_SETTINGS "  POSIZIONE ELEMENTI",    LV_SYMBOL_SETTINGS "  ELEMENT POSITIONS"},
     {LV_SYMBOL_LIST "  MODELLI",                   LV_SYMBOL_LIST "  MODELS"},
     {LV_SYMBOL_EDIT "  RINOMINA MODELLO",          LV_SYMBOL_EDIT "  RENAME MODEL"},
+    {LV_SYMBOL_IMAGE "  GESTIONE MULTIMEDIA",      LV_SYMBOL_IMAGE "  MEDIA MANAGER"},
     /* suggerimenti in fondo al menu */
     {LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " cambia    ESC indietro",
      LV_SYMBOL_UP LV_SYMBOL_DOWN " select    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " change    ESC back"},
+    {LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    INVIO 2 volte cancella    ESC indietro",
+     LV_SYMBOL_UP LV_SYMBOL_DOWN " select    ENTER twice deletes    ESC back"},
 
     /* --- menu: voci --- */
     {"ESCI", "EXIT"},
@@ -99,6 +102,18 @@ static const struct { const char *it, *en; } EN[] = {
     {"ULTIMO MODELLO", "LAST MODEL"},
     {"SICURO? INVIO", "SURE? ENTER"},
     {"SOLO SUL VRX", "ONLY ON THE VRX"},
+    /* GESTIONE MULTIMEDIA */
+    {"CANCELLA TUTTI", "DELETE ALL"},
+    {"CANCELLA? INVIO", "DELETE? ENTER"},
+    {"IN REGISTRAZIONE", "RECORDING"},
+    {"SOLO OSD", "OSD ONLY"},
+    {"NESSUN VIDEO", "NO VIDEOS"},
+    {"CARICAMENTO...", "LOADING..."},
+    {"SD ASSENTE", "NO SD CARD"},
+    {"NON COLLEGATA", "NOT CONNECTED"},
+    {"UNITA ARIA NON COLLEGATA", "AIR UNIT NOT CONNECTED"},
+    {"CARTELLA NON TROVATA", "FOLDER NOT FOUND"},
+    {"%d FILE", "%d FILES"},
     {"SPAZIO", "SPACE"},
     /* REGISTRA SU / AVVIO */
     {"SPENTA", "OFF"},

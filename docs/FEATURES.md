@@ -98,6 +98,10 @@ Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in 
   video in DaVinci Resolve, Premiere or Final Cut. It can be turned off in RECORDING → OSD FILES.
   To do it without commands there is **Ichnusa OSD**, a Windows program with a window and an
   installer ([guide](ICHNUSA-OSD-EN.md)).
+- **Media manager** from the goggles: list of the videos on the VRX and on the air unit SD
+  (date, time, size, free space), delete one video (ENTER twice) or all of them. The video
+  being recorded cannot be deleted. On the VRX the video and the OSD files of the same
+  flight are deleted together; on the air unit only the camera videos.
 
 ## Video on a phone
 

@@ -21,4 +21,10 @@ void air_source_set_state(const char *line);
 /* true se l'unità aria ha risposto OK negli ultimi 3 s (riceve i comandi) */
 bool air_source_cmd_ok(void);
 
+/* Richiesta al gestore dei video dell'unità aria (air/ichnusa-files, porta
+ * 5612): manda la riga cmd e mette in out tutta la risposta (fino alla
+ * chiusura). Bloccante, fino a qualche secondo: da chiamare fuori dal thread
+ * dell'interfaccia. Ritorna i byte letti, -1 se l'unità aria non risponde. */
+int air_source_files_request(const char *cmd, char *out, int n);
+
 #endif /* ICHNUSA_AIR_SOURCE_H */

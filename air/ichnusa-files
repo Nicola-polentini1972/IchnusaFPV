@@ -1,0 +1,60 @@
+#!/bin/sh
+# Ichnusa FPV - unità aria: elenco e cancellazione dei video della SD.
+# Lanciato da nc per ogni richiesta del VRX sulla porta TCP 5612 (vedi
+# S99ichnusa-txpower), dal menu GESTIONE MULTIMEDIA. Una riga di comando,
+# poi la risposta e la connessione si chiude:
+#   LIST          ->  "F <nome> <byte> <data unix> <secondi da ultima modifica>"
+#                     per ogni video, poi "FREE <MB liberi>" e "END"
+#                     (senza SD: "NOSD" e "END")
+#   DEL <nome>    ->  "OK" oppure "ERR <motivo>"
+#   DELALL        ->  "OK <quanti>" (cancella tutti i video tranne quello in scrittura)
+# Tocca solo i video di majestic nella cartella principale della SD (00000.mp4,
+# 00001.mp4 ...): gli altri file della SD restano. Un file modificato negli
+# ultimi BUSY_S secondi è quello che majestic sta registrando: non si cancella.
+SD=/mnt/mmcblk0p1
+BUSY_S=10
+
+log() { logger -t ichnusa "$*"; }
+sd_ok() { grep " $SD " /proc/mounts | grep -q " rw,"; }
+is_video() { case "$1" in *[!0-9]*.mp4|.mp4) return 1 ;; [0-9]*.mp4) return 0 ;; esac; return 1; }
+age() { echo $(( $(date +%s) - $(stat -c %Y "$1") )); }
+
+read -t 5 cmd arg || exit 0
+cmd=$(echo "$cmd" | tr -d '\r'); arg=$(echo "$arg" | tr -d '\r')
+case "$cmd" in
+    LIST)
+        if ! grep -q " $SD " /proc/mounts; then echo NOSD; echo END; exit 0; fi
+        now=$(date +%s)
+        for f in "$SD"/*.mp4; do
+            n=${f##*/}
+            is_video "$n" && [ -f "$f" ] || continue
+            set -- $(stat -c '%s %Y' "$f")
+            echo "F $n $1 $2 $(( now - $2 ))"
+        done
+        df -k "$SD" 2>/dev/null | awk 'NR == 2 { print "FREE " int($4 / 1024); exit }'
+        echo END
+        ;;
+    DEL)
+        f="$SD/$arg"
+        if ! is_video "$arg"; then echo "ERR nome"; exit 0; fi
+        if ! sd_ok; then echo "ERR sd"; exit 0; fi
+        if [ ! -f "$f" ]; then echo "ERR manca"; exit 0; fi
+        if [ "$(age "$f")" -lt $BUSY_S ]; then echo "ERR in registrazione"; exit 0; fi
+        if rm -f "$f"; then log "menu: cancellato $arg"; echo OK; else echo "ERR rm"; fi
+        ;;
+    DELALL)
+        if ! sd_ok; then echo "ERR sd"; exit 0; fi
+        c=0
+        for f in "$SD"/*.mp4; do
+            n=${f##*/}
+            is_video "$n" && [ -f "$f" ] || continue
+            [ "$(age "$f")" -lt $BUSY_S ] && continue
+            rm -f "$f" && c=$((c + 1))
+        done
+        log "menu: cancellati $c video dalla SD"
+        echo "OK $c"
+        ;;
+    *)
+        echo "ERR comando"
+        ;;
+esac

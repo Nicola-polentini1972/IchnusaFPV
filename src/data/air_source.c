@@ -28,6 +28,7 @@
 #define AIR_TXPWR_PORT  5610
 #define HOLD_MS         15000    /* ultimo valore di potenza e SD ancora valido */
 #define AIR_CMD_PORT    5611     /* air/ichnusa-cmd: riceve le impostazioni */
+#define AIR_FILES_PORT  5612     /* air/ichnusa-files: video della SD */
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static float    txpwr_dbm;
@@ -173,6 +174,27 @@ static void *cmd_thread(void *arg)
         sleep(2);
     }
     return NULL;
+}
+
+int air_source_files_request(const char *cmd, char *out, int n)
+{
+    if (n < 1) return -1;
+    out[0] = 0;
+    int s = connect_air(AIR_FILES_PORT);
+    if (s < 0) return -1;
+    char line[160];
+    snprintf(line, sizeof(line), "%s\n", cmd);
+    if (send(s, line, strlen(line), MSG_NOSIGNAL) < 0) { close(s); return -1; }
+    int len = 0;
+    uint32_t start = now_ms();
+    while (len < n - 1 && now_ms() - start < 15000) {
+        ssize_t r = recv(s, out + len, (size_t)(n - 1 - len), 0);
+        if (r <= 0) break;                       /* finito (o 5 s di silenzio) */
+        len += (int)r;
+    }
+    out[len] = 0;
+    close(s);
+    return len > 0 ? len : -1;
 }
 
 bool air_source_cmd_ok(void)

@@ -37,10 +37,13 @@ add_library(ichnusa_ui STATIC
     src/ui/osd_log.c
     src/ui/rec_control.c
     src/ui/lang.c
+    src/ui/media.c
     src/data/fake_source.c
     src/data/fc_modes.c)
 target_include_directories(ichnusa_ui PUBLIC src)
 target_link_libraries(ichnusa_ui PUBLIC lvgl)
+find_package(Threads REQUIRED)
+target_link_libraries(ichnusa_ui PUBLIC Threads::Threads)   # media.c: richieste all'unita' aria in sottofondo
 target_compile_options(ichnusa_ui PRIVATE -Wall -Wextra)
 target_compile_definitions(ichnusa_ui PRIVATE ICHNUSA_VERSION="${PROJECT_VERSION}")
 if(NOT WIN32)

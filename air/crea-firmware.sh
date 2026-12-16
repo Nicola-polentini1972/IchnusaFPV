@@ -4,7 +4,7 @@
 #
 # Parte dal firmware OpenIPC wfb-ng di serie per la RunCam WiFiLink
 # (ssc338q_wfbng_runcam-wifilink-nor.tgz) e aggiunge nel rootfs solo:
-#   - /usr/bin/ichnusa-cmd, /usr/bin/ichnusa-txpower, /etc/init.d/S99ichnusa-txpower
+#   - /usr/bin/ichnusa-cmd, /usr/bin/ichnusa-txpower, /usr/bin/ichnusa-files, /etc/init.d/S99ichnusa-txpower
 #   - /usr/bin/wifibroadcast: mavfwd con "-a 0" (telemetria nei due sensi, byte così come sono)
 #   - /etc/wfb.yaml: router della telemetria "mavfwd"
 # Nel pacchetto ci sono sia kernel e rootfs separati (unità con la disposizione
@@ -31,7 +31,7 @@ tar xzf "$IN"
 [ -f uImage.ssc338q ] && [ -f rootfs.squashfs.ssc338q ] || { echo "nel .tgz mancano uImage.ssc338q o rootfs.squashfs.ssc338q"; exit 1; }
 md5sum -c uImage.ssc338q.md5sum rootfs.squashfs.ssc338q.md5sum
 
-for f in ichnusa-cmd ichnusa-txpower S99ichnusa-txpower; do
+for f in ichnusa-cmd ichnusa-txpower ichnusa-files S99ichnusa-txpower; do
     if grep -q "$(printf '\r')" "$AIR/$f"; then echo "$f ha la fine riga Windows (CRLF)"; exit 1; fi
 done
 
@@ -40,6 +40,7 @@ fakeroot -s fr.state sh -e -c "
     unsquashfs -q -d root rootfs.squashfs.ssc338q >/dev/null
     install -m 755 -o 0 -g 0 '$AIR/ichnusa-cmd' root/usr/bin/ichnusa-cmd
     install -m 755 -o 0 -g 0 '$AIR/ichnusa-txpower' root/usr/bin/ichnusa-txpower
+    install -m 755 -o 0 -g 0 '$AIR/ichnusa-files' root/usr/bin/ichnusa-files
     install -m 755 -o 0 -g 0 '$AIR/S99ichnusa-txpower' root/etc/init.d/S99ichnusa-txpower
     sed -i 's/ -a 15 -t / -a 0 -t /' root/usr/bin/wifibroadcast
     sed -i 's/^  router: msposd\$/  router: mavfwd/' root/etc/wfb.yaml

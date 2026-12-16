@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Menu impostazioni, pensato per pochi tasti fisici (come sul VRX):
  *   SU / GIU          scegli la voce
  *   SINISTRA / DESTRA cambia il valore
@@ -19,9 +19,11 @@
  *                      ELEMENTI VISIBILI, POSIZIONE ELEMENTI
  *       ALLARMI        batteria, segnale, altezza
  *       AUDIO SU HDMI
+ *     REGISTRAZIONE  SD unità aria / VRX / entrambi, avvio, bitrate, file
+ *     GESTIONE MULTIMEDIA  registrazioni del VRX e video della SD dell'unità
+ *                    aria: elenco (scorre con SU/GIU), INVIO due volte cancella
  *     SISTEMA        vale per tutte e due le parti
  *       MODELLI        un profilo per drone: scegli, rinomina, nuovo, elimina
- *       REGISTRAZIONE  SD unità aria / VRX / entrambi, avvio, bitrate della SD aria
  *       LINGUA / LANGUAGE
  *
  * Tipi di voce:
@@ -40,10 +42,12 @@
 
 #include "ui/models.h"
 #include "ui/lang.h"
+#include "ui/media.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -52,6 +56,7 @@
 
 #define COL_SEL lv_color_hex(0x2F7DF6)
 #define MENU_HINT LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " cambia    ESC indietro"
+#define FILES_HINT LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    INVIO 2 volte cancella    ESC indietro"
 
 typedef struct {
     const char *name;
@@ -378,7 +383,7 @@ SHOW_FUNCS(OSD_EL_REC)
 SHOW_FUNCS(OSD_EL_MODE)
 
 enum { PAGE_MAIN, PAGE_AIR, PAGE_VRX, PAGE_SYSTEM, PAGE_VIDEO, PAGE_LINK, PAGE_OSD, PAGE_VISIBLE, PAGE_VISIBLE2, PAGE_POSITIONS, PAGE_ALARMS, PAGE_RECORD, PAGE_AUDIO,
-       PAGE_MODELS, PAGE_RENAME };
+       PAGE_MODELS, PAGE_RENAME, PAGE_MEDIA, PAGE_FILES_VRX, PAGE_FILES_AIR };
 
 /* --- modelli: un profilo di impostazioni per ogni drone (ui/models.c) --- */
 static bool del_pending;      /* ELIMINA premuto una volta: aspetta la conferma */
@@ -487,14 +492,197 @@ static void letter_text(char *b, int n)
 static void lang_change(int dir) { ichnusa_lang = wrap(ichnusa_lang + dir, LANG_COUNT); }
 static void lang_text(char *b, int n) { snprintf(b, n, "%s", ICHNUSA_LANG_NAMES[ichnusa_lang]); }
 
+
+/* --- GESTIONE MULTIMEDIA (ui/media.c) ----------------------------------------
+ * Le pagine dei file hanno voci che cambiano: FILE_ROWS righe per i file
+ * (scorrono con SU/GIU), poi CANCELLA TUTTI e INDIETRO. Senza file una riga
+ * di stato (CARICAMENTO, NESSUN VIDEO ...) e INDIETRO. */
+#define FILE_ROWS 7
+static int file_top;                          /* primo file mostrato */
+static int file_total;                        /* file nell'elenco (copia) */
+static int file_shown;                        /* righe di file mostrate */
+static media_file_t file_cache[FILE_ROWS];    /* file delle righe mostrate */
+static char slot_name[FILE_ROWS][40];
+static char file_pending[48];                 /* INVIO premuto una volta su questo file */
+static bool delall_pending;
+static char status_name[40];
+static unsigned seen_version[MEDIA_SRC_COUNT];
+
+static bool is_file_page(void) { return page == PAGE_FILES_VRX || page == PAGE_FILES_AIR; }
+static media_src_t file_src(void) { return page == PAGE_FILES_AIR ? MEDIA_AIR : MEDIA_VRX; }
+
+static void fmt_size(char *b, int n, long long bytes)
+{
+    long long mb = bytes / (1024 * 1024);
+    if (bytes < 1024 * 1024) snprintf(b, n, "%lld KB", bytes / 1024);
+    else if (mb < 1024) snprintf(b, n, "%lld MB", mb);
+    else if (mb < 10 * 1024) snprintf(b, n, "%.1f GB", mb / 1024.0);
+    else snprintf(b, n, "%lld GB", mb / 1024);
+}
+
+/* nome da mostrare: VRX "14/12/26  21:43" (dal nome del file), unità aria
+ * "00021   14/12 22:12" (numero del file e ora di fine) */
+static void file_label(char *b, int n, media_src_t src, const media_file_t *f)
+{
+    int y, mo, d, h, mi, se;
+    if (src == MEDIA_VRX &&
+        sscanf(f->name, "ichnusa_%d-%d-%d_%d-%d-%d", &y, &mo, &d, &h, &mi, &se) == 6) {
+        snprintf(b, n, "%02d/%02d/%02d  %02d:%02d:%02d", d, mo, y % 100, h, mi, se);
+        return;
+    }
+    char num[16];
+    snprintf(num, sizeof(num), "%.*s", (int)(strcspn(f->name, ".")), f->name);
+    time_t t = (time_t)f->mtime;
+    struct tm *tm = localtime(&t);
+    if (tm) snprintf(b, n, "%s   %02d/%02d %02d:%02d", num, tm->tm_mday, tm->tm_mon + 1, tm->tm_hour, tm->tm_min);
+    else snprintf(b, n, "%.30s", f->name);
+}
+
+/* copia dall'elenco le righe da mostrare */
+static void file_sync(void)
+{
+    media_src_t src = file_src();
+    seen_version[src] = media_version(src);
+    file_total = media_count(src);
+    if (file_top > file_total - FILE_ROWS) file_top = file_total - FILE_ROWS;
+    if (file_top < 0) file_top = 0;
+    file_shown = 0;
+    for (int i = 0; i < FILE_ROWS; i++) {
+        if (!media_get(src, file_top + i, &file_cache[i])) break;
+        file_label(slot_name[i], sizeof(slot_name[i]), src, &file_cache[i]);
+        file_shown++;
+    }
+    media_state_t st = media_state(src);
+    const char *msg = st == MEDIA_LOADING || st == MEDIA_NONE ? "CARICAMENTO..."
+                    : st == MEDIA_NOSD ? "SD ASSENTE"
+                    : st == MEDIA_OFFLINE ? (src == MEDIA_AIR ? "UNITA ARIA NON COLLEGATA" : "CARTELLA NON TROVATA")
+                    : "NESSUN VIDEO";
+    snprintf(status_name, sizeof(status_name), "%.39s", T(msg));
+}
+
+static void file_slot_change(int i, int dir)
+{
+    if (dir <= 0 || i >= file_shown || file_cache[i].busy) return;
+    if (strcmp(file_pending, file_cache[i].name) != 0) {      /* primo INVIO: conferma */
+        snprintf(file_pending, sizeof(file_pending), "%s", file_cache[i].name);
+        return;
+    }
+    file_pending[0] = 0;
+    media_delete(file_src(), file_cache[i].name);
+    file_sync();
+}
+static void file_slot_text(int i, char *b, int n)
+{
+    if (i >= file_shown) { b[0] = 0; return; }
+    const media_file_t *f = &file_cache[i];
+    if (f->busy) { snprintf(b, n, "%s", T("IN REGISTRAZIONE")); return; }
+    if (strcmp(file_pending, f->name) == 0) { snprintf(b, n, "%s", T("CANCELLA? INVIO")); return; }
+    char sz[24];
+    fmt_size(sz, sizeof(sz), f->bytes);
+    if (f->video) snprintf(b, n, "%s", sz);
+    else snprintf(b, n, "%s  %s", T("SOLO OSD"), sz);
+}
+static bool file_slot_color(int i, lv_color_t *c)
+{
+    if (i >= file_shown) return false;
+    if (file_cache[i].busy) { *c = lv_color_hex(0xFFC107); return true; }
+    if (strcmp(file_pending, file_cache[i].name) == 0) { *c = lv_color_hex(0xFF5252); return true; }
+    return false;
+}
+#define FILE_SLOT(N)                                                              \
+    static void file_change_##N(int dir) { file_slot_change(N, dir); }           \
+    static void file_text_##N(char *b, int n) { file_slot_text(N, b, n); }       \
+    static bool file_color_##N(lv_color_t *c) { return file_slot_color(N, c); }
+FILE_SLOT(0)
+FILE_SLOT(1)
+FILE_SLOT(2)
+FILE_SLOT(3)
+FILE_SLOT(4)
+FILE_SLOT(5)
+FILE_SLOT(6)
+
+static void (*const file_change_fns[FILE_ROWS])(int) = {
+    file_change_0, file_change_1, file_change_2, file_change_3, file_change_4, file_change_5, file_change_6};
+static bool is_file_slot_fn(void (*f)(int))
+{
+    for (int i = 0; i < FILE_ROWS; i++)
+        if (f == file_change_fns[i]) return true;
+    return false;
+}
+
+/* CANCELLA TUTTI: in due tempi; quelli in registrazione restano */
+static void delall_change(int dir)
+{
+    if (dir <= 0) return;
+    if (!delall_pending) { delall_pending = true; return; }
+    delall_pending = false;
+    media_delete_all(file_src());
+    file_top = 0;
+    file_sync();
+}
+static void delall_text(char *b, int n) { snprintf(b, n, "%s", T(delall_pending ? "SICURO? INVIO" : "INVIO")); }
+static bool delall_color(lv_color_t *c)
+{
+    if (!delall_pending) return false;
+    *c = lv_color_hex(0xFF5252);
+    return true;
+}
+static void status_text(char *b, int n) { (void)n; b[0] = 0; }
+
+/* pagina GESTIONE MULTIMEDIA: quanti file e quanto spazio libero (corto: con
+ * anche lo spazio occupato la scritta arrivava sopra il nome "UNITA ARIA") */
+static void media_text(media_src_t src, char *b, int n)
+{
+    media_state_t st = media_state(src);
+    int c = media_count(src);
+    if (st == MEDIA_NONE || (st == MEDIA_LOADING && c == 0)) { snprintf(b, n, "..."); return; }
+    if (st == MEDIA_NOSD) { snprintf(b, n, "%s", T("SD ASSENTE")); return; }
+    if (st == MEDIA_OFFLINE && c == 0) { snprintf(b, n, "%s", T(src == MEDIA_AIR ? "NON COLLEGATA" : "CARTELLA NON TROVATA")); return; }
+    char cnt[24], sz[24];
+    snprintf(cnt, sizeof(cnt), T("%d FILE"), c);
+    long long mb = media_free_mb(src);
+    if (mb >= 0) {
+        fmt_size(sz, sizeof(sz), mb * 1024 * 1024);
+        snprintf(b, n, "%s   %s %s", cnt, sz, T("LIBERI"));
+    } else {
+        fmt_size(sz, sizeof(sz), media_total_bytes(src));
+        snprintf(b, n, "%s   %s", cnt, sz);
+    }
+}
+static void media_vrx_text(char *b, int n) { media_text(MEDIA_VRX, b, n); }
+static void media_air_text(char *b, int n) { media_text(MEDIA_AIR, b, n); }
+
+static const menu_item_t media_items[] = {
+    {LV_SYMBOL_DOWNLOAD "  VRX",         NULL, media_vrx_text, NULL, PAGE_FILES_VRX},
+    {LV_SYMBOL_UPLOAD "  UNITA ARIA",    NULL, media_air_text, NULL, PAGE_FILES_AIR},
+    {"INDIETRO",                         NULL, NULL,           NULL, -1},
+};
+
+static const menu_item_t file_slot_items[FILE_ROWS] = {
+    {slot_name[0], file_change_0, file_text_0, file_color_0, -1},
+    {slot_name[1], file_change_1, file_text_1, file_color_1, -1},
+    {slot_name[2], file_change_2, file_text_2, file_color_2, -1},
+    {slot_name[3], file_change_3, file_text_3, file_color_3, -1},
+    {slot_name[4], file_change_4, file_text_4, file_color_4, -1},
+    {slot_name[5], file_change_5, file_text_5, file_color_5, -1},
+    {slot_name[6], file_change_6, file_text_6, file_color_6, -1},
+};
+static const menu_item_t file_status_item = {status_name, NULL, status_text, NULL, -1};
+static const menu_item_t file_delall_item = {"CANCELLA TUTTI", delall_change, delall_text, delall_color, -1};
+static const menu_item_t file_back_item = {"INDIETRO", NULL, NULL, NULL, -1};
+
 /* voci "azione": si attivano solo con INVIO, senza frecce */
-static bool is_action_fn(void (*f)(int)) { return f == new_change || f == del_change || f == reboot_change; }
+static bool is_action_fn(void (*f)(int))
+{
+    return f == new_change || f == del_change || f == reboot_change || f == delall_change || is_file_slot_fn(f);
+}
 
 /* --- pagina principale: solo le categorie --- */
 static const menu_item_t main_items[] = {
     {LV_SYMBOL_UPLOAD "  UNITA ARIA",    NULL, NULL, NULL, PAGE_AIR},
     {LV_SYMBOL_DOWNLOAD "  VRX",         NULL, NULL, NULL, PAGE_VRX},
     {LV_SYMBOL_SD_CARD "  REGISTRAZIONE", NULL, NULL, NULL, PAGE_RECORD},
+    {LV_SYMBOL_IMAGE "  GESTIONE MULTIMEDIA", NULL, NULL, NULL, PAGE_MEDIA},
     {LV_SYMBOL_SETTINGS "  SISTEMA",     NULL, NULL, NULL, PAGE_SYSTEM},
     {"ESCI",                             NULL, NULL, NULL, -1},
 };
@@ -642,6 +830,10 @@ static const menu_page_t pages[] = {
     [PAGE_POSITIONS] = {LV_SYMBOL_SETTINGS "  POSIZIONE ELEMENTI", position_items, COUNT_OF(position_items)},
     [PAGE_MODELS]    = {LV_SYMBOL_LIST "  MODELLI",                models_items,   COUNT_OF(models_items)},
     [PAGE_RENAME]    = {LV_SYMBOL_EDIT "  RINOMINA MODELLO",       rename_items,   COUNT_OF(rename_items)},
+    [PAGE_MEDIA]     = {LV_SYMBOL_IMAGE "  GESTIONE MULTIMEDIA",   media_items,    COUNT_OF(media_items)},
+    /* voci fatte al volo (file_item): count = righe massime */
+    [PAGE_FILES_VRX] = {LV_SYMBOL_DOWNLOAD "  VRX",                NULL,           FILE_ROWS + 2},
+    [PAGE_FILES_AIR] = {LV_SYMBOL_UPLOAD "  UNITA ARIA",           NULL,           FILE_ROWS + 2},
 };
 
 /* righe da creare: quante ne ha la pagina più lunga */
@@ -653,9 +845,19 @@ static int max_rows(void)
     return m;
 }
 
+/* voci della pagina: fisse, o fatte al volo nelle pagine dei file */
+static int page_count(void)
+{
+    if (!is_file_page()) return pages[page].count;
+    return file_shown > 0 ? file_shown + 2 : 2;
+}
+
 static const menu_item_t *item(int i)
 {
-    return &pages[page].items[i];
+    if (!is_file_page()) return &pages[page].items[i];
+    if (file_shown == 0) return i == 0 ? &file_status_item : &file_back_item;
+    if (i < file_shown) return &file_slot_items[i];
+    return i == file_shown ? &file_delall_item : &file_back_item;
 }
 
 static bool is_readonly(int i)
@@ -669,7 +871,7 @@ static bool is_readonly(int i)
 static void move_selection(int dir)
 {
     do {
-        selected = wrap(selected + dir, pages[page].count);
+        selected = wrap(selected + dir, page_count());
     } while (is_readonly(selected));
 }
 
@@ -678,15 +880,28 @@ static void move_selection(int dir)
 /* scrive titolo e nomi della pagina corrente, nasconde le righe in più */
 static void show_page(void)
 {
-    lv_label_set_text(title_lbl, T(pages[page].title));
-    lv_label_set_text(hint_lbl, T(MENU_HINT));
+    if (is_file_page()) {
+        /* titolo con la posizione nell'elenco: "VRX   1-7 / 22" */
+        file_sync();
+        char t[80];
+        if (file_shown > 0 && file_total > FILE_ROWS)
+            snprintf(t, sizeof(t), "%s   %d-%d / %d", T(pages[page].title), file_top + 1, file_top + file_shown, file_total);
+        else if (file_shown > 0)
+            snprintf(t, sizeof(t), "%s   %d", T(pages[page].title), file_total);
+        else
+            snprintf(t, sizeof(t), "%s", T(pages[page].title));
+        lv_label_set_text(title_lbl, t);
+    } else {
+        lv_label_set_text(title_lbl, T(pages[page].title));
+    }
+    lv_label_set_text(hint_lbl, T(is_file_page() ? FILES_HINT : MENU_HINT));
     /* il logo solo sulla pagina principale: nelle altre serve spazio per le voci */
     if (logo_img) {
         if (page == PAGE_MAIN) lv_obj_remove_flag(logo_img, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(logo_img, LV_OBJ_FLAG_HIDDEN);
     }
     for (int i = 0; i < max_rows(); i++) {
-        if (i >= pages[page].count) {
+        if (i >= page_count()) {
             lv_obj_add_flag(row_obj[i], LV_OBJ_FLAG_HIDDEN);
             continue;
         }
@@ -701,7 +916,7 @@ static void show_page(void)
 static void refresh(void)
 {
     char buf[48];
-    for (int i = 0; i < pages[page].count; i++) {
+    for (int i = 0; i < page_count(); i++) {
         bool sel = (i == selected);
         lv_obj_set_style_bg_opa(row_obj[i], sel ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         /* nome grigio se la voce non si puo' cambiare (per MCS dipende dal link adattivo) */
@@ -731,9 +946,30 @@ static void go_to_page(int p, int sel)
 {
     page = p;
     selected = sel;
+    if (is_file_page()) file_sync();
+    if (selected >= page_count()) selected = page_count() - 1;
     if (is_readonly(selected)) move_selection(+1);   /* mai partire da una riga di sola lettura */
     show_page();
     refresh();
+}
+
+/* elenchi dei file che arrivano dopo (unità aria): si ridisegna */
+static void media_timer_cb(lv_timer_t *t)
+{
+    (void)t;
+    if (!menu_is_open()) return;
+    if (page == PAGE_MEDIA) {
+        if (media_version(MEDIA_VRX) != seen_version[MEDIA_VRX] || media_version(MEDIA_AIR) != seen_version[MEDIA_AIR]) {
+            seen_version[MEDIA_VRX] = media_version(MEDIA_VRX);
+            seen_version[MEDIA_AIR] = media_version(MEDIA_AIR);
+            refresh();
+        }
+    } else if (is_file_page() && media_version(file_src()) != seen_version[file_src()]) {
+        show_page();
+        if (selected >= page_count()) selected = page_count() - 1;
+        if (is_readonly(selected)) move_selection(+1);
+        refresh();
+    }
 }
 
 void menu_create(lv_obj_t *parent, ichnusa_settings_t *settings)
@@ -804,6 +1040,7 @@ void menu_create(lv_obj_t *parent, ichnusa_settings_t *settings)
     lv_obj_align(ver, LV_ALIGN_RIGHT_MID, 0, 0);
 
     lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
+    lv_timer_create(media_timer_cb, 300, NULL);
 }
 
 void menu_open(void)
@@ -837,6 +1074,13 @@ static void enter_page(int p)
     stack[depth].page = page;
     stack[depth].sel = selected;
     depth++;
+    /* elenchi dei file: si rileggono a ogni ingresso */
+    if (p == PAGE_MEDIA) { media_reload(MEDIA_VRX); media_reload(MEDIA_AIR); }
+    if (p == PAGE_FILES_VRX) media_reload(MEDIA_VRX);
+    if (p == PAGE_FILES_AIR) media_reload(MEDIA_AIR);
+    file_top = 0;
+    file_pending[0] = 0;
+    delall_pending = false;
     go_to_page(p, 0);
 }
 
@@ -858,6 +1102,30 @@ void menu_handle_key(uint32_t key)
     /* la conferma di ELIMINA vale solo per il tasto subito dopo */
     if (!(key == LV_KEY_ENTER && it->change == del_change)) del_pending = false;
     if (!(key == LV_KEY_ENTER && it->change == reboot_change)) reboot_pending = false;
+    if (!(key == LV_KEY_ENTER && is_file_slot_fn(it->change))) file_pending[0] = 0;
+    if (!(key == LV_KEY_ENTER && it->change == delall_change)) delall_pending = false;
+    /* elenco dei file: SU sulla prima riga / GIU sull'ultima fanno scorrere */
+    if (is_file_page() && file_shown > 0) {
+        if (key == LV_KEY_DOWN && selected == file_shown - 1 && file_top + file_shown < file_total) {
+            file_top++;
+            show_page();
+            refresh();
+            return;
+        }
+        if (key == LV_KEY_UP && selected == 0 && file_top > 0) {
+            file_top--;
+            show_page();
+            refresh();
+            return;
+        }
+        if (key == LV_KEY_DOWN && selected == page_count() - 1 && file_top > 0) {
+            file_top = 0;                 /* da INDIETRO si torna in cima all'elenco */
+            selected = 0;
+            show_page();
+            refresh();
+            return;
+        }
+    }
     if (key == LV_KEY_ENTER && it->change == reboot_change && reboot_pending) {
         reboot_change(+1);   /* chiude il menu: niente da ridisegnare dopo */
         return;
@@ -878,6 +1146,10 @@ void menu_handle_key(uint32_t key)
     case LV_KEY_ESC:   go_back(); return;
     default:           return;
     }
-    if (it->change == lang_change) show_page();   /* nomi e titolo nella nuova lingua */
+    if (it->change == lang_change || is_file_page()) {
+        show_page();                  /* nomi e titolo nella nuova lingua / elenco cambiato */
+        if (selected >= page_count()) selected = page_count() - 1;
+        if (is_readonly(selected)) move_selection(+1);
+    }
     refresh();
 }
