@@ -137,6 +137,10 @@ void ui_show_splash(uint32_t ms)
 #ifdef ICHNUSA_HAS_LOGO
     lv_obj_t *logo = lv_image_create(splash);
     lv_image_set_src(logo, &ichnusa_logo_big);
+    /* un po' più piccolo dell'immagine (320 px): 75 %, cioè 240 px; anche
+     * l'oggetto si stringe, così scritta e barra restano attaccate al logo */
+    lv_image_set_scale(logo, LV_SCALE_NONE * 3 / 4);
+    lv_obj_set_size(logo, ichnusa_logo_big.header.w * 3 / 4, ichnusa_logo_big.header.h * 3 / 4);
     lv_obj_align(logo, LV_ALIGN_CENTER, 0, -30);
     lv_obj_fade_in(logo, 500, 0);
 #else
