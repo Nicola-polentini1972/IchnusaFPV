@@ -824,20 +824,44 @@ static void bar_place(int pos, int *b, int *k)
 #define BAR_MARGIN scaled(40)   /* distanza delle barre dal bordo dello schermo */
 static int32_t bar_width(void) { return scr_w - 2 * BAR_MARGIN; }
 
+static bool stab_wanted;     /* STAB da mostrare nelle barre (c'è il tempo volo) */
+static bool stab_no_room;    /* STAB tolto perché il centro della barra non ci stava */
+
 /* Il gruppo al centro di una barra tocca quelli ai lati? Allora si mette a
  * metà dello spazio libero tra i due (le misure cambiano con le cifre: si
- * ricontrolla a ogni aggiornamento). */
+ * ricontrolla a ogni aggiornamento). Se non ci sta proprio, invece di finire
+ * sopra LQ o sopra i dati a destra: prima si toglie STAB, poi si stringono gli
+ * spazi tra le sue scritte. */
 static void center_bar_slots(void)
 {
     if (!bars_mode()) return;
     for (int b = 0; b < 2; b++) {
         lv_obj_t *l = bar_slot[b][0], *c = bar_slot[b][1], *rr = bar_slot[b][2];
+        bool stab_here = stab_wanted && lv_obj_get_parent(stab_panel) == c;
+        lv_obj_set_style_pad_column(c, scaled(22), 0);
+        if (stab_here) set_visible(stab_panel, true);
         lv_obj_update_layout(bar[b]);
         int32_t lw = lv_obj_get_width(l), cw = lv_obj_get_width(c), rw = lv_obj_get_width(rr);
         int32_t gap = scaled(24);
         int32_t w = bar_width();                      /* misure dentro la barra */
         int32_t free_x1 = BAR_PAD_X + (lw > 0 ? lw + gap : 0);
         int32_t free_x2 = w - BAR_PAD_X - (rw > 0 ? rw + gap : 0);
+        int32_t room = free_x2 - free_x1;
+        if (stab_here) {
+            /* un margine per tornare a mostrarlo: niente STAB che appare e
+             * sparisce quando cambia una cifra */
+            stab_no_room = cw > room - (stab_no_room ? scaled(30) : 0);
+            if (stab_no_room) {
+                set_visible(stab_panel, false);
+                lv_obj_update_layout(bar[b]);
+                cw = lv_obj_get_width(c);
+            }
+        }
+        if (cw > room) {                              /* ancora troppo largo */
+            lv_obj_set_style_pad_column(c, scaled(8), 0);
+            lv_obj_update_layout(bar[b]);
+            cw = lv_obj_get_width(c);
+        }
         int32_t x = (w - cw) / 2;                     /* al centro della barra */
         if (x < free_x1 || x + cw > free_x2) x = (free_x1 + free_x2 - cw) / 2;
         lv_obj_align(c, LV_ALIGN_LEFT_MID, x, 0);
@@ -863,7 +887,8 @@ static void apply_bar_positions(const bool *hidden)
         if (e == OSD_EL_FLIGHT) {
             lv_obj_set_parent(stab_panel, sl);
             lv_obj_move_to_index(stab_panel, idx[b][k]++);
-            set_visible(stab_panel, !hidden[OSD_EL_FLIGHT]);
+            stab_wanted = !hidden[OSD_EL_FLIGHT];
+            set_visible(stab_panel, stab_wanted);
         }
     }
 
