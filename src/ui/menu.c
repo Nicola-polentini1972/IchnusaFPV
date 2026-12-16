@@ -1095,6 +1095,7 @@ void menu_create(lv_obj_t *parent, ichnusa_settings_t *settings)
     lv_obj_remove_style_all(logo_img);
     lv_obj_set_size(logo_img, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_remove_flag(logo_img, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_pad_bottom(logo_img, 14, 0);   /* spazio tra logo e IMPOSTAZIONI */
     lv_obj_t *img = lv_image_create(logo_img);
     lv_image_set_src(img, &ichnusa_logo);
     lv_obj_align(img, LV_ALIGN_CENTER, 0, 0);
