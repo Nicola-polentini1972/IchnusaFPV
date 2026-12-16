@@ -102,6 +102,11 @@ Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti
   aria (data, ora, dimensione, spazio libero), cancellazione di un video (INVIO due volte)
   o di tutti. Il video che si sta registrando non si cancella. Sul VRX si cancellano
   insieme video e file OSD dello stesso volo; sull'unità aria solo i video della camera.
+- **Player negli occhiali** per i video del VRX: RIPRODUCI dalla pagina del video, barra con
+  tempo e avanzamento, INVIO pausa, SINISTRA/DESTRA ±10 s, REC per uscire. Velocità
+  reale (la stessa decodifica del video in diretta). Con il drone armato non parte, e se
+  il drone si arma durante la riproduzione torna subito la diretta. I video dell'unità
+  aria restano sulla sua SD: si guardano sul PC.
 
 ## Video sul telefono
 

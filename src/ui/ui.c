@@ -5,6 +5,7 @@
 #include "ui/settings.h"
 #include "ui/models.h"
 #include "ui/lang.h"
+#include "ui/player.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -65,16 +66,32 @@ static void on_menu_closed(void)
  * avvia/ferma la registrazione; a menu aperto, i tasti vanno al menu. */
 static bool last_armed;   /* dall'ultimo ui_update: serve a sapere se si registra */
 
-static void key_event_cb(lv_event_t *e)
+static lv_obj_t *osd_layer;   /* tutto l'OSD: si nasconde mentre va il player */
+
+/* il player si è chiuso: torna l'OSD e il menu alla pagina del video */
+static void on_player_exit(void)
 {
-    uint32_t key = lv_event_get_key(e);
-    if (menu_is_open()) {
+    lv_obj_remove_flag(osd_layer, LV_OBJ_FLAG_HIDDEN);
+    menu_resume();
+}
+
+void ui_handle_key(uint32_t key)
+{
+    if (player_active()) {
+        player_handle_key(key);
+    } else if (menu_is_open()) {
         menu_handle_key(key);
+        if (player_active()) lv_obj_add_flag(osd_layer, LV_OBJ_FLAG_HIDDEN);   /* RIPRODUCI */
     } else if (key == LV_KEY_ENTER) {
         menu_open();
     } else if (key == LV_KEY_ESC) {
         rec_control_toggle(ichnusa_rec_active(&settings, last_armed));
     }
+}
+
+static void key_event_cb(lv_event_t *e)
+{
+    ui_handle_key(lv_event_get_key(e));
 }
 
 #ifdef ICHNUSA_HAS_LOGO
@@ -190,9 +207,17 @@ void ui_init(const char *path)
 
     lv_obj_t *scr = lv_screen_active();
 
-    osd_create(scr, &settings);
+    /* l'OSD in un contenitore grande quanto lo schermo: stesse posizioni, e
+     * si nasconde tutto insieme durante la riproduzione di un video */
+    osd_layer = lv_obj_create(scr);
+    lv_obj_remove_style_all(osd_layer);
+    lv_obj_set_size(osd_layer, lv_pct(100), lv_pct(100));
+    lv_obj_remove_flag(osd_layer, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    osd_create(osd_layer, &settings);
     menu_create(scr, &settings);
     menu_set_close_cb(on_menu_closed);
+    player_create(scr);
+    player_set_exit_cb(on_player_exit);
 
     lv_obj_t *input = lv_obj_create(scr);
     lv_obj_remove_style_all(input);
@@ -232,5 +257,7 @@ void ui_revert_channel(int channel_idx)
 void ui_update(const ichnusa_data_t *d)
 {
     last_armed = d->armed;
+    menu_set_armed(d->armed);
+    player_update(d->armed);      /* armato durante la riproduzione: torna la diretta */
     osd_update(d);
 }

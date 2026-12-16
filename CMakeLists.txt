@@ -38,6 +38,7 @@ add_library(ichnusa_ui STATIC
     src/ui/rec_control.c
     src/ui/lang.c
     src/ui/media.c
+    src/ui/player.c
     src/data/fake_source.c
     src/data/fc_modes.c)
 target_include_directories(ichnusa_ui PUBLIC src)

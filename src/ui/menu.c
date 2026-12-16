@@ -21,7 +21,8 @@
  *       AUDIO SU HDMI
  *     REGISTRAZIONE  SD unità aria / VRX / entrambi, avvio, bitrate, file
  *     GESTIONE MULTIMEDIA  registrazioni del VRX e video della SD dell'unità
- *                    aria: elenco (scorre con SU/GIU), INVIO due volte cancella
+ *                    aria: elenco (scorre con SU/GIU); INVIO apre il video:
+ *                    DIMENSIONE, DURATA, RIPRODUCI (solo VRX, player.c), CANCELLA
  *     SISTEMA        vale per tutte e due le parti
  *       MODELLI        un profilo per drone: scegli, rinomina, nuovo, elimina
  *       LINGUA / LANGUAGE
@@ -43,6 +44,7 @@
 #include "ui/models.h"
 #include "ui/lang.h"
 #include "ui/media.h"
+#include "ui/player.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,8 +57,8 @@
 #endif
 
 #define COL_SEL lv_color_hex(0x2F7DF6)
-#define MENU_HINT LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " cambia    ESC indietro"
-#define FILES_HINT LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    INVIO 2 volte cancella    ESC indietro"
+#define MENU_HINT LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " cambia    REC indietro"
+#define FILES_HINT LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    INVIO apri    REC indietro"
 
 typedef struct {
     const char *name;
@@ -383,7 +385,7 @@ SHOW_FUNCS(OSD_EL_REC)
 SHOW_FUNCS(OSD_EL_MODE)
 
 enum { PAGE_MAIN, PAGE_AIR, PAGE_VRX, PAGE_SYSTEM, PAGE_VIDEO, PAGE_LINK, PAGE_OSD, PAGE_VISIBLE, PAGE_VISIBLE2, PAGE_POSITIONS, PAGE_ALARMS, PAGE_RECORD, PAGE_AUDIO,
-       PAGE_MODELS, PAGE_RENAME, PAGE_MEDIA, PAGE_FILES_VRX, PAGE_FILES_AIR };
+       PAGE_MODELS, PAGE_RENAME, PAGE_MEDIA, PAGE_FILES_VRX, PAGE_FILES_AIR, PAGE_FILE };
 
 /* --- modelli: un profilo di impostazioni per ogni drone (ui/models.c) --- */
 static bool del_pending;      /* ELIMINA premuto una volta: aspetta la conferma */
@@ -503,7 +505,6 @@ static int file_total;                        /* file nell'elenco (copia) */
 static int file_shown;                        /* righe di file mostrate */
 static media_file_t file_cache[FILE_ROWS];    /* file delle righe mostrate */
 static char slot_name[FILE_ROWS][40];
-static char file_pending[48];                 /* INVIO premuto una volta su questo file */
 static bool delall_pending;
 static char status_name[40];
 static unsigned seen_version[MEDIA_SRC_COUNT];
@@ -560,23 +561,78 @@ static void file_sync(void)
     snprintf(status_name, sizeof(status_name), "%.39s", T(msg));
 }
 
+/* --- pagina di un video: DIMENSIONE, DURATA, RIPRODUCI, CANCELLA --- */
+static media_file_t act;          /* il video aperto */
+static media_src_t act_src;
+static long long act_dur_ms;      /* -1 = non si sa */
+static bool act_del_pending;
+static bool armed_now;            /* menu_set_armed: con il drone armato non si riproduce */
+static bool suspended;            /* menu nascosto mentre va il player */
+static void enter_page(int p);
+static void go_back(void);
+
+static void vrx_path(char *b, int n, const char *name)
+{
+    const char *dir = getenv("ICHNUSA_DVR_DIR");
+    snprintf(b, n, "%s/%s.mp4", dir ? dir : ".", name);
+}
+
 static void file_slot_change(int i, int dir)
 {
-    if (dir <= 0 || i >= file_shown || file_cache[i].busy) return;
-    if (strcmp(file_pending, file_cache[i].name) != 0) {      /* primo INVIO: conferma */
-        snprintf(file_pending, sizeof(file_pending), "%s", file_cache[i].name);
-        return;
+    if (dir <= 0 || i >= file_shown) return;
+    act = file_cache[i];
+    act_src = file_src();
+    act_del_pending = false;
+    act_dur_ms = -1;
+    if (act_src == MEDIA_VRX && act.video) {
+        char path[512];
+        vrx_path(path, sizeof(path), act.name);
+        act_dur_ms = player_mp4_duration_ms(path);
     }
-    file_pending[0] = 0;
-    media_delete(file_src(), file_cache[i].name);
-    file_sync();
+    enter_page(PAGE_FILE);
+}
+
+static bool can_play(void) { return act_src == MEDIA_VRX && act.video && !act.busy && !armed_now; }
+
+static void act_size_text(char *b, int n);
+static void act_dur_text(char *b, int n)
+{
+    if (act_dur_ms < 0) { snprintf(b, n, "--"); return; }
+    long long s = act_dur_ms / 1000;
+    snprintf(b, n, "%lld:%02lld", s / 60, s % 60);
+}
+static void play_change(int dir);
+static void play_text(char *b, int n)
+{
+    const char *t = act_src != MEDIA_VRX ? "SOLO SUL PC"
+                  : !act.video ? "SOLO OSD"
+                  : act.busy ? "IN REGISTRAZIONE"
+                  : armed_now ? "DISARMA PRIMA" : "INVIO";
+    snprintf(b, n, "%s", T(t));
+}
+static void actdel_change(int dir)
+{
+    if (dir <= 0 || act.busy) return;
+    if (!act_del_pending) { act_del_pending = true; return; }
+    act_del_pending = false;
+    media_delete(act_src, act.name);
+    go_back();                    /* all'elenco, già riletto (unità aria: in arrivo) */
+}
+static void actdel_text(char *b, int n)
+{
+    snprintf(b, n, "%s", T(act.busy ? "IN REGISTRAZIONE" : act_del_pending ? "SICURO? INVIO" : "INVIO"));
+}
+static bool actdel_color(lv_color_t *c)
+{
+    if (!act_del_pending) return false;
+    *c = lv_color_hex(0xFF5252);
+    return true;
 }
 static void file_slot_text(int i, char *b, int n)
 {
     if (i >= file_shown) { b[0] = 0; return; }
     const media_file_t *f = &file_cache[i];
     if (f->busy) { snprintf(b, n, "%s", T("IN REGISTRAZIONE")); return; }
-    if (strcmp(file_pending, f->name) == 0) { snprintf(b, n, "%s", T("CANCELLA? INVIO")); return; }
     char sz[24];
     fmt_size(sz, sizeof(sz), f->bytes);
     if (f->video) snprintf(b, n, "%s", sz);
@@ -586,7 +642,6 @@ static bool file_slot_color(int i, lv_color_t *c)
 {
     if (i >= file_shown) return false;
     if (file_cache[i].busy) { *c = lv_color_hex(0xFFC107); return true; }
-    if (strcmp(file_pending, file_cache[i].name) == 0) { *c = lv_color_hex(0xFF5252); return true; }
     return false;
 }
 #define FILE_SLOT(N)                                                              \
@@ -671,10 +726,40 @@ static const menu_item_t file_status_item = {status_name, NULL, status_text, NUL
 static const menu_item_t file_delall_item = {"CANCELLA TUTTI", delall_change, delall_text, delall_color, -1};
 static const menu_item_t file_back_item = {"INDIETRO", NULL, NULL, NULL, -1};
 
+static void act_size_text(char *b, int n)
+{
+    char sz[24];
+    fmt_size(sz, sizeof(sz), act.bytes);
+    if (act.video) snprintf(b, n, "%s", sz);
+    else snprintf(b, n, "%s  %s", T("SOLO OSD"), sz);
+}
+
+/* RIPRODUCI: il menu si nasconde, il player prende i tasti; all'uscita
+ * (menu_resume) si torna a questa pagina */
+static void play_change(int dir)
+{
+    if (dir <= 0 || !can_play()) return;
+    char path[512], label[40];
+    vrx_path(path, sizeof(path), act.name);
+    file_label(label, sizeof(label), act_src, &act);
+    if (!player_start(path, label)) return;
+    suspended = true;
+    lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
+}
+
+static const menu_item_t file_items[] = {
+    {"DIMENSIONE",                NULL,          act_size_text, NULL,         -1},
+    {"DURATA",                    NULL,          act_dur_text,  NULL,         -1},
+    {LV_SYMBOL_PLAY "  RIPRODUCI", play_change,  play_text,     NULL,         -1},
+    {LV_SYMBOL_TRASH "  CANCELLA", actdel_change, actdel_text,  actdel_color, -1},
+    {"INDIETRO",                  NULL,          NULL,          NULL,         -1},
+};
+
 /* voci "azione": si attivano solo con INVIO, senza frecce */
 static bool is_action_fn(void (*f)(int))
 {
-    return f == new_change || f == del_change || f == reboot_change || f == delall_change || is_file_slot_fn(f);
+    return f == new_change || f == del_change || f == reboot_change || f == delall_change ||
+           f == play_change || f == actdel_change || is_file_slot_fn(f);
 }
 
 /* --- pagina principale: solo le categorie --- */
@@ -834,6 +919,7 @@ static const menu_page_t pages[] = {
     /* voci fatte al volo (file_item): count = righe massime */
     [PAGE_FILES_VRX] = {LV_SYMBOL_DOWNLOAD "  VRX",                NULL,           FILE_ROWS + 2},
     [PAGE_FILES_AIR] = {LV_SYMBOL_UPLOAD "  UNITA ARIA",           NULL,           FILE_ROWS + 2},
+    [PAGE_FILE]      = {LV_SYMBOL_VIDEO "  VIDEO",                 file_items,     COUNT_OF(file_items)},
 };
 
 /* righe da creare: quante ne ha la pagina più lunga */
@@ -864,6 +950,9 @@ static bool is_readonly(int i)
 {
     /* MCS con il link adattivo acceso: grigio e non selezionabile */
     if (item(i)->change == mcs_change && cfg->adaptive_link) return true;
+    /* video: RIPRODUCI solo se si può, CANCELLA non mentre registra */
+    if (item(i)->change == play_change && !can_play()) return true;
+    if (item(i)->change == actdel_change && act.busy) return true;
     return item(i)->change == NULL && item(i)->value_text != NULL && item(i)->subpage < 0;
 }
 
@@ -890,6 +979,11 @@ static void show_page(void)
             snprintf(t, sizeof(t), "%s   %d", T(pages[page].title), file_total);
         else
             snprintf(t, sizeof(t), "%s", T(pages[page].title));
+        lv_label_set_text(title_lbl, t);
+    } else if (page == PAGE_FILE) {
+        char t[64], l[40];
+        file_label(l, sizeof(l), act_src, &act);
+        snprintf(t, sizeof(t), LV_SYMBOL_VIDEO "  %s", l);
         lv_label_set_text(title_lbl, t);
     } else {
         lv_label_set_text(title_lbl, T(pages[page].title));
@@ -964,6 +1058,8 @@ static void media_timer_cb(lv_timer_t *t)
             seen_version[MEDIA_AIR] = media_version(MEDIA_AIR);
             refresh();
         }
+    } else if (page == PAGE_FILE) {
+        refresh();                    /* RIPRODUCI dipende da armato / disarmato */
     } else if (is_file_page() && media_version(file_src()) != seen_version[file_src()]) {
         show_page();
         if (selected >= page_count()) selected = page_count() - 1;
@@ -1051,6 +1147,19 @@ void menu_open(void)
     lv_obj_move_foreground(panel);
 }
 
+void menu_set_armed(bool armed) { armed_now = armed; }
+
+void menu_resume(void)
+{
+    if (!suspended) return;
+    suspended = false;
+    lv_obj_remove_flag(panel, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(panel);
+    show_page();
+    if (is_readonly(selected)) move_selection(+1);
+    refresh();
+}
+
 bool menu_is_open(void)
 {
     return !lv_obj_has_flag(panel, LV_OBJ_FLAG_HIDDEN);
@@ -1078,8 +1187,7 @@ static void enter_page(int p)
     if (p == PAGE_MEDIA) { media_reload(MEDIA_VRX); media_reload(MEDIA_AIR); }
     if (p == PAGE_FILES_VRX) media_reload(MEDIA_VRX);
     if (p == PAGE_FILES_AIR) media_reload(MEDIA_AIR);
-    file_top = 0;
-    file_pending[0] = 0;
+    if (p == PAGE_FILES_VRX || p == PAGE_FILES_AIR) file_top = 0;   /* dalla pagina del video si torna allo stesso punto */
     delall_pending = false;
     go_to_page(p, 0);
 }
@@ -1102,7 +1210,7 @@ void menu_handle_key(uint32_t key)
     /* la conferma di ELIMINA vale solo per il tasto subito dopo */
     if (!(key == LV_KEY_ENTER && it->change == del_change)) del_pending = false;
     if (!(key == LV_KEY_ENTER && it->change == reboot_change)) reboot_pending = false;
-    if (!(key == LV_KEY_ENTER && is_file_slot_fn(it->change))) file_pending[0] = 0;
+    if (!(key == LV_KEY_ENTER && it->change == actdel_change)) act_del_pending = false;
     if (!(key == LV_KEY_ENTER && it->change == delall_change)) delall_pending = false;
     /* elenco dei file: SU sulla prima riga / GIU sull'ultima fanno scorrere */
     if (is_file_page() && file_shown > 0) {

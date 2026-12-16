@@ -17,4 +17,10 @@ void menu_set_close_cb(void (*cb)(void));
 /* Riceve un tasto (LV_KEY_UP, LV_KEY_ENTER, ...) quando il menu è aperto */
 void menu_handle_key(uint32_t key);
 
+/* GESTIONE MULTIMEDIA: con il drone armato non si riproducono video */
+void menu_set_armed(bool armed);
+
+/* il player si è chiuso: il menu torna visibile alla pagina del video */
+void menu_resume(void);
+
 #endif /* ICHNUSA_MENU_H */

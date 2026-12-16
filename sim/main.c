@@ -88,7 +88,7 @@ int main(int argc, char **argv)
     const char *shot_path = NULL;
     uint32_t shot_ms = 0;
     int open_menu = 0;
-    const char *keys = NULL;   /* --keys: tasti del menu da premere subito (U D L R E=invio B=esc) */
+    const char *keys = NULL;   /* --keys: tasti da premere subito (U D L R E=invio B=esc, W=aspetta 1 s) */
     const char *config_path = "ichnusa.conf";
     int splash = 1;
     for (int i = 1; i < argc; i++) {
@@ -130,7 +130,11 @@ int main(int argc, char **argv)
         static const char map[] = "UDLREB";
         static const uint32_t codes[] = {LV_KEY_UP, LV_KEY_DOWN, LV_KEY_LEFT, LV_KEY_RIGHT, LV_KEY_ENTER, LV_KEY_ESC};
         const char *m = strchr(map, *k);
-        if (m) { menu_handle_key(codes[m - map]); lv_timer_handler(); }
+        if (m) { ui_handle_key(codes[m - map]); lv_timer_handler(); }
+        if (*k == 'W') {                       /* aspetta 1 s (barra del player che avanza) */
+            uint32_t t0 = lv_tick_get();
+            while (lv_tick_elaps(t0) < 1000) { lv_timer_handler(); SDL_Delay(10); }
+        }
     }
 
     uint32_t start = lv_tick_get();

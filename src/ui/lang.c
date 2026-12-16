@@ -28,10 +28,12 @@ static const struct { const char *it, *en; } EN[] = {
     {LV_SYMBOL_EDIT "  RINOMINA MODELLO",          LV_SYMBOL_EDIT "  RENAME MODEL"},
     {LV_SYMBOL_IMAGE "  GESTIONE MULTIMEDIA",      LV_SYMBOL_IMAGE "  MEDIA MANAGER"},
     /* suggerimenti in fondo al menu */
-    {LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " cambia    ESC indietro",
-     LV_SYMBOL_UP LV_SYMBOL_DOWN " select    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " change    ESC back"},
-    {LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    INVIO 2 volte cancella    ESC indietro",
-     LV_SYMBOL_UP LV_SYMBOL_DOWN " select    ENTER twice deletes    ESC back"},
+    {LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " cambia    REC indietro",
+     LV_SYMBOL_UP LV_SYMBOL_DOWN " select    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " change    REC back"},
+    {LV_SYMBOL_UP LV_SYMBOL_DOWN " scegli    INVIO apri    REC indietro",
+     LV_SYMBOL_UP LV_SYMBOL_DOWN " select    ENTER open    REC back"},
+    {"INVIO pausa    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " 10 s    REC esci",
+     "ENTER pause    " LV_SYMBOL_LEFT LV_SYMBOL_RIGHT " 10 s    REC exit"},
 
     /* --- menu: voci --- */
     {"ESCI", "EXIT"},
@@ -104,7 +106,14 @@ static const struct { const char *it, *en; } EN[] = {
     {"SOLO SUL VRX", "ONLY ON THE VRX"},
     /* GESTIONE MULTIMEDIA */
     {"CANCELLA TUTTI", "DELETE ALL"},
-    {"CANCELLA? INVIO", "DELETE? ENTER"},
+    {LV_SYMBOL_PLAY "  RIPRODUCI", LV_SYMBOL_PLAY "  PLAY"},
+    {LV_SYMBOL_TRASH "  CANCELLA", LV_SYMBOL_TRASH "  DELETE"},
+    {"DIMENSIONE", "SIZE"},
+    {"DURATA", "DURATION"},
+    {"SOLO SUL PC", "PC ONLY"},
+    {"DISARMA PRIMA", "DISARM FIRST"},
+    {"FINE  -  INVIO ricomincia", "END  -  ENTER restarts"},
+    {LV_SYMBOL_PAUSE "  PAUSA", LV_SYMBOL_PAUSE "  PAUSED"},
     {"IN REGISTRAZIONE", "RECORDING"},
     {"SOLO OSD", "OSD ONLY"},
     {"NESSUN VIDEO", "NO VIDEOS"},

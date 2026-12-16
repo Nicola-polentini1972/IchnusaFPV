@@ -22,6 +22,7 @@
 #include "data/air_source.h"
 #include "ui/air_settings.h"
 #include "ui/media.h"
+#include "ui/player.h"
 #include "ui/menu.h"
 #include "ui/osd_log.h"
 
@@ -233,6 +234,7 @@ static void update_vrx_record(const ichnusa_settings_t *cfg)
     static int have_dvr = -1;
     if (have_dvr < 0) have_dvr = getenv("ICHNUSA_DVR") != NULL;
     if (!have_dvr) return;
+    if (player_active()) return;      /* si sta riguardando un video: niente diretta da registrare */
     bool want = ichnusa_rec_vrx(cfg) && ichnusa_rec_active(cfg, data.armed);
     if (want != (dvr_enabled != 0)) raise(SIGUSR1);   /* il gestore cambia dvr_enabled subito */
 }
@@ -248,7 +250,7 @@ static void update_osd_log(const ichnusa_settings_t *cfg)
         dir = getenv("ICHNUSA_OSD_DIR");
         if (!dir || !*dir) dir = "/home/radxa/Video";
     }
-    bool rec = cfg->rec_osd_file &&            /* menu REGISTRAZIONE -> FILE OSD */
+    bool rec = !player_active() && cfg->rec_osd_file &&   /* menu REGISTRAZIONE -> FILE OSD */
                (ichnusa_rec_vrx(cfg) || ichnusa_rec_air(cfg)) && ichnusa_rec_active(cfg, data.armed);
     osd_log_update(cfg, &data, rec, lv_tick_get(), dir,
                    lv_display_get_horizontal_resolution(NULL),
@@ -415,12 +417,34 @@ static void data_timer_cb(lv_timer_t *t)
     update_reboot();
 }
 
+/* --- player dei video del VRX (ui/player.c) -------------------------------
+ * Usa il lettore di file di PixelPilot (main.cpp): switch_pipeline_source
+ * passa dal video in diretta al file e viceversa, con la stessa decodifica. */
+void switch_pipeline_source(const char *source_type, const char *source_path);
+void skip_duration(int64_t skip_ms);
+void pause_playback(void);
+void resume_playback(void);
+
+static bool pl_start(const char *path)
+{
+    if (access(path, R_OK) != 0) return false;
+    if (dvr_enabled) raise(SIGUSR1);           /* ferma (e chiude) la registrazione in corso */
+    switch_pipeline_source("file", path);
+    return true;
+}
+static void pl_stop(void) { switch_pipeline_source("stream", NULL); }
+static void pl_pause(void) { pause_playback(); }
+static void pl_resume(void) { resume_playback(); }
+static void pl_seek(int64_t ms) { skip_duration(ms); }
+static const player_backend_t pp_player = {pl_start, pl_stop, pl_pause, pl_resume, pl_seek};
+
 void ichnusa_pp_start(const char *config_path)
 {
     data_source_init();
     fc_source_init();
     air_source_init();
     media_set_air_request(air_source_files_request);   /* GESTIONE MULTIMEDIA */
+    player_set_backend(&pp_player);
 
     ui_init(config_path);
     ui_show_splash(2500);

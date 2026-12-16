@@ -102,6 +102,10 @@ Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in 
   (date, time, size, free space), delete one video (ENTER twice) or all of them. The video
   being recorded cannot be deleted. On the VRX the video and the OSD files of the same
   flight are deleted together; on the air unit only the camera videos.
+- **Player in the goggles** for the VRX videos: PLAY from the video page, bar with time and
+  progress, ENTER pause, LEFT/RIGHT ±10 s, REC to exit. Real speed (the same decoding as the
+  live video). It does not start with the drone armed, and if the drone arms during playback
+  the live video comes back at once. The air unit videos stay on its SD: watch them on the PC.
 
 ## Video on a phone
 

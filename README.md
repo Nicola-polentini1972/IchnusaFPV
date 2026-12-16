@@ -152,8 +152,9 @@ IMPOSTAZIONI
 │                      sì / no, dove registra il VRX
 │                      (microSD / interna) e spazio libero
 ├── GESTIONE MULTIMEDIA  video registrati sul VRX e sulla SD dell'unità aria:
-│                      elenco con data, ora e dimensione; INVIO due volte cancella,
-│                      CANCELLA TUTTI; il file in registrazione non si cancella
+│                      elenco con data, ora e dimensione, CANCELLA TUTTI; INVIO apre
+│                      un video: durata, RIPRODUCI (solo VRX), CANCELLA. Il file in
+│                      registrazione non si cancella
 ├── SISTEMA
 │   ├── MODELLI        modello attivo, rinomina, nuovo, elimina, abbina drone (solo sul VRX)
 │   ├── LINGUA / LANGUAGE   ITALIANO / ENGLISH (per tutti i modelli)
@@ -413,6 +414,7 @@ Provato: video `_zero` e OSD durano uguale, 2029 fotogrammi tutti e due.
       ![MCS: AUTO con il link adattivo, a scelta senza](docs/mcs.png)
 - [x] Registrazione video: SD dell'unità aria e/o VRX (menu REGISTRAZIONE)
 - [x] Gestione dei video dagli occhiali: elenco e cancellazione su VRX e unità aria (menu GESTIONE MULTIMEDIA)
+- [x] Player negli occhiali per i video del VRX: pausa, ±10 s, REC esce; si ferma se il drone si arma
 - [ ] Temi e layout OSD personalizzabili
 
 ## Dual boot con Ruby FPV

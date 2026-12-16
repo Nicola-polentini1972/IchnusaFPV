@@ -30,6 +30,10 @@ void ui_show_splash(uint32_t ms);
 /* Gruppo LVGL a cui collegare l'input (tastiera sul PC, tasti fisici sul VRX) */
 lv_group_t *ui_input_group(void);
 
+/* Un tasto (LV_KEY_...): va al player, al menu, o apre il menu / REC.
+ * Lo chiamano la tastiera (gruppo di ui_input_group) e il simulatore (--keys). */
+void ui_handle_key(uint32_t key);
+
 /* Da chiamare quando arrivano dati nuovi */
 void ui_update(const ichnusa_data_t *d);
 
