@@ -1017,8 +1017,9 @@ static void update_warning(const ichnusa_data_t *d, bool bat_low, bool too_high)
         return;
     }
     lv_label_set_text(warn_lbl, msg);
-    /* lampeggio: 2 volte al secondo */
-    bool on = (lv_tick_get() / 250) % 2 == 0;
+    /* lampeggio: una volta al secondo, acceso più a lungo che spento (0,7 s
+     * acceso, 0,3 s spento): si legge bene ed è meno frenetico */
+    bool on = lv_tick_get() % 1000 < 700;
     if (on) lv_obj_remove_flag(warn_lbl, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(warn_lbl, LV_OBJ_FLAG_HIDDEN);
 }
