@@ -1191,7 +1191,8 @@ void osd_update(const ichnusa_data_t *d)
     else label_printf(home_lbl, "%.2f km", d->home_dist_m / 1000.0f);
     update_home_arrow(d->home_dir_deg);
     label_printf(gps_lbl, T(LV_SYMBOL_GPS " %u satelliti"), d->gps_sats);
-    lv_obj_set_style_text_color(gps_lbl, d->gps_sats >= 6 ? COL_DIM : COL_BAD, 0);
+    /* verde da 8 satelliti (fix buono per il ritorno a casa), giallo 6-7, rosso sotto */
+    lv_obj_set_style_text_color(gps_lbl, d->gps_sats >= 8 ? COL_GOOD : d->gps_sats >= 6 ? COL_WARN : COL_BAD, 0);
 
     apply_style();
     apply_transparency();
