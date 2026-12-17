@@ -34,4 +34,10 @@ void models_switch(int dir);   /* passa al modello precedente (-1) o successivo 
 bool models_add(void);         /* nuovo modello, copia di quello attivo; false se pieno */
 bool models_delete_active(void); /* elimina il modello attivo; false se è l'ultimo */
 
+/* ELIMINA MODELLO sceglie quale: k = posto del modello (0 ... MODELS_MAX-1) */
+int  models_active_slot(void);              /* posto del modello attivo */
+int  models_next_slot(int k, int dir);      /* modello esistente dopo (+1) / prima (-1) di k */
+const char *models_name(int k);             /* nome (con spazi in fondo); "" se non esiste */
+bool models_delete(int k);                  /* elimina il modello k; false se è l'ultimo */
+
 #endif /* ICHNUSA_MODELS_H */

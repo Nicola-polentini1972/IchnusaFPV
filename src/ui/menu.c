@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Menu impostazioni, pensato per pochi tasti fisici (come sul VRX):
  *   SU / GIU          scegli la voce
  *   SINISTRA / DESTRA cambia il valore
@@ -390,6 +390,7 @@ enum { PAGE_MAIN, PAGE_AIR, PAGE_VRX, PAGE_SYSTEM, PAGE_VIDEO, PAGE_LINK, PAGE_O
 
 /* --- modelli: un profilo di impostazioni per ogni drone (ui/models.c) --- */
 static bool del_pending;      /* ELIMINA premuto una volta: aspetta la conferma */
+static int  del_target = -1;  /* modello da eliminare scelto con sinistra/destra; -1 = l'attivo */
 static bool reboot_pending;   /* RIAVVIA VRX premuto una volta: aspetta la conferma */
 static bool pair_pending;     /* ABBINA UNITA ARIA premuto una volta: aspetta la conferma */
 static void menu_close(void);
@@ -417,13 +418,21 @@ static void new_text(char *b, int n)
     snprintf(b, n, "%s", T(models_count() < MODELS_MAX ? "INVIO" : "MAX 8 MODELLI"));
 }
 
-/* elimina in due tempi: primo INVIO chiede conferma, secondo INVIO elimina */
+/* ELIMINA MODELLO: sinistra/destra sceglie quale (si parte dall'attivo),
+ * poi in due tempi: primo INVIO chiede conferma, secondo INVIO elimina */
+static const menu_item_t *item(int i);
+static int del_slot(void) { return del_target >= 0 && models_name(del_target)[0] ? del_target : models_active_slot(); }
+static void del_pick(int dir)
+{
+    if (models_count() > 1) del_target = models_next_slot(del_slot(), dir);
+}
 static void del_change(int dir)
 {
     if (dir <= 0 || models_count() <= 1) return;
     if (!del_pending) { del_pending = true; return; }
-    models_delete_active();
+    models_delete(del_slot());
     del_pending = false;
+    del_target = -1;
 }
 /* RIAVVIA VRX in due tempi, come ELIMINA: il secondo INVIO chiude il menu
  * (così le impostazioni si salvano) e chiede il riavvio */
@@ -497,8 +506,21 @@ static bool pair_color(lv_color_t *c)
 
 static void del_text(char *b, int n)
 {
-    if (models_count() <= 1) snprintf(b, n, "%s", T("ULTIMO MODELLO"));
-    else snprintf(b, n, "%s", T(del_pending ? "SICURO? INVIO" : "INVIO"));
+    const char *name = models_name(del_slot());
+    int len = (int)strlen(name);
+    while (len > 0 && name[len - 1] == ' ') len--;
+    if (del_pending) snprintf(b, n, "%s %.*s?", T("ELIMINO"), len, name);
+    else if (item(selected)->change == del_change && models_count() > 1)   /* selezionata: si sceglie con le frecce */
+        snprintf(b, n, LV_SYMBOL_LEFT "  %.*s  " LV_SYMBOL_RIGHT, len, name);
+    else snprintf(b, n, "%.*s", len, name);
+}
+static bool del_color(lv_color_t *c)
+{
+    /* un solo modello: non si può eliminare, nome in grigio */
+    if (models_count() <= 1) { *c = lv_color_hex(0x8090A0); return true; }
+    if (!del_pending) return false;
+    *c = lv_color_hex(0xFF5252);
+    return true;
 }
 
 /* RINOMINA: mentre lo si modifica il nome è lungo sempre ICHNUSA_NAME_LEN
@@ -944,7 +966,7 @@ static const menu_item_t models_items[] = {
     {"MODELLO ATTIVO",  model_change, model_text, NULL,      -1},
     {"RINOMINA",        NULL,         NULL,       NULL,      PAGE_RENAME},
     {"NUOVO MODELLO",   new_change,   new_text,   NULL,      -1},
-    {"ELIMINA MODELLO", del_change,   del_text,   NULL,      -1},
+    {"ELIMINA MODELLO", del_change,   del_text,   del_color, -1},
     {"INDIETRO",        NULL,         NULL,       NULL,      -1},
 };
 
@@ -1134,7 +1156,7 @@ void menu_create(lv_obj_t *parent, ichnusa_settings_t *settings)
 
     panel = lv_obj_create(parent);
     lv_obj_remove_style_all(panel);
-    lv_obj_set_size(panel, 560, LV_SIZE_CONTENT);
+    lv_obj_set_size(panel, 680, LV_SIZE_CONTENT);   /* largo per i nomi dei modelli lunghi */
     lv_obj_set_style_bg_color(panel, lv_color_hex(0x101418), 0);
     lv_obj_set_style_bg_opa(panel, LV_OPA_60, 0);   /* si vede il video dietro */
     lv_obj_set_style_radius(panel, 14, 0);
@@ -1266,6 +1288,12 @@ void menu_handle_key(uint32_t key)
     bool action = is_action_fn(it->change);
     /* la conferma di ELIMINA vale solo per il tasto subito dopo */
     if (!(key == LV_KEY_ENTER && it->change == del_change)) del_pending = false;
+    if (it->change != del_change) del_target = -1;          /* si riparte dal modello attivo */
+    if (it->change == del_change && (key == LV_KEY_LEFT || key == LV_KEY_RIGHT)) {
+        del_pick(key == LV_KEY_LEFT ? -1 : +1);
+        refresh();
+        return;
+    }
     if (!(key == LV_KEY_ENTER && it->change == reboot_change)) reboot_pending = false;
     if (!(key == LV_KEY_ENTER && it->change == pair_change)) pair_pending = false;
     if (!(key == LV_KEY_ENTER && it->change == actdel_change)) act_del_pending = false;

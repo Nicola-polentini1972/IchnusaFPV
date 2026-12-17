@@ -190,6 +190,28 @@ bool models_add(void)
     return false;
 }
 
+int models_active_slot(void) { return active; }
+
+int models_next_slot(int k, int dir)
+{
+    if (k < 0 || k >= MODELS_MAX || !used[k]) k = active;
+    return next_used(k, dir < 0 ? -1 : +1);
+}
+
+const char *models_name(int k)
+{
+    if (k < 0 || k >= MODELS_MAX || !used[k]) return "";
+    return k == active ? live->model_name : slot[k].model_name;   /* l'attivo può avere modifiche */
+}
+
+bool models_delete(int k)
+{
+    if (k == active) return models_delete_active();
+    if (k < 0 || k >= MODELS_MAX || !used[k] || models_count() <= 1) return false;
+    used[k] = false;              /* il file si cancella con models_save, alla chiusura del menu */
+    return true;
+}
+
 bool models_delete_active(void)
 {
     if (models_count() <= 1) return false;

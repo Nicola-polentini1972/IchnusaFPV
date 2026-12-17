@@ -194,8 +194,10 @@ impostazioni (canale, MCS, OSD, allarmi, registrazione...).
 - **RINOMINA**: POSIZIONE sceglie il carattere (tra `[ ]` nel nome), LETTERA lo cambia
   (A-Z, 0-9, trattino, spazio). Nome di 12 caratteri al massimo.
 - **NUOVO MODELLO**: con INVIO crea un modello copiando le impostazioni di quello attivo.
-- **ELIMINA MODELLO**: INVIO, poi INVIO di nuovo per confermare ("SICURO? INVIO").
-  L'ultimo modello rimasto non si può eliminare.
+- **ELIMINA MODELLO**: sinistra/destra sceglie quale modello (si parte da quello attivo),
+  INVIO chiede la conferma ("ELIMINO <nome>?" in rosso), INVIO di nuovo elimina. Eliminando
+  un altro modello quello attivo non cambia. L'ultimo modello rimasto non si può eliminare
+  (il suo nome è grigio).
 - **ABBINA DRONE**: per ora solo segnaposto. Sul VRX vero servirà ad abbinare l'unità aria
   (coppia di chiavi wfb-ng `gs.key` / `drone.key`) e a riconoscere il drone da solo.
 
