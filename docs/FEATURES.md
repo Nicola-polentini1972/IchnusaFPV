@@ -7,7 +7,7 @@ system with **wfb-ng**. The air unit keeps the original OpenIPC firmware: radio,
 error correction are the proven ones. Ichnusa adds what you see on screen and a menu that
 controls the whole system from the VRX.
 
-Installation (Italian): [INSTALLAZIONE.md](INSTALLAZIONE.md). Ready-made VRX image for
+Installation: [INSTALLATION.md](INSTALLATION.md). Ready-made VRX image for
 RKDevTool (Italian): [IMMAGINE-VRX.md](IMMAGINE-VRX.md).
 
 ---

@@ -8,7 +8,7 @@ radio, video e FEC sono quelli già collaudati, noi scriviamo solo quello che si
 
 ⭐ **Caratteristiche principali: [docs/CARATTERISTICHE.md](docs/CARATTERISTICHE.md)** · 🇬🇧 **Features: [docs/FEATURES.md](docs/FEATURES.md)**
 
-📖 **Installazione su unità aria e VRX: [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md)**
+📖 **Installazione su unità aria e VRX: [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md)** · 🇬🇧 **Installation: [docs/INSTALLATION.md](docs/INSTALLATION.md)**
 
 💾 **VRX pronto con RKDevTool: [docs/IMMAGINE-VRX.md](docs/IMMAGINE-VRX.md)**
 

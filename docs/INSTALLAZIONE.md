@@ -1,5 +1,7 @@
 # Ichnusa FPV – Manuale di installazione
 
+🇬🇧 English: [INSTALLATION.md](INSTALLATION.md)
+
 Questo manuale spiega come installare Ichnusa FPV su un'unità aria e un VRX nuovi.
 I passaggi sono quelli eseguiti sull'impianto di sviluppo (dicembre 2026). Una
 installazione completa da zero su hardware diverso non è ancora stata ripetuta:
@@ -443,11 +445,11 @@ Impostazioni e modelli sono in `/etc/ichnusa/`.
 
 Joystick del VRX (pin come "RuncamVRX" di PixelPilot):
 
-| Tasto | Menu chiuso | Menu aperto |
-|---|---|---|
-| centro | apre il menu | conferma |
-| su / giù / sinistra / destra | – | si muove e cambia i valori |
-| REC | avvia / ferma la registrazione | indietro |
+| Tasto | Menu chiuso | Menu aperto | Player video |
+|---|---|---|---|
+| centro | apre il menu | conferma | pausa / riprendi |
+| su / giù / sinistra / destra | – | si muove e cambia i valori | sinistra / destra: 10 s indietro / avanti |
+| REC | avvia / ferma la registrazione | indietro | esce dal player |
 
 Con una tastiera USB: frecce (o w a s d), Invio, Esc (o q).
 
@@ -485,6 +487,10 @@ Il registro `/var/log/ichnusa-telefono.log` dice se il telefono è stato trovato
 
 Serve solo per trasformare i file OSD in video trasparente.
 
+**Via più semplice:** lanciare l'installatore `Ichnusa-OSD-x.y.z.exe` dalla pagina delle release
+su GitHub e seguire [ICHNUSA-OSD.md](ICHNUSA-OSD.md). I passi qui sotto servono solo per
+compilarlo da sé.
+
 1. Installare **MSYS2** (https://www.msys2.org) e, dal terminale **UCRT64**:
    ```
    pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-SDL2 git
@@ -508,7 +514,7 @@ Con unità aria e VRX accesi, collegati alla rete:
 ssh root@192.168.1.7 "ps | grep -E 'nc -ll|alink_drone' | grep -v grep; netstat -tn | grep 561"
 ```
 
-Devono esserci i due `nc -ll`, `alink_drone` e due connessioni `ESTABLISHED` da `10.5.0.1`
+Devono esserci le righe `nc -ll`, `alink_drone` e due connessioni `ESTABLISHED` da `10.5.0.1`
 (il VRX, attraverso la radio).
 
 ```bash
