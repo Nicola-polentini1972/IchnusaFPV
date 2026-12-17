@@ -8,7 +8,8 @@
 #   rootfs.img.gz  la partizione del sistema (e2image -ra: solo i dati usati)
 # In USCITA scrive:
 #   ichnusa-vrx-completa.img(.xz)  copia identica, chiavi e impostazioni comprese
-#   ichnusa-vrx-pulita.img(.xz)    da distribuire: niente chiavi, password Wi-Fi,
+#   ichnusa-vrx-X.Y.Z.img(.xz)     da distribuire (X.Y.Z = versione di Ichnusa, da
+#                                  CMakeLists.txt): niente chiavi, password Wi-Fi,
 #                                  chiavi SSH autorizzate, cronologie; chiavi
 #                                  nuove al primo avvio
 # Tutte e due al primo avvio allargano il sistema a tutta la memoria.
@@ -17,6 +18,10 @@ set -euo pipefail
 LAVORO=$1
 USCITA=$2
 QUI=$(cd "$(dirname "$0")" && pwd)
+# versione: quella di project(... VERSION x.y.z ...) in CMakeLists.txt
+VERSIONE=${VERSIONE:-$(sed -n 's/^project(ichnusa_ui VERSION \([0-9.]*\).*/\1/p' "$QUI/../../CMakeLists.txt")}
+[ -n "$VERSIONE" ] || { echo "versione non trovata in CMakeLists.txt" >&2; exit 1; }
+DISTRIBUIRE=ichnusa-vrx-$VERSIONE   # nome dell'immagine da distribuire
 T=/root/ichnusa-img
 HEAD_SECT=679936            # inizio della partizione 3 (rootfs)
 DISCO_SECT=61472768         # memoria del VRX (eMMC da 32 GB del Radxa Zero 3)
@@ -136,10 +141,10 @@ if [ "${SOLO_ASSEMBLA:-0}" != 1 ]; then
     smonta mnt
 fi
 rimpicciolisci rootfs-pulita.img
-assembla rootfs-pulita.img ichnusa-vrx-pulita.img
+assembla rootfs-pulita.img "$DISTRIBUIRE.img"
 
 echo "== comprimo"
-for f in ichnusa-vrx-completa ichnusa-vrx-pulita; do
+for f in ichnusa-vrx-completa "$DISTRIBUIRE"; do
     xz -T0 -6 -k -f "$f.img"
     cp "$f.img.xz" "$USCITA/"
     (cd "$USCITA" && sha256sum "$f.img.xz" > "$f.img.xz.sha256")

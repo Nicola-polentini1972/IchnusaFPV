@@ -6,18 +6,18 @@ Instead of installing everything by hand (see [INSTALLATION.md](INSTALLATION.md)
 can write a ready-made image to the VRX with RKDevTool, the same way as with Ruby.
 
 File names and commands are written exactly as they must be typed, so some of them stay in
-Italian (`pulita` = clean, `completa` = full).
+Italian (`completa` = full).
 
 There are two images:
 
 | File | For whom | What it contains |
 |---|---|---|
-| `ichnusa-vrx-pulita.img.xz` | to share | all the Ichnusa software (wfb-ng, adaptive link, PixelPilot with the Ichnusa interface, automatic start), **without** keys, Wi-Fi passwords, authorized SSH keys and histories. Default settings, channel 161 |
+| `ichnusa-vrx-X.Y.Z.img.xz` (X.Y.Z = version, for example `ichnusa-vrx-1.6.0.img.xz`) | to share | all the Ichnusa software (wfb-ng, adaptive link, PixelPilot with the Ichnusa interface, automatic start), **without** keys, Wi-Fi passwords, authorized SSH keys and histories. Default settings, channel 161 |
 | `ichnusa-vrx-completa.img.xz` | for you only | an exact copy of your VRX, keys and settings included: it works straight away with your air unit. **Do not give it to anyone** (it contains the keys of your link) |
 
 The image contains only the used space (about 8.2 GB; 1.7 GB for the compressed .xz file).
-At **first boot** the VRX extends the system to the whole memory by itself and, with the clean
-image, creates new keys: that first boot takes a little longer. The report is in
+At **first boot** the VRX extends the system to the whole memory by itself and, with the image to
+share, creates new keys: that first boot takes a little longer. The report is in
 `/var/log/ichnusa-primo-avvio.log`.
 
 Tested on: Radxa ZERO 3 with 32 GB eMMC (the same VRX as the Ruby image
@@ -36,10 +36,10 @@ Tested on: Radxa ZERO 3 with 32 GB eMMC (the same VRX as the Ruby image
 Check the downloaded file (Git Bash, in the file's folder):
 
 ```bash
-sha256sum -c ichnusa-vrx-pulita.img.xz.sha256
+sha256sum -c ichnusa-vrx-X.Y.Z.img.xz.sha256
 ```
 
-It must answer `OK`. Then extract it with 7-Zip: you get `ichnusa-vrx-pulita.img`.
+Replace `X.Y.Z` with the version of the downloaded file. It must answer `OK`. Then extract it with 7-Zip: you get `ichnusa-vrx-X.Y.Z.img`.
 
 ## 2. Writing the image
 
@@ -53,7 +53,7 @@ It must answer `OK`. Then extract it with 7-Zip: you get `ichnusa-vrx-pulita.img
    | # | Storage | Address | Name | Path |
    |---|---|---|---|---|
    | 1 | | `0x00000000` | Loader | `rk356x_spl_loader_ddr1056_v1.10.111.bin` |
-   | 2 | EMMC | `0x00000000` | | `ichnusa-vrx-pulita.img` |
+   | 2 | EMMC | `0x00000000` | | `ichnusa-vrx-X.Y.Z.img` |
 
    To change a file: click the path box (**Path** column, or the three dots on the right).
    These are the same rows used to install Ruby: just change the file in row 2.
@@ -64,7 +64,7 @@ It must answer `OK`. Then extract it with 7-Zip: you get `ichnusa-vrx-pulita.img
 5. Unplug the USB-C cable from the PC and power the VRX as usual. The first boot takes about
    one minute longer.
 
-## 3. After the first boot (clean image)
+## 3. After the first boot (image to share)
 
 1. **Link key**: the VRX has created a new one. Copy it to the air unit as in step 3.3 of
    [INSTALLATION.md](INSTALLATION.md) (`/etc/drone.key` of the VRX → `/etc/drone.key` of the
@@ -122,7 +122,7 @@ You need WSL with Ubuntu on the PC (`e2fsprogs`, `fdisk`, `gdisk`, `xz-utils`).
    - shrinks the system to the used space, plus 256 MB free (and checks that it stays under
      8 GiB, to be safe);
    - adds the first-boot service (`vrx/immagine/ichnusa-primo-avvio`);
-   - in the clean image removes keys, SSH keys, Wi-Fi passwords, histories, logs and Ichnusa
+   - in the image to share removes keys, SSH keys, Wi-Fi passwords, histories, logs and Ichnusa
      settings;
    - writes a GPT table with the same identifiers as the original (U-Boot and the loader stay
      identical: the script checks this);

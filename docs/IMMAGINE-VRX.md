@@ -9,11 +9,11 @@ Ci sono due immagini:
 
 | File | Per chi | Cosa contiene |
 |---|---|---|
-| `ichnusa-vrx-pulita.img.xz` | da distribuire | tutto il software Ichnusa (wfb-ng, link adattivo, PixelPilot con l'interfaccia Ichnusa, avvio automatico), **senza** chiavi, password Wi-Fi, chiavi SSH autorizzate e cronologie. Impostazioni di serie, canale 161 |
+| `ichnusa-vrx-X.Y.Z.img.xz` (X.Y.Z = versione, per esempio `ichnusa-vrx-1.6.0.img.xz`) | da distribuire | tutto il software Ichnusa (wfb-ng, link adattivo, PixelPilot con l'interfaccia Ichnusa, avvio automatico), **senza** chiavi, password Wi-Fi, chiavi SSH autorizzate e cronologie. Impostazioni di serie, canale 161 |
 | `ichnusa-vrx-completa.img.xz` | solo per te | copia identica del tuo VRX, chiavi e impostazioni comprese: funziona subito con la tua unità aria. **Non va data ad altri** (dentro ci sono le chiavi del tuo collegamento) |
 
 L'immagine contiene solo lo spazio usato (circa 8,2 GB; 1,7 GB il file compresso .xz). Al **primo avvio** il VRX allarga da solo
-il sistema a tutta la memoria e, nell'immagine pulita, crea chiavi nuove: quel primo avvio dura
+il sistema a tutta la memoria e, nell'immagine da distribuire, crea chiavi nuove: quel primo avvio dura
 un po' di più. Il resoconto è in `/var/log/ichnusa-primo-avvio.log`.
 
 Provata su: Radxa ZERO 3 con eMMC da 32 GB (lo stesso VRX dell'immagine di Ruby
@@ -32,10 +32,10 @@ Provata su: Radxa ZERO 3 con eMMC da 32 GB (lo stesso VRX dell'immagine di Ruby
 Controllare il file scaricato (Git Bash, nella cartella del file):
 
 ```bash
-sha256sum -c ichnusa-vrx-pulita.img.xz.sha256
+sha256sum -c ichnusa-vrx-X.Y.Z.img.xz.sha256
 ```
 
-Deve rispondere `OK`. Poi estrarre con 7-Zip: si ottiene `ichnusa-vrx-pulita.img`.
+Al posto di `X.Y.Z` scrivere la versione del file scaricato. Deve rispondere `OK`. Poi estrarre con 7-Zip: si ottiene `ichnusa-vrx-X.Y.Z.img`.
 
 ## 2. Scrivere l'immagine
 
@@ -49,7 +49,7 @@ Deve rispondere `OK`. Poi estrarre con 7-Zip: si ottiene `ichnusa-vrx-pulita.img
    | # | Storage | Address | Name | Path |
    |---|---|---|---|---|
    | 1 | | `0x00000000` | Loader | `rk356x_spl_loader_ddr1056_v1.10.111.bin` |
-   | 2 | EMMC | `0x00000000` | | `ichnusa-vrx-pulita.img` |
+   | 2 | EMMC | `0x00000000` | | `ichnusa-vrx-X.Y.Z.img` |
 
    Per cambiare un file: clic sulla casella del percorso (colonna **Path**, o i tre puntini a
    destra). Sono le stesse righe usate per installare Ruby: basta cambiare il file della riga 2.
@@ -60,7 +60,7 @@ Deve rispondere `OK`. Poi estrarre con 7-Zip: si ottiene `ichnusa-vrx-pulita.img
 5. Staccare l'USB-C dal PC e alimentare il VRX come al solito. Il primo avvio dura circa un
    minuto in più.
 
-## 3. Dopo il primo avvio (immagine pulita)
+## 3. Dopo il primo avvio (immagine da distribuire)
 
 1. **Chiave di collegamento**: il VRX ne ha creata una nuova. Va copiata sull'unità aria come
    al punto 3.3 di [INSTALLAZIONE.md](INSTALLAZIONE.md) (`/etc/drone.key` del VRX →
@@ -116,7 +116,7 @@ Serve WSL con Ubuntu sul PC (`e2fsprogs`, `fdisk`, `gdisk`, `xz-utils`).
    Lo script:
    - rimpicciolisce il sistema allo spazio usato, più 256 MB liberi (e controlla che resti sotto gli 8 GiB, per prudenza);
    - aggiunge il servizio del primo avvio (`vrx/immagine/ichnusa-primo-avvio`);
-   - nell'immagine pulita toglie chiavi, chiavi SSH, password Wi-Fi, cronologie, registri e
+   - nell'immagine da distribuire toglie chiavi, chiavi SSH, password Wi-Fi, cronologie, registri e
      impostazioni Ichnusa;
    - scrive una tabella GPT con gli stessi identificatori dell'originale (U-Boot e caricatore
      restano identici: lo script lo controlla);

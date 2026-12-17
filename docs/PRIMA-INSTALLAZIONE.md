@@ -48,7 +48,8 @@ Linux o con i comandi. Usa i file già pronti: niente da compilare.
 
 **File di Ichnusa** (dalla pagina delle **release** su GitHub)
 
-- [ ] `ichnusa-vrx-pulita.img.xz` e `ichnusa-vrx-pulita.img.xz.sha256` (il VRX)
+- [ ] `ichnusa-vrx-X.Y.Z.img.xz` e `ichnusa-vrx-X.Y.Z.img.xz.sha256` (il VRX; `X.Y.Z` è la
+      versione, per esempio `ichnusa-vrx-1.6.0.img.xz`: prendi la più recente)
 - [ ] `unit-air-ssc338q-AAAAMMGG.tgz` (l'unità aria; `AAAAMMGG` è la data)
 
 Metti tutti i file di Ichnusa in **una sola cartella**, per esempio `Desktop\ichnusa`.
@@ -83,17 +84,18 @@ Sostituiscili ogni volta con i numeri veri, **senza** lasciare spazi.
 
 ## Passo 1 – Controllare i file scaricati
 
-Nella cartella dei file apri Git Bash e incolla:
+Nella cartella dei file apri Git Bash e incolla (al posto di `X.Y.Z` la versione che hai
+scaricato, per esempio `1.6.0`):
 
 ```bash
-sha256sum -c ichnusa-vrx-pulita.img.xz.sha256
+sha256sum -c ichnusa-vrx-X.Y.Z.img.xz.sha256
 ```
 
-✅ **Devi vedere:** `ichnusa-vrx-pulita.img.xz: OK`.
+✅ **Devi vedere:** `ichnusa-vrx-X.Y.Z.img.xz: OK`.
 ❌ Se dice `FAILED`, il file è rovinato: scaricalo di nuovo.
 
-Poi, con **7-Zip**, estrai `ichnusa-vrx-pulita.img.xz` (clic destro → 7-Zip → Estrai qui).
-Ottieni `ichnusa-vrx-pulita.img` (circa 8 GB).
+Poi, con **7-Zip**, estrai `ichnusa-vrx-X.Y.Z.img.xz` (clic destro → 7-Zip → Estrai qui).
+Ottieni `ichnusa-vrx-X.Y.Z.img` (circa 8 GB).
 
 ---
 
@@ -111,7 +113,7 @@ Ottieni `ichnusa-vrx-pulita.img` (circa 8 GB).
    | # | Storage | Address | Name | Path |
    |---|---|---|---|---|
    | 1 | | `0x00000000` | Loader | `rk356x_spl_loader_ddr1056_v1.10.111.bin` |
-   | 2 | EMMC | `0x00000000` | | `ichnusa-vrx-pulita.img` |
+   | 2 | EMMC | `0x00000000` | | `ichnusa-vrx-X.Y.Z.img` |
 
 5. Spunta **Write by Address**. ⚠️ Senza questa spunta RKDevTool si chiude da solo, senza dire
    niente.
