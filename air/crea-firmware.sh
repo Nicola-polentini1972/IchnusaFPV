@@ -7,6 +7,7 @@
 #   - /usr/bin/ichnusa-cmd, /usr/bin/ichnusa-txpower, /usr/bin/ichnusa-files, /etc/init.d/S99ichnusa-txpower
 #   - /usr/bin/wifibroadcast: mavfwd con "-a 0" (telemetria nei due sensi, byte così come sono)
 #   - /etc/wfb.yaml: router della telemetria "mavfwd"
+#   - /etc/ichnusa-versione: versione di Ichnusa (da CMakeLists.txt), la legge l'installer
 # Nel pacchetto ci sono sia kernel e rootfs separati (unità con la disposizione
 # della flash a posti fissi) sia firmware.bin.ssc338q = kernel completato con
 # zeri a blocchi di 64 KiB + rootfs (disposizione "split" degli OpenIPC recenti).
@@ -23,6 +24,8 @@ IN=$1; OUT=$2
 AIR=$(cd "$(dirname "$0")" && pwd)
 OUT_ABS=$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")
 ROOTFS_MAX=8388608      # partizione rootfs della WiFiLink: 8 MiB
+VER=$(sed -n 's/^project([^ ]* VERSION \([0-9.]*\).*/\1/p' "$AIR/../CMakeLists.txt" | head -n 1)
+[ -n "$VER" ] || { echo "versione non trovata in CMakeLists.txt"; exit 1; }
 
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
@@ -44,6 +47,7 @@ fakeroot -s fr.state sh -e -c "
     install -m 755 -o 0 -g 0 '$AIR/S99ichnusa-txpower' root/etc/init.d/S99ichnusa-txpower
     sed -i 's/ -a 15 -t / -a 0 -t /' root/usr/bin/wifibroadcast
     sed -i 's/^  router: msposd\$/  router: mavfwd/' root/etc/wfb.yaml
+    echo '$VER' > root/etc/ichnusa-versione
     rm rootfs.squashfs.ssc338q
     mksquashfs root rootfs.squashfs.ssc338q -comp xz -b 131072 -noappend -quiet -no-xattrs >/dev/null
 "
