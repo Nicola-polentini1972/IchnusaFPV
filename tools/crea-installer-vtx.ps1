@@ -1,4 +1,5 @@
-﻿# Crea build\Ichnusa-Installer-VTX-<versione>.exe: installa il firmware Ichnusa
+﻿# Crea build\Ichnusa-Installer-VTX-<versione>.exe (e la versione per Linux,
+# build\ichnusa-installer-vtx-<versione>-linux.sh): installa il firmware Ichnusa
 # sull'unità aria (VTX) e la abbina al VRX (tools\installer-vtx\ichnusa-installer-vtx.ps1).
 #
 # Usa IExpress, che c'è già in Windows. L'exe si estrae in una cartella temporanea e
@@ -95,4 +96,10 @@ Start-Sleep 2
 if (-not (Test-Path $exe)) { throw 'IExpress non ha creato il file' }
 $out = Join-Path $root "build\Ichnusa-Installer-VTX-$versione.exe"
 Copy-Item $exe $out -Force
+# versione per Linux: lo stesso script con la versione scritta dentro (righe Unix)
+$sh = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'installer-vtx\ichnusa-installer-vtx.sh'))
+$sh = $sh.Replace("`r`n", "`n").Replace("`nVERSIONE=dev`n", "`nVERSIONE=$versione`n")
+$outSh = Join-Path $root "build\ichnusa-installer-vtx-$versione-linux.sh"
+[IO.File]::WriteAllText($outSh, $sh, (New-Object System.Text.UTF8Encoding $false))
+Write-Host "Creato: $outSh (Linux: bash $(Split-Path -Leaf $outSh))"
 Write-Host "Creato: $out ($([int]((Get-Item $out).Length / 1KB)) KB)$(if ($Firmware) { ', con il firmware dentro' })"
