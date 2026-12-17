@@ -248,7 +248,8 @@ installato accanto: si sceglie all'avvio, punto 4.7). Utente `radxa`, con `sudo`
 Negli esempi il VRX è `192.168.1.18`.
 
 > **Via rapida:** invece dei punti 4.1–4.7 si può scrivere sul VRX l'immagine pronta con
-> RKDevTool: vedi [IMMAGINE-VRX.md](IMMAGINE-VRX.md). Poi restano solo le chiavi (4.8).
+> RKDevTool: vedi [IMMAGINE-VRX.md](IMMAGINE-VRX.md). Poi restano solo chiavi e password, come al
+> punto 3 di quella guida.
 
 > **Compilare sempre con un solo processo (`-j1`).** Con 1 GB di RAM, `-j4` blocca il VRX e
 > serve togliere la corrente.
