@@ -8,7 +8,7 @@ radio, video e FEC sono quelli già collaudati, noi scriviamo solo quello che si
 
 ⭐ **Caratteristiche principali: [docs/CARATTERISTICHE.md](docs/CARATTERISTICHE.md)** · 🇬🇧 **Features: [docs/FEATURES.md](docs/FEATURES.md)**
 
-🟢 **Prima installazione, guida semplice per chi comincia: [docs/PRIMA-INSTALLAZIONE.md](docs/PRIMA-INSTALLAZIONE.md)**
+🟢 **Prima installazione, guida semplice per chi comincia: [docs/PRIMA-INSTALLAZIONE.md](docs/PRIMA-INSTALLAZIONE.md)** · 🇬🇧 **First installation: [docs/FIRST-INSTALLATION.md](docs/FIRST-INSTALLATION.md)**
 
 📖 **Installazione su unità aria e VRX: [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md)** · 🇬🇧 **Installation: [docs/INSTALLATION.md](docs/INSTALLATION.md)**
 

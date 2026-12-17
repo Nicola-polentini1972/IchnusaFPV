@@ -1,5 +1,7 @@
 # Ichnusa FPV – Prima installazione (guida semplice)
 
+🇬🇧 English: [FIRST-INSTALLATION.md](FIRST-INSTALLATION.md)
+
 Questa guida è per chi installa Ichnusa FPV **per la prima volta** e non ha esperienza con
 Linux o con i comandi. Usa i file già pronti: niente da compilare.
 

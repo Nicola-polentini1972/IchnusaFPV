@@ -2,6 +2,9 @@
 
 🇮🇹 Italiano: [INSTALLAZIONE.md](INSTALLAZIONE.md)
 
+> **First time and little experience?** There is a simple step-by-step guide that uses the
+> ready-made files: [FIRST-INSTALLATION.md](FIRST-INSTALLATION.md).
+
 This guide explains how to install Ichnusa FPV on a new air unit and a new VRX.
 The steps are the ones used on the development setup (December 2026). A complete
 installation from scratch on different hardware has not been repeated yet: if a step
