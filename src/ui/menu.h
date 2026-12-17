@@ -23,4 +23,10 @@ void menu_set_armed(bool armed);
 /* il player si è chiuso: il menu torna visibile alla pagina del video */
 void menu_resume(void);
 
+/* SISTEMA -> ABBINA UNITA ARIA (sul VRX: vrx/ichnusa-abbina).
+ * start: avvia l'abbinamento; false se l'unità aria non è collegata.
+ * status: stato dell'ultimo abbinamento, "" / "RUN <fase>" / "OK" / "ERR <motivo>".
+ * Senza (simulatore) la voce dice SOLO SUL VRX. */
+void menu_set_pair_backend(bool (*start)(void), void (*status)(char *buf, int n));
+
 #endif /* ICHNUSA_MENU_H */

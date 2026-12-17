@@ -158,8 +158,11 @@ IMPOSTAZIONI
 │                      un video: durata, RIPRODUCI (solo VRX), CANCELLA. Il file in
 │                      registrazione non si cancella
 ├── SISTEMA
-│   ├── MODELLI        modello attivo, rinomina, nuovo, elimina, abbina drone (solo sul VRX)
+│   ├── MODELLI        modello attivo, rinomina, nuovo, elimina
 │   ├── LINGUA / LANGUAGE   ITALIANO / ENGLISH (per tutti i modelli)
+│   ├── ABBINA UNITA ARIA  chiave wfb-ng nuova, solo vostra, per VRX e unità aria
+│   │                  (drone disarmato e collegato; secondo INVIO di conferma; se il
+│   │                  VRX non si risente con la chiave nuova tornano da soli alla vecchia)
 │   └── RIAVVIA VRX    riavvia il VRX (secondo INVIO di conferma; le impostazioni si salvano prima)
 └── ESCI
 ```
@@ -365,7 +368,11 @@ Provato: video `_zero` e OSD durano uguale, 2029 fotogrammi tutti e due.
       | CANALE | `iw set channel`; salvato in `wfb.yaml` solo quando il VRX risponde sul canale nuovo. Senza VRX per 30 s torna al canale di prima |
 
       Sul VRX: CANALE con `/usr/local/bin/ichnusa-set-channel` (riavvia wfb-ng, 3 s dopo l'unità
-      aria; senza risposta in 40 s torna indietro e rimette la voce del menu); REGISTRA SU (VRX)
+      aria; senza risposta in 40 s torna indietro e rimette la voce del menu); ABBINA UNITA ARIA
+      con `/usr/local/bin/ichnusa-abbina` (`wfb_keygen`, manda `drone.key` all'unità aria con
+      `PAIR` su `ichnusa-files`, porta 5612, poi conferma con `PAIROK`; senza conferma il VRX
+      torna alla chiave vecchia in 40 s, l'unità aria in 60 s o all'accensione; stato in
+      `/run/ichnusa-abbina`, copie `*.prima-abbinamento`); REGISTRA SU (VRX)
       con il DVR di PixelPilot (`--dvr-template`, SIGUSR1) nella cartella `Video` della microSD del VRX se all'avvio c'è (exFAT/FAT32, montata in `/mnt/sd-vrx`), altrimenti in `/home/radxa/Video`; la riga VRX del menu mostra dove e lo spazio libero; AUDIO SU HDMI
       con `--audio --audio-device rockchiphdmi0` (file `/etc/ichnusa/audio-hdmi`, riavvio
       dell'interfaccia quando cambia); RISOLUZIONE HDMI con `--screen-mode 1280x720@60` (file

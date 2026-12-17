@@ -11,6 +11,9 @@ PIDFILE_FILES=/var/run/ichnusa-files.pid
 case "$1" in
     start)
         echo "Avvio ichnusa-txpower, ichnusa-cmd e ichnusa-files"
+        # abbinamento dal menu interrotto (corrente mancata durante la prova):
+        # chiave di prima, così il VRX ritrova l'unità aria
+        [ -x /usr/bin/ichnusa-files ] && /usr/bin/ichnusa-files pair-boot
         nc -ll -p 5610 -e /usr/bin/ichnusa-txpower >/dev/null 2>&1 &
         echo $! > "$PIDFILE"
         # il link adattivo non deve toccare la potenza: la decide il menu (e la pit)

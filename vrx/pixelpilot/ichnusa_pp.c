@@ -332,6 +332,29 @@ static void update_channel(const ichnusa_settings_t *cfg, bool menu_open)
     }
 }
 
+/* --- abbinamento (SISTEMA -> ABBINA UNITA ARIA) ---------------------------
+ * Lo fa /usr/local/bin/ichnusa-abbina, in sottofondo (circa 15 s, fino a 50 se
+ * non riesce e torna indietro); lo stato è una riga in /run/ichnusa-abbina. */
+#define PAIR_STATUS "/run/ichnusa-abbina"
+
+static bool pair_start(void)
+{
+    if (!air_source_cmd_ok()) return false;     /* la chiave nuova passa via radio */
+    unlink(PAIR_STATUS);                         /* niente risultato vecchio */
+    if (system("setsid /usr/local/bin/ichnusa-abbina >/dev/null 2>&1 &") != 0)
+        fprintf(stderr, "ichnusa: abbinamento non avviato\n");
+    return true;
+}
+
+static void pair_status(char *buf, int n)
+{
+    buf[0] = 0;
+    FILE *f = fopen(PAIR_STATUS, "r");
+    if (!f) { snprintf(buf, (size_t)n, "RUN AVVIO"); return; }   /* appena lanciato */
+    if (fgets(buf, n, f)) buf[strcspn(buf, "\r\n")] = 0;
+    fclose(f);
+}
+
 /* --- audio del microfono sull'HDMI --------------------------------------
  * PixelPilot lo suona solo se è partito con --audio: lo script di avvio legge
  * /etc/ichnusa/audio-hdmi (1/0). Se nel menu cambia, si scrive il file e si
@@ -444,6 +467,7 @@ void ichnusa_pp_start(const char *config_path)
     fc_source_init();
     air_source_init();
     media_set_air_request(air_source_files_request);   /* GESTIONE MULTIMEDIA */
+    menu_set_pair_backend(pair_start, pair_status);    /* SISTEMA -> ABBINA UNITA ARIA */
     player_set_backend(&pp_player);
 
     ui_init(config_path);

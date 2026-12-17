@@ -1,0 +1,89 @@
+#!/bin/bash
+# Ichnusa FPV - abbina il VRX all'unità aria con una coppia di chiavi nuova.
+# Lo lancia l'interfaccia (menu SISTEMA -> ABBINA UNITA ARIA), solo con l'unità
+# aria collegata e il drone disarmato. Serve il collegamento radio che c'è già
+# (per esempio con la chiave standard di OpenIPC): la chiave nuova viaggia lì.
+#
+#  1. wfb_keygen crea gs.key (VRX) e drone.key (unità aria);
+#  2. drone.key va all'unità aria (air/ichnusa-files, comando PAIR, porta 5612
+#     nel tunnel): lei risponde OK e dopo 2 s passa alla chiave nuova;
+#  3. il VRX passa alla sua (copia delle vecchie: *.prima-abbinamento) e
+#     riavvia wfb-ng;
+#  4. con la chiave nuova manda PAIROK: se l'unità aria risponde, fatto.
+#     Senza risposta entro 40 s torna alla chiave di prima; l'unità aria fa lo
+#     stesso dopo 60 s senza PAIROK: si ritrovano sempre.
+#
+# Lo stato, per il menu, è una riga in /run/ichnusa-abbina:
+#   RUN <fase>   in corso
+#   OK           fatto
+#   ERR <motivo> non riuscito (collegamento con la chiave di prima)
+ST=/run/ichnusa-abbina
+WAIT_S=40
+
+say() {
+    echo "$1" > "$ST"
+    echo "abbinamento: $1" | systemd-cat -t ichnusa 2>/dev/null
+}
+
+# una richiesta a ichnusa-files dell'unità aria, sempre dal tunnel (10.5.0.1)
+req() {
+    python3 - "$1" <<'EOF' 2>/dev/null
+import socket, sys
+s = socket.socket()
+s.settimeout(5)
+s.bind(("10.5.0.1", 0))
+s.connect(("10.5.0.10", 5612))
+s.sendall((sys.argv[1] + "\n").encode())
+out = b""
+while True:
+    d = s.recv(256)
+    if not d:
+        break
+    out += d
+print(out.decode(errors="replace").strip())
+EOF
+}
+
+[ "$(id -u)" = 0 ] || { echo "serve root" >&2; exit 1; }
+# già in corso (una riga RUN più vecchia di 2 minuti è di un abbinamento interrotto)
+if grep -q '^RUN' "$ST" 2>/dev/null && [ $(( $(date +%s) - $(stat -c %Y "$ST") )) -lt 120 ]; then exit 0; fi
+
+say "RUN CHIAVE"
+T=$(mktemp -d) || { say "ERR CHIAVE"; exit 1; }
+trap 'rm -rf "$T"' EXIT
+cd "$T" || exit 1
+if ! wfb_keygen >/dev/null 2>&1 || [ ! -s gs.key ] || [ "$(stat -c %s drone.key)" != 64 ]; then
+    say "ERR CHIAVE"; exit 1
+fi
+
+say "RUN INVIO"
+r=$(req "PAIR $(base64 -w0 drone.key)")
+if [ "$r" != OK ]; then
+    case "$r" in "ERR in corso") say "ERR IN CORSO" ;; *) say "ERR ARIA" ;; esac
+    exit 1
+fi
+
+say "RUN CAMBIO"
+sleep 4                                 # l'unità aria cambia dopo 2 s
+cp -p /etc/gs.key /etc/gs.key.prima-abbinamento
+cp -p /etc/drone.key /etc/drone.key.prima-abbinamento 2>/dev/null
+install -m 600 gs.key /etc/gs.key
+install -m 600 drone.key /etc/drone.key
+systemctl restart wifibroadcast@gs
+
+say "RUN PROVA"
+start=$(date +%s)
+while [ $(( $(date +%s) - start )) -lt $WAIT_S ]; do
+    sleep 2
+    if [ "$(req PAIROK)" = OK ]; then
+        say "OK"
+        exit 0
+    fi
+done
+
+# niente: chiave di prima (l'unità aria ci torna da sola)
+install -m 600 /etc/gs.key.prima-abbinamento /etc/gs.key
+[ -f /etc/drone.key.prima-abbinamento ] && install -m 600 /etc/drone.key.prima-abbinamento /etc/drone.key
+systemctl restart wifibroadcast@gs
+say "ERR PROVA"
+exit 1

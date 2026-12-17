@@ -26,6 +26,7 @@
  *     SISTEMA        vale per tutte e due le parti
  *       MODELLI        un profilo per drone: scegli, rinomina, nuovo, elimina
  *       LINGUA / LANGUAGE
+ *       ABBINA UNITA ARIA  chiave nuova per VRX e unità aria (vrx/ichnusa-abbina)
  *
  * Tipi di voce:
  *   - valore:        'change' + 'value_text'      (si cambia con sinistra/destra)
@@ -390,6 +391,7 @@ enum { PAGE_MAIN, PAGE_AIR, PAGE_VRX, PAGE_SYSTEM, PAGE_VIDEO, PAGE_LINK, PAGE_O
 /* --- modelli: un profilo di impostazioni per ogni drone (ui/models.c) --- */
 static bool del_pending;      /* ELIMINA premuto una volta: aspetta la conferma */
 static bool reboot_pending;   /* RIAVVIA VRX premuto una volta: aspetta la conferma */
+static bool pair_pending;     /* ABBINA UNITA ARIA premuto una volta: aspetta la conferma */
 static void menu_close(void);
 static int name_cursor;       /* RINOMINA: posizione del carattere in modifica  */
 
@@ -435,14 +437,69 @@ static void reboot_change(int dir)
 }
 static void reboot_text(char *b, int n) { snprintf(b, n, "%s", T(reboot_pending ? "SICURO? INVIO" : "INVIO")); }
 
+/* ABBINA UNITA ARIA: in due tempi, come RIAVVIA VRX. Lo fa il VRX (vedi
+ * menu_set_pair_backend); qui si mostra solo lo stato. Il risultato si mostra
+ * solo se l'abbinamento è partito da questo menu (dopo un riavvio: INVIO). */
+static bool (*pair_start_fn)(void);
+static void (*pair_status_fn)(char *buf, int n);
+static bool pair_started, pair_no_link;
+static bool armed_now;            /* menu_set_armed: armato = niente player né abbinamento */
+
+void menu_set_pair_backend(bool (*start)(void), void (*status)(char *buf, int n))
+{
+    pair_start_fn = start;
+    pair_status_fn = status;
+}
+static void pair_state(char *st, int n)
+{
+    st[0] = 0;
+    if (pair_started && pair_status_fn) pair_status_fn(st, n);
+}
+static bool pair_running(void)
+{
+    char st[32];
+    pair_state(st, sizeof(st));
+    return strncmp(st, "RUN", 3) == 0;
+}
+static void pair_change(int dir)
+{
+    if (dir <= 0 || !pair_start_fn || armed_now || pair_running()) return;
+    if (!pair_pending) { pair_pending = true; pair_no_link = false; return; }
+    pair_pending = false;
+    pair_no_link = !pair_start_fn();
+    pair_started = !pair_no_link;
+}
+static void pair_text(char *b, int n)
+{
+    char st[32];
+    pair_state(st, sizeof(st));
+    const char *s = "INVIO";
+    if (!pair_start_fn) s = "SOLO SUL VRX";
+    else if (strncmp(st, "RUN", 3) == 0) s = "IN CORSO...";
+    else if (armed_now) s = "DISARMA PRIMA";
+    else if (pair_pending) s = "SICURO? INVIO";
+    else if (pair_no_link) s = "ARIA NON COLLEGATA";
+    else if (strcmp(st, "OK") == 0) s = "FATTO";
+    else if (strcmp(st, "ERR ARIA") == 0) s = "ARIA NON RISPONDE";
+    else if (strcmp(st, "ERR IN CORSO") == 0) s = "GIA IN CORSO";
+    else if (strncmp(st, "ERR", 3) == 0) s = "NON RIUSCITO";
+    snprintf(b, n, "%s", T(s));
+}
+static bool pair_color(lv_color_t *c)
+{
+    char st[32];
+    pair_state(st, sizeof(st));
+    if (pair_pending || pair_no_link || (strncmp(st, "ERR", 3) == 0 && !armed_now)) { *c = lv_color_hex(0xFF5252); return true; }
+    if (strcmp(st, "OK") == 0) { *c = lv_color_hex(0x4CAF50); return true; }
+    if (strncmp(st, "RUN", 3) == 0) { *c = lv_color_hex(0xFFC107); return true; }
+    return false;
+}
+
 static void del_text(char *b, int n)
 {
     if (models_count() <= 1) snprintf(b, n, "%s", T("ULTIMO MODELLO"));
     else snprintf(b, n, "%s", T(del_pending ? "SICURO? INVIO" : "INVIO"));
 }
-
-/* abbinamento unità aria <-> VRX: si potrà fare solo sul VRX vero */
-static void pair_text(char *b, int n) { snprintf(b, n, "%s", T("SOLO SUL VRX")); }
 
 /* RINOMINA: mentre lo si modifica il nome è lungo sempre ICHNUSA_NAME_LEN
  * (spazi in fondo, tolti al salvataggio) */
@@ -566,7 +623,6 @@ static media_file_t act;          /* il video aperto */
 static media_src_t act_src;
 static long long act_dur_ms;      /* -1 = non si sa */
 static bool act_del_pending;
-static bool armed_now;            /* menu_set_armed: con il drone armato non si riproduce */
 static bool suspended;            /* menu nascosto mentre va il player */
 static void enter_page(int p);
 static void go_back(void);
@@ -758,7 +814,7 @@ static const menu_item_t file_items[] = {
 /* voci "azione": si attivano solo con INVIO, senza frecce */
 static bool is_action_fn(void (*f)(int))
 {
-    return f == new_change || f == del_change || f == reboot_change || f == delall_change ||
+    return f == new_change || f == del_change || f == reboot_change || f == delall_change || f == pair_change ||
            f == play_change || f == actdel_change || is_file_slot_fn(f);
 }
 
@@ -794,6 +850,7 @@ static const menu_item_t system_items[] = {
     {LV_SYMBOL_LIST "  MODELLI",         NULL, models_menu_text, NULL, PAGE_MODELS},
     /* in tutte e due le lingue: si trova anche senza capire l'italiano */
     {LV_SYMBOL_KEYBOARD "  LINGUA / LANGUAGE", lang_change, lang_text, NULL, -1},
+    {LV_SYMBOL_SHUFFLE "  ABBINA UNITA ARIA", pair_change, pair_text, pair_color, -1},
     {LV_SYMBOL_REFRESH "  RIAVVIA VRX",  reboot_change, reboot_text, NULL, -1},
     {"INDIETRO",                         NULL, NULL, NULL, -1},
 };
@@ -888,7 +945,6 @@ static const menu_item_t models_items[] = {
     {"RINOMINA",        NULL,         NULL,       NULL,      PAGE_RENAME},
     {"NUOVO MODELLO",   new_change,   new_text,   NULL,      -1},
     {"ELIMINA MODELLO", del_change,   del_text,   NULL,      -1},
-    {"ABBINA DRONE",    NULL,         pair_text,  NULL,      -1},
     {"INDIETRO",        NULL,         NULL,       NULL,      -1},
 };
 
@@ -1058,8 +1114,8 @@ static void media_timer_cb(lv_timer_t *t)
             seen_version[MEDIA_AIR] = media_version(MEDIA_AIR);
             refresh();
         }
-    } else if (page == PAGE_FILE) {
-        refresh();                    /* RIPRODUCI dipende da armato / disarmato */
+    } else if (page == PAGE_FILE || page == PAGE_SYSTEM) {
+        refresh();                    /* RIPRODUCI e ABBINA dipendono da armato, stato dell'abbinamento */
     } else if (is_file_page() && media_version(file_src()) != seen_version[file_src()]) {
         show_page();
         if (selected >= page_count()) selected = page_count() - 1;
@@ -1211,6 +1267,7 @@ void menu_handle_key(uint32_t key)
     /* la conferma di ELIMINA vale solo per il tasto subito dopo */
     if (!(key == LV_KEY_ENTER && it->change == del_change)) del_pending = false;
     if (!(key == LV_KEY_ENTER && it->change == reboot_change)) reboot_pending = false;
+    if (!(key == LV_KEY_ENTER && it->change == pair_change)) pair_pending = false;
     if (!(key == LV_KEY_ENTER && it->change == actdel_change)) act_del_pending = false;
     if (!(key == LV_KEY_ENTER && it->change == delall_change)) delall_pending = false;
     /* elenco dei file: SU sulla prima riga / GIU sull'ultima fanno scorrere */

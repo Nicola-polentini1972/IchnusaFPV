@@ -8,6 +8,9 @@
 #                     (senza SD: "NOSD" e "END")
 #   DEL <nome>    ->  "OK" oppure "ERR <motivo>"
 #   DELALL        ->  "OK <quanti>" (cancella tutti i video tranne quello in scrittura)
+#   PAIR <base64> ->  "OK" oppure "ERR <motivo>": abbinamento dal menu del VRX
+#                     (SISTEMA -> ABBINA UNITA ARIA), vedi sotto
+#   PAIROK        ->  "OK": il VRX si sente con la chiave nuova, si tiene
 # Tocca solo i video di majestic nella cartella principale della SD (00000.mp4,
 # 00001.mp4 ...): gli altri file della SD restano. Un file modificato negli
 # ultimi BUSY_S secondi è quello che majestic sta registrando: non si cancella.
@@ -18,6 +21,51 @@ log() { logger -t ichnusa "$*"; }
 sd_ok() { grep " $SD " /proc/mounts | grep -q " rw,"; }
 is_video() { case "$1" in *[!0-9]*.mp4|.mp4) return 1 ;; [0-9]*.mp4) return 0 ;; esac; return 1; }
 age() { echo $(( $(date +%s) - $(stat -c %Y "$1") )); }
+
+# --- abbinamento ---------------------------------------------------------------
+# Il VRX crea una coppia di chiavi wfb-ng nuova e manda qui la metà dell'unità
+# aria (drone.key, 64 byte, in base64). Si risponde OK, poi dopo 2 s si mette la
+# chiave e si riavviano solo i programmi radio (wifibroadcast start: video,
+# tunnel, telemetria; la camera no). Il VRX passa alla sua metà e conferma con
+# PAIROK. Senza conferma entro PAIR_WAIT_S si torna alla chiave di prima, e così
+# fa anche il VRX: si ritrovano sempre. Se la corrente manca durante la prova,
+# all'accensione S99ichnusa-txpower torna alla chiave di prima.
+KEY=/etc/drone.key
+KEY_OLD=/etc/drone.key.prima-abbinamento
+PAIR_MARK=/etc/ichnusa-abbinamento-in-prova
+PAIR_WAIT_S=60
+PIT_MBM=50                     # come in ichnusa-cmd
+
+# riavvio dei programmi radio, rimettendo la potenza minima se c'era la pit
+# (wifibroadcast start rimette quella di volo scritta in wfb.yaml)
+radio_restart() {
+    wifibroadcast start >/dev/null 2>&1
+    read -r pit 2>/dev/null < /tmp/ichnusa/pit_on
+    [ "$pit" = 1 ] && iw dev wlan0 set txpower fixed $PIT_MBM
+}
+pair_revert() {
+    [ -f "$KEY_OLD" ] && cp "$KEY_OLD" "$KEY" && chmod 600 "$KEY"
+    rm -f "$PAIR_MARK"
+    radio_restart
+    log "abbinamento non confermato dal VRX: torno alla chiave di prima"
+}
+if [ "$1" = pair-switch ]; then          # in sottofondo, lanciato da PAIR
+    sleep 2
+    cp "$KEY" "$KEY_OLD" && chmod 600 "$KEY_OLD"
+    touch "$PAIR_MARK"
+    cp /tmp/ichnusa-drone.key "$KEY" && chmod 600 "$KEY"
+    rm -f /tmp/ichnusa-drone.key
+    radio_restart
+    log "abbinamento: chiave nuova, aspetto la conferma del VRX (${PAIR_WAIT_S} s)"
+    sleep $PAIR_WAIT_S
+    [ -f "$PAIR_MARK" ] && pair_revert
+    exit 0
+fi
+if [ "$1" = pair-boot ]; then           # dall'avvio: prova interrotta (corrente mancata)
+    [ -f "$PAIR_MARK" ] && pair_revert
+    exit 0
+fi
+
 
 read -t 5 cmd arg || exit 0
 cmd=$(echo "$cmd" | tr -d '\r'); arg=$(echo "$arg" | tr -d '\r')
@@ -53,6 +101,25 @@ case "$cmd" in
         done
         log "menu: cancellati $c video dalla SD"
         echo "OK $c"
+        ;;
+    PAIR)
+        if [ -f "$PAIR_MARK" ]; then echo "ERR in corso"; exit 0; fi
+        echo "$arg" | base64 -d > /tmp/ichnusa-drone.key 2>/dev/null
+        if [ "$(wc -c < /tmp/ichnusa-drone.key)" != 64 ]; then
+            rm -f /tmp/ichnusa-drone.key; echo "ERR chiave"; exit 0
+        fi
+        chmod 600 /tmp/ichnusa-drone.key
+        log "abbinamento chiesto dal VRX"
+        echo OK
+        # staccato da nc: la connessione si chiude, il cambio continua
+        setsid "$0" pair-switch </dev/null >/dev/null 2>&1 &
+        ;;
+    PAIROK)
+        if [ -f "$PAIR_MARK" ]; then
+            rm -f "$PAIR_MARK"
+            log "abbinamento confermato: il VRX si sente con la chiave nuova"
+        fi
+        echo OK
         ;;
     *)
         echo "ERR comando"

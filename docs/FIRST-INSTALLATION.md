@@ -216,6 +216,11 @@ the VRX screen.
 From now on the network cable is no longer needed: the air unit and the VRX talk over the
 radio.
 
+> **Changing the key later, without a PC:** once the air unit and the VRX already see each
+> other, the goggles menu **SYSTEM → PAIR AIR UNIT** (drone disarmed, ENTER twice) creates a new
+> key and puts it on both. After about 15 seconds **DONE** appears. If something goes wrong
+> (**FAILED**), within a minute they go back to the previous key by themselves.
+
 ---
 
 ## Step 6 – Connect the flight controller

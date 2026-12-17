@@ -210,6 +210,11 @@ camera** con l'OSD sopra.
 
 Da qui in poi il cavo di rete non serve più: unità aria e VRX si parlano via radio.
 
+> **Cambiare la chiave più avanti, senza PC:** quando unità aria e VRX si vedono già, dal menu
+> degli occhiali **SISTEMA → ABBINA UNITÀ ARIA** (drone disarmato, INVIO due volte) crea una
+> chiave nuova e la mette su tutti e due. Dopo circa 15 secondi compare **FATTO**. Se qualcosa
+> va storto (**NON RIUSCITO**), entro un minuto tornano da soli alla chiave di prima.
+
 ---
 
 ## Passo 6 – Collegare il flight controller
