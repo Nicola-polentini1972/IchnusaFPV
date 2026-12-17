@@ -2,6 +2,9 @@
 
 🇬🇧 English: [INSTALLATION.md](INSTALLATION.md)
 
+> **Prima volta e poca esperienza?** C'è una guida semplice, passo per passo, con i file già
+> pronti: [PRIMA-INSTALLAZIONE.md](PRIMA-INSTALLAZIONE.md).
+
 Questo manuale spiega come installare Ichnusa FPV su un'unità aria e un VRX nuovi.
 I passaggi sono quelli eseguiti sull'impianto di sviluppo (dicembre 2026). Una
 installazione completa da zero su hardware diverso non è ancora stata ripetuta:
