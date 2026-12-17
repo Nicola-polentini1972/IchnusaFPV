@@ -8,7 +8,7 @@ error correction are the proven ones. Ichnusa adds what you see on screen and a 
 controls the whole system from the VRX.
 
 Installation: [INSTALLATION.md](INSTALLATION.md). Ready-made VRX image for
-RKDevTool (Italian): [IMMAGINE-VRX.md](IMMAGINE-VRX.md).
+RKDevTool: [VRX-IMAGE.md](VRX-IMAGE.md).
 
 ---
 

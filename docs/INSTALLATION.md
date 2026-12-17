@@ -253,7 +253,7 @@ installed alongside and is chosen at boot, step 4.7). User `radxa`, with passwor
 In the examples the VRX is `192.168.1.18`.
 
 > **Quick way:** instead of steps 4.1–4.7 you can write the ready-made image to the VRX with
-> RKDevTool: see [IMMAGINE-VRX.md](IMMAGINE-VRX.md) (Italian). After that only the keys are
+> RKDevTool: see [VRX-IMAGE.md](VRX-IMAGE.md). After that only the keys are
 > left (4.8).
 
 > **Always compile with a single process (`-j1`).** With 1 GB of RAM, `-j4` freezes the VRX

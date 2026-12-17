@@ -10,7 +10,7 @@ radio, video e FEC sono quelli già collaudati, noi scriviamo solo quello che si
 
 📖 **Installazione su unità aria e VRX: [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md)** · 🇬🇧 **Installation: [docs/INSTALLATION.md](docs/INSTALLATION.md)**
 
-💾 **VRX pronto con RKDevTool: [docs/IMMAGINE-VRX.md](docs/IMMAGINE-VRX.md)**
+💾 **VRX pronto con RKDevTool: [docs/IMMAGINE-VRX.md](docs/IMMAGINE-VRX.md)** · 🇬🇧 **VRX image: [docs/VRX-IMAGE.md](docs/VRX-IMAGE.md)**
 
 📡 **Unità aria pronta (OpenIPC Companion o SSH): `unit-air-ssc338q-AAAAMMGG.tgz` nelle release, vedi [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md#3-unità-aria)**
 

@@ -1,5 +1,7 @@
 # Immagine del VRX per RKDevTool
 
+🇬🇧 English: [VRX-IMAGE.md](VRX-IMAGE.md)
+
 Invece di installare tutto a mano (vedi [INSTALLAZIONE.md](INSTALLAZIONE.md), punto 4) si può
 scrivere sul VRX un'immagine già pronta, con RKDevTool, come si fa con Ruby.
 
