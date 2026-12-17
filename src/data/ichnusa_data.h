@@ -21,6 +21,8 @@ typedef enum {
     AIR_SD_MISSING,   /* non c'è */
     AIR_SD_READONLY,  /* in sola lettura: non si registra */
 } air_sd_t;
+#define AIR_TEMP_WARM_C 75   /* temperatura unità aria: da qui gialla        */
+#define AIR_TEMP_HOT_C  85   /* da qui rossa e avviso: la radio può bloccarsi */
 #define AIR_SD_FULL_MB 500   /* sotto questo spazio libero: "SD ARIA PIENA" (~1,5 min a 40 Mbps) */
 
 typedef struct {
@@ -37,6 +39,8 @@ typedef struct {
     float    txpower_dbm;                  /* potenza di uscita reale, dBm      */
     uint8_t  air_sd;                       /* SD dell'unità aria, vedi air_sd_t */
     uint32_t air_sd_free_mb;               /* spazio libero sulla SD aria, MB   */
+    bool     air_temp_ok;                  /* arriva la temperatura dell'air?   */
+    float    air_temp_c;                   /* temperatura del processore, °C    */
 
     /* --- flight controller (MSP / MAVLink) --- */
     bool     fc_ok;                        /* arriva telemetria dal FC?          */

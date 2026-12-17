@@ -402,6 +402,11 @@ Provato: video `_zero` e OSD durano uguale, 2029 fotogrammi tutti e due.
       (`/proc/net/rtl88*/wlan0/txpwr_total_dbm`) e la dà sulla porta TCP 5610; il VRX si
       collega nel tunnel wfb-ng (10.5.0.10) da `src/data/air_source.c`. È la potenza impostata
       nel driver, non misurata con uno strumento.
+- [x] **Temperatura dell'unità aria nell'OSD**: riga "ARIA 63°C" sotto la potenza (nelle barre
+      solo "63°C"): grigia, gialla da 75 °C, rossa da 85 °C con l'avviso "UNITA ARIA CALDA".
+      Troppo calda la radio smette di trasmettere (provato: bloccata a 88 °C sul banco, senza
+      aria). La manda `air/ichnusa-txpower` (riga `TEMP`, da `ipcinfo --temp`) sulla stessa
+      porta 5610; finisce anche nel file dell'OSD delle registrazioni (`air_temp_c`).
 
       ![Modalità PIT: potenza minima con i motori disarmati](docs/pit.png)
 - [x] **Link adattivo di OpenIPC** (alink): con il link adattivo attivo bitrate, MCS e potenza

@@ -8,7 +8,8 @@
  * in ritardo, o la connessione si riapre): l'ultimo valore resta valido per
  * HOLD_MS, poi l'OSD scrive "POTENZA --". La potenza cambia di rado (menu,
  * pit all'armo), quindi tenerla qualche secondo in più non inganna.
- * Ogni secondo arriva anche "SD <MB liberi>" / "SD NO" / "SD RO": lo stato della SD.
+ * Ogni secondo arriva anche "SD <MB liberi>" / "SD NO" / "SD RO": lo stato della SD,
+ * e "TEMP <°C>": la temperatura del processore dell'unità aria.
  */
 #include "air_source.h"
 
@@ -37,6 +38,9 @@ static bool     txpwr_valid;
 static uint8_t  sd_state = AIR_SD_UNKNOWN;   /* riga "SD ..." */
 static uint32_t sd_free_mb;
 static uint32_t sd_when_ms;
+static float    temp_c;
+static uint32_t temp_when_ms;
+static bool     temp_valid;
 static bool     started;
 static char     state_line[256];   /* ultima riga di stato da mandare */
 
@@ -70,6 +74,17 @@ static void handle_sd(const char *v)
 static void handle_line(const char *line)
 {
     if (strncmp(line, "SD ", 3) == 0) { handle_sd(line + 3); return; }
+    if (strncmp(line, "TEMP ", 5) == 0) {
+        char *e;
+        float t = strtof(line + 5, &e);
+        if (e == line + 5 || t < -40.0f || t > 200.0f) return;   /* "TEMP NA" */
+        pthread_mutex_lock(&lock);
+        temp_c = t;
+        temp_when_ms = now_ms();
+        temp_valid = true;
+        pthread_mutex_unlock(&lock);
+        return;
+    }
     if (strncmp(line, "TXPWR ", 6) != 0) return;
     char *end;
     float v = strtof(line + 6, &end);
@@ -231,5 +246,7 @@ void air_source_update(ichnusa_data_t *d)
     bool sd_fresh = sd_state != AIR_SD_UNKNOWN && now_ms() - sd_when_ms < HOLD_MS;
     d->air_sd = sd_fresh ? sd_state : AIR_SD_UNKNOWN;
     d->air_sd_free_mb = sd_free_mb;
+    d->air_temp_ok = temp_valid && now_ms() - temp_when_ms < HOLD_MS;
+    d->air_temp_c = temp_c;
     pthread_mutex_unlock(&lock);
 }

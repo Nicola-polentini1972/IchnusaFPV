@@ -71,6 +71,10 @@ void data_source_update(ichnusa_data_t *d, uint32_t now_ms)
     else if (sd && strcmp(sd, "RO") == 0) d->air_sd = AIR_SD_READONLY;
     else if (sd && strcmp(sd, "FULL") == 0) d->air_sd_free_mb = 120;
     d->flight_time_s = d->armed ? (uint32_t)(t - 3.0f) : 0;
+    /* temperatura dell'unità aria: 62 °C, ICHNUSA_SIM_TEMP=<°C> per provare i colori */
+    const char *tc = getenv("ICHNUSA_SIM_TEMP");
+    d->air_temp_ok = true;
+    d->air_temp_c = tc ? (float)atof(tc) : 62.0f;
 
     /* modalità di volo: il pilota cambia modo durante il ciclo di 20 s;
      * quando il segnale cade il FC va in FAILSAFE */

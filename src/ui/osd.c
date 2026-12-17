@@ -150,7 +150,7 @@ static bool rec_beside(void)
 {
     return cfg->osd_pos[OSD_EL_REC] == cfg->osd_pos[OSD_EL_FLIGHT] && cfg->show_el[OSD_EL_FLIGHT];
 }
-static lv_obj_t *bitrate_lbl, *mcs_lbl, *channel_lbl, *pkts_lbl, *power_lbl;
+static lv_obj_t *bitrate_lbl, *mcs_lbl, *channel_lbl, *pkts_lbl, *power_lbl, *temp_lbl;
 static lv_obj_t *volt_lbl, *cell_lbl, *amp_lbl;
 static lv_obj_t *alt_lbl, *spd_lbl, *gps_lbl;
 static lv_obj_t *home_lbl, *home_arrow_box, *home_arrow_head, *home_arrow_shaft;
@@ -360,6 +360,7 @@ static void create_stats_panel(lv_obj_t *parent)
     channel_lbl = label_create(c1, SZ_SMALL, ROLE_DIM);
     pkts_lbl = label_create(c2, SZ_SMALL, ROLE_DIM);
     power_lbl = label_create(c2, SZ_SMALL, ROLE_STATUS);
+    temp_lbl = label_create(c2, SZ_SMALL, ROLE_STATUS);   /* temperatura unità aria */
 }
 
 static void create_flight_panel(lv_obj_t *parent)
@@ -1045,6 +1046,7 @@ static void update_warning(const ichnusa_data_t *d, bool bat_low, bool too_high)
     else if (cfg->warn_lq > 0 && d->link_quality < cfg->warn_lq) msg = T("SEGNALE DEBOLE");
     else if (bat_low) msg = T("BATTERIA BASSA");
     else if (too_high) msg = T("ALTEZZA MASSIMA");
+    else if (d->air_temp_ok && d->air_temp_c >= AIR_TEMP_HOT_C) msg = T("UNITA ARIA CALDA");
     /* la SD solo a terra: in volo il centro resta agli allarmi di volo
      * (il riquadro REC dice comunque NO SD) */
     else if (!d->armed) msg = air_sd_problem(d);
@@ -1155,6 +1157,16 @@ void osd_update(const ichnusa_data_t *d)
                      (int)lroundf(powf(10.0f, d->txpower_dbm / 10.0f)));
     else label_printf(power_lbl, "%s", bars ? "-- mW" : T("POTENZA --"));
     lv_obj_set_style_text_color(power_lbl, pit ? COL_WARN : COL_DIM, 0);
+    /* temperatura dell'unità aria: troppo calda la radio smette di trasmettere */
+    if (d->air_temp_ok) {
+        int tc = (int)lroundf(d->air_temp_c);
+        label_printf(temp_lbl, bars ? "%d°C" : T("ARIA %d°C"), tc);
+        lv_obj_set_style_text_color(temp_lbl, tc >= AIR_TEMP_HOT_C ? COL_BAD
+                                    : tc >= AIR_TEMP_WARM_C ? COL_WARN : COL_DIM, 0);
+    } else {
+        label_printf(temp_lbl, "%s", bars ? "--°C" : T("ARIA --°C"));
+        lv_obj_set_style_text_color(temp_lbl, COL_DIM, 0);
+    }
 
     /* --- volo --- */
     label_printf(time_lbl, "%02lu:%02lu",

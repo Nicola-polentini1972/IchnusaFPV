@@ -6,6 +6,8 @@
 #                  velocità MCS (alink la può cambiare)
 #   "SD <MB>"      SD inserita, MB liberi; "SD NO" se manca, "SD RO" se è in
 #                  sola lettura (scheda rovinata o protetta)
+#   "TEMP <°C>"    temperatura del processore (ipcinfo --temp); troppo calda,
+#                  la radio smette di trasmettere
 # Legge e basta: non cambia nessuna impostazione.
 SD=/mnt/mmcblk0p1
 sd_state() {
@@ -18,6 +20,7 @@ while :; do
     f=$(ls /proc/net/rtl88*/wlan0/txpwr_total_dbm 2>/dev/null | head -n 1)
     v=$(awk '/ MCS0 1T /{print $3; exit}' "$f" 2>/dev/null)
     s=$(sd_state)
-    printf 'TXPWR %s\nSD %s\n' "${v:-NA}" "${s:-NO}" || exit 0
+    t=$(ipcinfo --temp 2>/dev/null)
+    printf 'TXPWR %s\nSD %s\nTEMP %s\n' "${v:-NA}" "${s:-NO}" "${t:-NA}" || exit 0
     sleep 1
 done
