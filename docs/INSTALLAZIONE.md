@@ -78,6 +78,18 @@ Serve anche:
 Collegare l'unità aria alla rete di casa con il cavo Ethernet e trovare il suo indirizzo IP
 nella pagina del router. Negli esempi è `192.168.1.7`: sostituirlo con il proprio.
 
+> **Strada più semplice: Ichnusa Installer VTX** (`Ichnusa-Installer-VTX-X.Y.Z.exe` nelle
+> release; su Linux `ichnusa-installer-vtx-X.Y.Z-linux.sh`). Fa da solo, in quest'ordine, quello
+> che segue in questo punto: trova unità aria e VRX in rete, controlla che sia una SSC338Q,
+> salva la copia della flash (3.1) in Documenti\Ichnusa FPV, carica `unit-air-ssc338q-AAAAMMGG.tgz`
+> con controllo MD5 e lo scrive (caso 1 o caso 2 qui sotto, correzione del bootloader compresa),
+> ritrova l'unità dopo il riavvio, fa scegliere la password e copia la chiave del VRX (3.3).
+> **Solo abbina** fa solo l'ultimo passo. Entra con una chiave SSH sua
+> (`%LOCALAPPDATA%\Ichnusa FPV\installer-vtx`): le password si scrivono una volta sola.
+> Uso passo per passo: [PRIMA-INSTALLAZIONE.md](PRIMA-INSTALLAZIONE.md), passo 4. Si crea con
+> `tools\crea-installer-vtx.cmd [firmware.tgz]` (con il firmware, lo mette dentro l'exe).
+> *Abbinamento provato; scrittura del firmware non ancora provata con l'installer.*
+
 > **Strada veloce:** il firmware dell'unità aria già pronto, `unit-air-ssc338q-AAAAMMGG.tgz`
 > (nella pagina delle release su GitHub), contiene il firmware OpenIPC wfb-ng di serie per la
 > RunCam WiFiLink **più** gli script Ichnusa e la telemetria già impostata: sostituisce i punti
@@ -134,8 +146,11 @@ nella pagina del router. Negli esempi è `192.168.1.7`: sostituirlo con il propr
 >
 > Al primo avvio OpenIPC imposta da solo video, radio e link adattivo.
 >
-> Il file si crea dal firmware di serie con `air/crea-firmware.sh` (Linux o WSL, con
-> squashfs-tools e fakeroot): aggiunge solo i file Ichnusa, niente chiavi né password.
+> Il file si crea con `air/crea-firmware.sh` (Linux o WSL, con squashfs-tools e fakeroot)
+> partendo da un firmware con **kernel dell'8/12/2026 o più nuovo**, per esempio il precedente
+> `unit-air-ssc338q-20261211.tgz`: aggiunge solo i file Ichnusa, niente chiavi né password.
+> ⚠️ Con il kernel di `ssc338q_wfbng_runcam-wifilink-nor.tgz` del 20/11/2026 un'unità con la
+> flash "split" (caso 2) non riparte: lo script e l'installer lo rifiutano.
 
 ### 3.1 Copia della flash (prima di tutto)
 

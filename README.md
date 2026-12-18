@@ -14,7 +14,7 @@ radio, video e FEC sono quelli già collaudati, noi scriviamo solo quello che si
 
 💾 **VRX pronto con RKDevTool: [docs/IMMAGINE-VRX.md](docs/IMMAGINE-VRX.md)** · 🇬🇧 **VRX image: [docs/VRX-IMAGE.md](docs/VRX-IMAGE.md)**
 
-📡 **Unità aria pronta (OpenIPC Companion o SSH): `unit-air-ssc338q-AAAAMMGG.tgz` nelle release, vedi [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md#3-unità-aria)**
+📡 **Unità aria pronta: `unit-air-ssc338q-AAAAMMGG.tgz` nelle release, si installa con Ichnusa Installer VTX (`Ichnusa-Installer-VTX-X.Y.Z.exe`, su Linux `ichnusa-installer-vtx-X.Y.Z-linux.sh`), vedi [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md#3-unità-aria)**
 
 La versione compare in basso nella schermata di avvio e nel menu. Si cambia in un solo
 posto, la riga `project(ichnusa_ui VERSION 1.6.0 LANGUAGES C)` in `CMakeLists.txt`, poi si
@@ -275,6 +275,18 @@ crea `build\Ichnusa-OSD-<versione>.exe` con IExpress di Windows (serve prima
 amministratore, in `%LOCALAPPDATA%\Programs\Ichnusa OSD`, con icona nel menu Start
 e sul desktop; se manca ffmpeg propone di installarlo con winget. Si disinstalla
 da Impostazioni → App → Ichnusa OSD (video e `.osd.mov` restano).
+
+### Ichnusa Installer VTX (unità aria)
+
+`tools\installer-vtx\ichnusa-installer-vtx.ps1` (Windows, finestra) e
+`tools/installer-vtx/ichnusa-installer-vtx.sh` (Linux, terminale): installano il firmware
+dell'unità aria e la abbinano al VRX, senza Companion né comandi. Cosa fanno: punto 3 di
+[docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md#3-unità-aria); uso: passo 4 di
+[docs/PRIMA-INSTALLAZIONE.md](docs/PRIMA-INSTALLAZIONE.md).
+`tools\crea-installer-vtx.cmd [unit-air-ssc338q-AAAAMMGG.tgz]` crea
+`build\Ichnusa-Installer-VTX-<versione>.exe` (con IExpress; il firmware, se indicato, va
+dentro l'exe) e `build\ichnusa-installer-vtx-<versione>-linux.sh`.
+Per provarli senza scrivere niente: `-Prova` / `--prova`.
 
 ### Video del VRX: tempo a zero
 

@@ -369,6 +369,21 @@ function ControllaFirmware([string]$fw) {
     foreach ($n in 'uImage.ssc338q', 'rootfs.squashfs.ssc338q', 'firmware.bin.ssc338q') {
         if ($elenco -notcontains $n) { Ferma ((L "Nel firmware manca $n : non è il pacchetto giusto." "$n is missing from the firmware: wrong package.")) }
     }
+    # data del kernel (intestazione uImage, byte 8-11): con un kernel più vecchio dell'8/12/2026
+    # l'unità con la flash "split" non riparte (provato il 17/12/2026)
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ("ichnusa-fw-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    try {
+        & $Tar -xzf $fw -C $tmp uImage.ssc338q 2>$null
+        $k = Join-Path $tmp 'uImage.ssc338q'
+        if (-not (Test-Path -LiteralPath $k)) { Ferma (L 'Non riesco a leggere il kernel nel firmware.' 'Cannot read the kernel in the firmware.') }
+        $b = [IO.File]::ReadAllBytes($k)
+        $sec = ([long]$b[8] -shl 24) + ([long]$b[9] -shl 16) + ([long]$b[10] -shl 8) + [long]$b[11]
+        $data = [DateTimeOffset]::FromUnixTimeSeconds($sec).UtcDateTime
+        if ($data -lt [datetime]'2026-12-08') {
+            Ferma (L "Il kernel del firmware è troppo vecchio ($($data.ToString('yyyy-MM-dd'))): l'unità aria non ripartirebbe. Usa un firmware Ichnusa più recente." "The firmware kernel is too old ($($data.ToString('yyyy-MM-dd'))): the air unit would not restart. Use a newer Ichnusa firmware.")
+        }
+    } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
     Scrivi ((L 'Firmware: ' 'Firmware: ') + [IO.Path]::GetFileName($fw) + " ($([Math]::Round((Get-Item -LiteralPath $fw).Length / 1MB, 1)) MB)")
 }
 

@@ -135,6 +135,12 @@ controlla_firmware() {
     for n in uImage.ssc338q rootfs.squashfs.ssc338q firmware.bin.ssc338q; do
         tar -tzf - < "$fw" 2>/dev/null | grep -qx "$n" || ferma "$(L "Nel firmware manca $n: non è il pacchetto giusto." "$n is missing from the firmware: wrong package.")"
     done
+    # data del kernel (intestazione uImage, byte 8-11): con un kernel più vecchio dell'8/12/2026
+    # l'unità con la flash "split" non riparte (provato il 17/12/2026)
+    local kt
+    kt=$(tar -xzOf - uImage.ssc338q < "$fw" 2>/dev/null | head -c 12 | od -An -tu1 -j8 -N4 | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 }')
+    [ -n "$kt" ] || ferma "$(L 'Non riesco a leggere il kernel nel firmware.' 'Cannot read the kernel in the firmware.')"
+    [ "$kt" -ge 1796688000 ] || ferma "$(L "Il kernel del firmware è troppo vecchio ($(date -u -d @$kt +%F 2>/dev/null)): l'unità aria non ripartirebbe. Usa un firmware Ichnusa più recente." "The firmware kernel is too old ($(date -u -d @$kt +%F 2>/dev/null)): the air unit would not restart. Use a newer Ichnusa firmware.")"
     ok "$(L 'Firmware' 'Firmware'): $(basename "$fw") ($(( $(wc -c < "$fw") / 1024 )) KB)"
 }
 

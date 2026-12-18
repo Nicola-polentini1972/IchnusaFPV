@@ -2,8 +2,10 @@
 # Ichnusa FPV - crea il firmware dell'unità aria da distribuire (installabile
 # con OpenIPC Companion o con sysupgrade).
 #
-# Parte dal firmware OpenIPC wfb-ng di serie per la RunCam WiFiLink
-# (ssc338q_wfbng_runcam-wifilink-nor.tgz) e aggiunge nel rootfs solo:
+# Parte da un firmware OpenIPC wfb-ng per la RunCam WiFiLink con kernel dell'8
+# dicembre 2026 o più nuovo (un nightly, oppure un firmware Ichnusa già fatto,
+# per esempio unit-air-ssc338q-20261211.tgz: gli script vengono rimessi nuovi)
+# e aggiunge nel rootfs solo:
 #   - /usr/bin/ichnusa-cmd, /usr/bin/ichnusa-txpower, /usr/bin/ichnusa-files, /etc/init.d/S99ichnusa-txpower
 #   - /usr/bin/wifibroadcast: mavfwd con "-a 0" (telemetria nei due sensi, byte così come sono)
 #   - /etc/wfb.yaml: router della telemetria "mavfwd"
@@ -15,8 +17,12 @@
 # serie: niente di personale. Il resto (video, link adattivo, potenza) lo
 # imposta il primo avvio di OpenIPC.
 #
+# ATTENZIONE: con un kernel più vecchio (per esempio ssc338q_wfbng_runcam-wifilink-nor.tgz
+# del 20 novembre 2026) l'unità con la flash "split" si avvia a metà e non resta in
+# rete (provato il 17/12/2026): lo script lo rifiuta.
+#
 # Serve Linux (va bene WSL) con squashfs-tools e fakeroot. Dalla cartella del progetto:
-#   sh air/crea-firmware.sh ssc338q_wfbng_runcam-wifilink-nor.tgz unit-air-ssc338q-AAAAMMGG.tgz
+#   sh air/crea-firmware.sh unit-air-ssc338q-20261211.tgz unit-air-ssc338q-AAAAMMGG.tgz
 set -e
 
 IN=$1; OUT=$2
@@ -34,6 +40,16 @@ tar xzf "$IN"
 [ -f uImage.ssc338q ] && [ -f rootfs.squashfs.ssc338q ] || { echo "nel .tgz mancano uImage.ssc338q o rootfs.squashfs.ssc338q"; exit 1; }
 md5sum -c uImage.ssc338q.md5sum rootfs.squashfs.ssc338q.md5sum
 
+# data del kernel (intestazione uImage, byte 8-11): almeno 8 dicembre 2026
+KMIN=$(date -u -d 2026-12-08 +%s)
+ktime=$(od -An -tu1 -j8 -N4 uImage.ssc338q | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 }')
+if [ "$ktime" -lt "$KMIN" ]; then
+    echo "kernel troppo vecchio: $(date -u -d @$ktime +%F) (serve 2026-12-08 o più nuovo)."
+    echo "Con la flash \"split\" l'unità non ripartirebbe. Usa un nightly recente o unit-air-ssc338q-20261211.tgz."
+    exit 1
+fi
+echo "kernel del $(date -u -d @$ktime +%F): va bene"
+
 for f in ichnusa-cmd ichnusa-txpower ichnusa-files S99ichnusa-txpower; do
     if grep -q "$(printf '\r')" "$AIR/$f"; then echo "$f ha la fine riga Windows (CRLF)"; exit 1; fi
 done
@@ -45,7 +61,7 @@ fakeroot -s fr.state sh -e -c "
     install -m 755 -o 0 -g 0 '$AIR/ichnusa-txpower' root/usr/bin/ichnusa-txpower
     install -m 755 -o 0 -g 0 '$AIR/ichnusa-files' root/usr/bin/ichnusa-files
     install -m 755 -o 0 -g 0 '$AIR/S99ichnusa-txpower' root/etc/init.d/S99ichnusa-txpower
-    sed -i 's/ -a 15 -t / -a 0 -t /' root/usr/bin/wifibroadcast
+    sed -i 's/ -a 15 -t / -a 0 -t /' root/usr/bin/wifibroadcast   # già -a 0 in un firmware Ichnusa: resta così
     sed -i 's/^  router: msposd\$/  router: mavfwd/' root/etc/wfb.yaml
     echo '$VER' > root/etc/ichnusa-versione
     rm rootfs.squashfs.ssc338q
