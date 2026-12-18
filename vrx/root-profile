@@ -10,15 +10,7 @@ mesg n 2> /dev/null || true
 
 PATH="/usr/sbin:/usr/local/sbin:$PATH"
 
-# Ichnusa: scelta del sistema all'avvio (vedi: ichnusa-mode)
-MODE=$(cat /etc/ichnusa/mode 2>/dev/null || echo ruby)
-
-if [ "$MODE" = "wfbng" ]; then
-  echo "Launching wfb-ng..."
-  /usr/local/bin/ichnusa-wfbng-start
-else
-  echo "Launching Ruby..."
-  cd /home/radxa/ruby
-  ./ruby_start
-  echo "Launching Ruby complete."
-fi
+# Ichnusa: all'accensione parte sempre wfb-ng + PixelPilot (Ruby non c'è più:
+# un VRX Ruby non riceverebbe comunque un'unità aria OpenIPC)
+echo "Launching Ichnusa (wfb-ng)..."
+/usr/local/bin/ichnusa-wfbng-start

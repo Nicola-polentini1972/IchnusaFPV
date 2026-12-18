@@ -261,8 +261,8 @@ Da qui in poi lo accende e lo spegne la voce LINK ADATTIVO del menu.
 
 ## 4. VRX
 
-Il VRX provato è un Radxa ZERO 3 con **Debian 11** (l'immagine di Ruby FPV, che resta
-installato accanto: si sceglie all'avvio, punto 4.7). Utente `radxa`, con `sudo` senza password.
+Il VRX provato è un Radxa ZERO 3 con **Debian 11** (partendo dall'immagine di Ruby FPV;
+all'avvio parte solo Ichnusa, punto 4.7). Utente `radxa`, con `sudo` senza password.
 Negli esempi il VRX è `192.168.1.18`.
 
 > **Via rapida:** invece dei punti 4.1–4.7 si può scrivere sul VRX l'immagine pronta con
@@ -422,19 +422,18 @@ lo stesso PixelPilot compilato **senza** Ichnusa come `/usr/local/bin/pixelpilot
 Dal PC copiare i file della cartella `vrx/` sul VRX:
 
 ```bash
-scp vrx/ichnusa-mode vrx/ichnusa-wfbng-start vrx/ichnusa-set-channel vrx/ichnusa-abbina vrx/root-profile vrx/pixelpilot-vuoto.json radxa@192.168.1.18:/tmp/
+scp vrx/ichnusa-wfbng-start vrx/ichnusa-set-channel vrx/ichnusa-abbina vrx/root-profile vrx/pixelpilot-vuoto.json radxa@192.168.1.18:/tmp/
 ```
 
 Sul VRX:
 
 ```
-sudo install -m 755 /tmp/ichnusa-mode /tmp/ichnusa-wfbng-start /tmp/ichnusa-set-channel /tmp/ichnusa-abbina /usr/local/bin/
+sudo install -m 755 /tmp/ichnusa-wfbng-start /tmp/ichnusa-set-channel /tmp/ichnusa-abbina /usr/local/bin/
 sudo mkdir -p /etc/ichnusa
 sudo install -m 644 /tmp/pixelpilot-vuoto.json /etc/ichnusa/
 echo ichnusa | sudo tee /etc/ichnusa/ui
 sudo cp /root/.profile /root/.profile.prima-di-ichnusa
 sudo install -m 644 /tmp/root-profile /root/.profile
-ichnusa-mode wfbng
 ```
 
 L'interfaccia parte dalla console `tty1` con l'accesso automatico di root. Se l'immagine non
@@ -450,7 +449,6 @@ Riavviare (`sudo reboot`): dopo il logo Ichnusa compaiono il video e l'OSD.
 
 | Comando sul VRX | A cosa serve |
 |---|---|
-| `ichnusa-mode wfbng` / `ichnusa-mode ruby` | sceglie il sistema al prossimo avvio |
 | `echo pixelpilot \| sudo tee /etc/ichnusa/ui` | OSD originale di PixelPilot (`ichnusa` per tornare) |
 | `sudo pkill -x pixelpilot-ichn` | riavvia l'interfaccia (riparte da sola in 2 s) |
 
@@ -576,7 +574,8 @@ Negli occhiali o sul monitor HDMI:
 
 ## 8. Tornare indietro
 
-- **VRX, a Ruby FPV:** `ichnusa-mode ruby` e `sudo reboot`.
+- **VRX, a Ruby FPV:** non c'è più la scelta all'avvio; si riscrive l'immagine di Ruby con
+  RKDevTool. Serve anche riportare l'unità aria a Ruby: i due sistemi non si parlano.
 - **VRX, all'OSD originale di PixelPilot:** `echo pixelpilot | sudo tee /etc/ichnusa/ui`.
 - **Unità aria, togliere Ichnusa:**
   ```

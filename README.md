@@ -445,20 +445,20 @@ Provato: video `_zero` e OSD durano uguale, 2029 fotogrammi tutti e due.
 - [x] Player negli occhiali per i video del VRX: pausa, ±10 s, REC esce; si ferma se il drone si arma
 - [ ] Temi e layout OSD personalizzabili
 
-## Dual boot con Ruby FPV
+## Ruby FPV
 
-Con questa direzione l'air unit non viene modificata. Sul VRX lo spazio è abbondante:
-si può tenere Ruby (o l'interfaccia originale) e scegliere all'avvio quale interfaccia lanciare.
-Air unit e VRX devono comunque usare lo stesso sistema (OpenIPC o Ruby) per avere il link.
+Il VRX è partito dall'immagine di Ruby FPV. All'inizio si sceglieva all'avvio tra Ruby e
+Ichnusa; ora parte **solo Ichnusa**: un VRX con Ruby non riceverebbe comunque un'unità aria
+OpenIPC (unità aria e VRX devono usare lo stesso sistema).
 
 ### Stato reale (dicembre 2026)
 
 Il VRX è un **Radxa ZERO 3** (RK3566, 1 GB RAM, eMMC 29 GB) con Debian 11 e Ruby FPV,
-con due radio RTL8812EU. Accanto a Ruby sono installati, compilati direttamente sul VRX:
+con due radio RTL8812EU. Sono installati, compilati direttamente sul VRX:
 
 | Programma | Versione | Dove |
 |---|---|---|
-| wfb-ng (ricevitore) | 26.11 | servizio `wifibroadcast@gs`, spento finché non si sceglie wfb-ng |
+| wfb-ng (ricevitore) | 26.11 | servizio `wifibroadcast@gs`, avviato da `ichnusa-wfbng-start` |
 | PixelPilot_rk (video) | 1.3 | `/usr/local/bin/pixelpilot` |
 
 Le chiavi wfb-ng (`/etc/gs.key` sul VRX, `drone.key` per l'unità aria) sono state generate sul VRX.
@@ -468,24 +468,14 @@ La cartella [vrx/](vrx/) contiene i file installati sul VRX:
 
 | File | Sul VRX | A cosa serve |
 |---|---|---|
-| `ichnusa-mode` | `/usr/local/bin/` | sceglie il sistema all'avvio |
 | `ichnusa-wfbng-start` | `/usr/local/bin/` | avvia wfb-ng e PixelPilot |
-| `root-profile` | `/root/.profile` | all'accensione lancia Ruby o wfb-ng secondo la scelta |
+| `root-profile` | `/root/.profile` | all'accensione lancia wfb-ng e PixelPilot |
 | `wifibroadcast.cfg` | `/etc/` | canale (161), video verso PixelPilot, telemetria del FC sulla porta 14560 |
-
-Per cambiare sistema, dal VRX:
-
-```
-ichnusa-mode          # mostra la scelta attuale
-ichnusa-mode wfbng    # al prossimo avvio: wfb-ng + PixelPilot
-ichnusa-mode ruby     # al prossimo avvio: Ruby FPV
-sudo reboot
-```
 
 L'unità aria (RunCam WiFiLink, SSC338Q + IMX415) è passata da Ruby a OpenIPC wfb-ng con
 `sysupgrade` e il firmware `ssc338q_wfbng_runcam-wifilink-nor.tgz` (il bootloader non viene toccato).
 Ha la nostra `drone.key`, canale 161, video 1920x1080 a 60 fps in H.265, link adattivo (alink)
-e OSD msposd. Con il VRX in modalità `wfbng` il video arriva sull'HDMI senza pacchetti persi.
+e OSD msposd. Sul VRX il video arriva sull'HDMI senza pacchetti persi.
 
 Le statistiche del collegamento si leggono dal servizio wfb-ng del VRX (porta 8003, msgpack):
 saranno la fonte dei dati veri per `ichnusa-ui` al posto di `fake_source.c`.

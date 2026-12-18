@@ -1,6 +1,6 @@
 #!/bin/sh
-# Avvia il ricevitore wfb-ng e il video (PixelPilot) al posto di Ruby.
-# Viene lanciato da /root/.profile sulla console tty1 quando ichnusa-mode = wfbng.
+# Avvia il ricevitore wfb-ng e il video (PixelPilot).
+# Viene lanciato da /root/.profile sulla console tty1 a ogni accensione.
 #
 # Interfaccia sopra il video (file /etc/ichnusa/ui):
 #   ichnusa     OSD e menu Ichnusa (predefinita, se pixelpilot-ichnusa esiste)

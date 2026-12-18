@@ -266,8 +266,8 @@ From then on, the ADAPTIVE LINK item of the menu turns it on and off.
 
 ## 4. VRX
 
-The VRX tested is a Radxa ZERO 3 with **Debian 11** (the Ruby FPV image; Ruby stays
-installed alongside and is chosen at boot, step 4.7). User `radxa`, with passwordless `sudo`.
+The VRX tested is a Radxa ZERO 3 with **Debian 11** (starting from the Ruby FPV image;
+only Ichnusa starts at boot, step 4.7). User `radxa`, with passwordless `sudo`.
 In the examples the VRX is `192.168.1.18`.
 
 > **Quick way:** instead of steps 4.1–4.7 you can write the ready-made image to the VRX with
@@ -428,19 +428,18 @@ same PixelPilot compiled **without** Ichnusa as `/usr/local/bin/pixelpilot`.
 From the PC, copy the files of the `vrx/` folder to the VRX:
 
 ```bash
-scp vrx/ichnusa-mode vrx/ichnusa-wfbng-start vrx/ichnusa-set-channel vrx/ichnusa-abbina vrx/root-profile vrx/pixelpilot-vuoto.json radxa@192.168.1.18:/tmp/
+scp vrx/ichnusa-wfbng-start vrx/ichnusa-set-channel vrx/ichnusa-abbina vrx/root-profile vrx/pixelpilot-vuoto.json radxa@192.168.1.18:/tmp/
 ```
 
 On the VRX:
 
 ```
-sudo install -m 755 /tmp/ichnusa-mode /tmp/ichnusa-wfbng-start /tmp/ichnusa-set-channel /tmp/ichnusa-abbina /usr/local/bin/
+sudo install -m 755 /tmp/ichnusa-wfbng-start /tmp/ichnusa-set-channel /tmp/ichnusa-abbina /usr/local/bin/
 sudo mkdir -p /etc/ichnusa
 sudo install -m 644 /tmp/pixelpilot-vuoto.json /etc/ichnusa/
 echo ichnusa | sudo tee /etc/ichnusa/ui
 sudo cp /root/.profile /root/.profile.prima-di-ichnusa
 sudo install -m 644 /tmp/root-profile /root/.profile
-ichnusa-mode wfbng
 ```
 
 The interface starts from the `tty1` console with root automatic login. If the image does
@@ -456,7 +455,6 @@ Reboot (`sudo reboot`): after the Ichnusa logo the video and the OSD appear.
 
 | Command on the VRX | What it does |
 |---|---|
-| `ichnusa-mode wfbng` / `ichnusa-mode ruby` | chooses the system for the next boot |
 | `echo pixelpilot \| sudo tee /etc/ichnusa/ui` | original PixelPilot OSD (`ichnusa` to go back) |
 | `sudo pkill -x pixelpilot-ichn` | restarts the interface (it comes back by itself in 2 s) |
 
@@ -580,7 +578,8 @@ In the goggles or on the HDMI monitor:
 
 ## 8. Going back
 
-- **VRX, to Ruby FPV:** `ichnusa-mode ruby` and `sudo reboot`.
+- **VRX, to Ruby FPV:** there is no boot choice any more; write the Ruby image with
+  RKDevTool. The air unit must go back to Ruby too: the two systems do not talk to each other.
 - **VRX, to the original PixelPilot OSD:** `echo pixelpilot | sudo tee /etc/ichnusa/ui`.
 - **Air unit, remove Ichnusa:**
   ```
