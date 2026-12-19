@@ -1,6 +1,6 @@
 ---
 name: rilascio
-description: Prepara un rilascio di Ichnusa FPV (nuova versione X.Y.Z). Controlla lo stato del progetto, propone il numero di versione, lo aggiorna nei file, compila e controlla i file da pubblicare (firmware dell'unità aria, installer, OSD), scrive le note di rilascio in italiano e inglese. Si ferma prima di commit, tag, push e pubblicazione, e restituisce un rapporto con cosa serve l'OK dell'utente. Usalo quando l'utente chiede di "fare un rilascio", "preparare la release" o "nuova versione".
+description: Prepara un rilascio di Ichnusa FPV, completo (nuova versione X.Y.Z) oppure solo del firmware VTX (unità aria) con il suo installer. Controlla lo stato del progetto, propone il numero di versione, lo aggiorna nei file, compila e controlla i file da pubblicare (firmware dell'unità aria, installer, OSD), scrive le note di rilascio in italiano e inglese. Si ferma prima di commit, tag, push e pubblicazione, e restituisce un rapporto con cosa serve l'OK dell'utente. Usalo quando l'utente chiede di "fare un rilascio", "preparare la release", "nuova versione" o "rilascio del firmware VTX / unità aria".
 tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write
 ---
 
@@ -38,6 +38,22 @@ Il rapporto è **in italiano**, semplice: l'utente è alle prime armi.
 - `tar` di Git Bash con percorsi `C:` vuole `--force-local`.
 - File modificati con Python: `newline=''`; i `.ps1` vogliono il BOM UTF-8 (`utf-8-sig`) e CRLF.
   `.gitattributes`: LF di base, CRLF per `*.cmd` e `*.ps1`.
+
+## Due tipi di rilascio
+
+Il compito dice quale; se non lo dice, guarda i commit dall'ultimo rilascio: se sono cambiati
+solo `air/` e `tools/installer-vtx/` proponi il **firmware VTX**, altrimenti il **completo**, e
+mettilo tra le domande del rapporto.
+
+| | Completo | Solo firmware VTX |
+|---|---|---|
+| Cosa | VRX (interfaccia), OSD, firmware VTX, installer | firmware dell'unità aria + Ichnusa Installer VTX |
+| Versione | nuova X.Y.Z in tutti i file (passo 2) | **resta** quella di `CMakeLists.txt`; il firmware prende il nome con la data `unit-air-ssc338q-AAAAMMGG.tgz` |
+| Passi | 1, 2, 3, 4 (tutti i file), 5 | 1, 4.1, 4.2, 5 (note brevi, solo unità aria) |
+| Tag proposto | `vX.Y.Z` | `vtx-AAAAMMGG` |
+
+"VTX" in questo progetto è l'**unità aria** (RunCam WiFiLink, SoC SSC338Q): niente a che vedere
+con il VRX.
 
 ## I passi
 
@@ -87,8 +103,18 @@ Il rapporto è **in italiano**, semplice: l'utente è alle prime armi.
 - Per ogni file: nome, dimensione, SHA-256. Controlla che nessun nome contenga `PERSONALE` o
   `completa` e che nessun file venga da `backup/` tranne il firmware pulito di `backup/rilascio/`.
 
+Per il **rilascio solo firmware VTX**, in più:
+- confronta gli script in `air/` con quelli del firmware VTX precedente (`backup/rilascio/`,
+  il più recente accettato) e scrivi nelle note **cosa cambia** sull'unità aria;
+- la data del kernel deve essere uguale o più nuova di quella del firmware precedente
+  (riportala nel rapporto);
+- ricorda nel rapporto che l'installer va provato con **Solo abbina** e, se l'utente vuole, con
+  una scrittura vera su un'unità di prova: la scrittura con l'installer non è ancora stata
+  provata fino in fondo.
+
 ### 5. Note di rilascio
-- Scrivi `build/NOTE-RILASCIO-X.Y.Z.md` (non nel repository), in **italiano** e poi **inglese**,
+- Scrivi `build/NOTE-RILASCIO-X.Y.Z.md` (completo) o `build/NOTE-RILASCIO-VTX-AAAAMMGG.md`
+  (firmware VTX), mai nel repository, in **italiano** e poi **inglese**,
   dai commit dall'ultimo tag: cosa c'è di nuovo per chi vola, cosa è stato corretto, cosa è da
   sapere (per esempio "l'installer rifiuta firmware con kernel vecchio"). Niente nomi di file
   interni dove non servono, niente dati personali.
@@ -97,11 +123,12 @@ Il rapporto è **in italiano**, semplice: l'utente è alle prime armi.
 
 ## Il rapporto finale
 In italiano, breve, in quest'ordine:
-1. **Domande per l'utente** (prova in volo fatta? versione proposta va bene? immagine VRX?).
+1. **Domande per l'utente** (che tipo di rilascio? prova in volo fatta? versione o tag proposti
+   vanno bene? immagine VRX?).
 2. **Cosa ho cambiato** nei file del repository (non committato).
 3. **File pronti** con dimensione e SHA-256, e dove sono.
 4. **Problemi trovati** (compilazione, controlli falliti, cose saltate) — onestamente, con
    l'errore esatto.
-5. **Cosa resta da fare con l'OK dell'utente**: commit con messaggio proposto, tag `vX.Y.Z`
-   proposto, push (lo fa l'utente), release su GitHub da fare dal sito (non c'è la CLI `gh`):
+5. **Cosa resta da fare con l'OK dell'utente**: commit con messaggio proposto (se ci sono
+   modifiche), tag proposto (`vX.Y.Z` o `vtx-AAAAMMGG`), push (lo fa l'utente), release su GitHub da fare dal sito (non c'è la CLI `gh`):
    titolo, testo (le note) e file da allegare.
