@@ -97,13 +97,14 @@ Non farlo da solo: lo facciamo insieme passo passo. Per sapere cosa succederà:
 1. **Unità aria senza corrente** e senza cavo di rete: la alimenta il CH341A tramite la pinza.
 2. **Foto della scritta** sul chip della flash (8 piedini): controllo modello e tensione. Se
    fosse un chip da **1,8 V** si usa l'adattatore 1,8 V del kit, altrimenti **no**.
+   (RunCam WiFiLink 2 provata: Winbond `25Q128JVSQ`, 16 MB, **3,3 V**: niente adattatore.)
 3. Si aggancia la **pinza** al chip, con il **filo rosso sul piedino del puntino** (pin 1).
 4. **Lettura**: salviamo tutta la memoria com'è adesso (due volte, per controllare che le due
    copie siano uguali).
-5. **Scrittura** della copia completa dell'11 dicembre
-   (`backup/companion/PERSONALE-unit-air-ssc338q-20261211-flash-16MB.bin`), poi rilettura
-   per controllo.
-6. Si stacca la pinza, si dà corrente all'unità aria: deve tornare in rete come l'11 dicembre.
+5. **Scrittura** della copia completa più recente dell'unità quando funzionava (16 MB esatti).
+   L'installer ne salva una prima di scrivere, divisa per partizioni, in
+   `Documenti\Ichnusa FPV`. Poi rilettura per controllo.
+6. Si stacca la pinza, si dà corrente all'unità aria: deve tornare in rete come prima.
 
 Se la lettura non riesce perché la pinza accende anche il processore dell'unità aria, OpenIPC
 consiglia di isolare il contatto VCC (pin 8) della pinza e alimentare la memoria in un altro
