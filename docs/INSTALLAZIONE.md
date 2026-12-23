@@ -83,7 +83,8 @@ nella pagina del router. Negli esempi è `192.168.1.7`: sostituirlo con il propr
 > che segue in questo punto: trova unità aria e VRX in rete, controlla che sia una SSC338Q,
 > salva la copia della flash (3.1) in Documenti\Ichnusa FPV, carica `unit-air-ssc338q-AAAAMMGG.tgz`
 > con controllo MD5 e lo scrive (caso 1 o caso 2 qui sotto, correzione del bootloader compresa),
-> ritrova l'unità dopo il riavvio, fa scegliere la password e copia la chiave del VRX (3.3).
+> ritrova l'unità dopo il riavvio, apre la sua pagina di prima configurazione (licenza e
+> password le sceglie chi la usa) e copia la chiave del VRX (3.3).
 > **Solo abbina** fa solo l'ultimo passo. Entra con una chiave SSH sua
 > (`%LOCALAPPDATA%\Ichnusa FPV\installer-vtx`): le password si scrivono una volta sola.
 > Uso passo per passo: [PRIMA-INSTALLAZIONE.md](PRIMA-INSTALLAZIONE.md), passo 4. Si crea con

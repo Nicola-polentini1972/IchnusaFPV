@@ -155,7 +155,8 @@ c'è ancora).
 ## Passo 4 – Unità aria: firmware e abbinamento (Ichnusa Installer VTX)
 
 **Ichnusa Installer VTX** fa tutto da solo: installa il firmware nell'unità aria e le dà la
-**stessa chiave** del VRX, così si parlano. Tu scrivi solo le password e confermi.
+**stessa chiave** del VRX, così si parlano. Tu scrivi solo le password, accetti la licenza
+dell'unità aria e confermi: **non devi creare né copiare nessuna chiave**.
 
 1. Avvita l'**antenna** all'unità aria. Collega il **cavo di rete** verso il router, poi
    l'alimentazione (dalla batteria del drone o da un alimentatore). Il **VRX** resta acceso e
@@ -173,14 +174,19 @@ c'è ancora).
 5. Premi **3. INSTALLA E ABBINA** e segui i messaggi:
    - si apre una **finestra nera**: scrivi la password del **VRX** (quella del passo 3) e Invio.
      Mentre scrivi non compare nulla: è normale;
-   - un'altra finestra nera: la password dell'**unità aria** (con OpenIPC di fabbrica è
-     `12345`);
+   - poi tocca all'**unità aria**. Se è nuova si apre la sua pagina di configurazione (vedi
+     sotto); altrimenti un'altra finestra nera chiede la sua password. È quella che hai scelto
+     tu; con un OpenIPC vecchio, mai configurato, può essere `12345`;
    - l'installer controlla che l'unità sia quella giusta e **salva una copia della sua
      memoria** in **Documenti\Ichnusa FPV** (serve solo se un giorno qualcosa va storto);
    - ti chiede **conferma** prima di scrivere il firmware: rispondi **Sì**.
      ⚠️ Da qui, per alcuni minuti, **non staccare la corrente** dell'unità aria;
-   - dopo il riavvio si apre di nuovo la finestra nera: scrivi `12345`, poi **scegli la tua
-     password** per l'unità aria (due volte). **Segnatela.**
+   - dopo il riavvio l'unità aria è azzerata e va **configurata una volta**: premi OK e si apre
+     la sua pagina nel browser. Leggi la licenza di Majestic (il programma del video: gratis per
+     uso personale e non commerciale) e, se sei d'accordo, accettala. Poi **scegli la tua
+     password** e **segnatela**;
+   - torna all'installer: se ne accorge da solo e apre una finestra nera. Scrivi la password che
+     hai appena scelto;
    - alla fine copia la chiave del VRX e aspetta che si colleghino.
 
 ✅ **Devi vedere:** nella finestra **FATTO** e, negli occhiali, il **video della camera** con

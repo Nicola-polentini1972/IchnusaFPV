@@ -158,8 +158,8 @@ there yet).
 ## Step 4 – Air unit: firmware and pairing (Ichnusa Installer VTX)
 
 **Ichnusa Installer VTX** does everything by itself: it installs the firmware on the air unit
-and gives it the **same key** as the VRX, so they can talk. You only type the passwords and
-confirm.
+and gives it the **same key** as the VRX, so they can talk. You only type the passwords, accept
+the air unit licence and confirm: **you don't have to create or copy any key**.
 
 1. Screw the **antenna** onto the air unit. Connect the **network cable** to the router, then
    the power (from the drone battery or a power supply). The **VRX** stays on and connected to
@@ -177,13 +177,19 @@ confirm.
 5. Press **3. INSTALL AND PAIR** and follow the messages:
    - a **black window** opens: type the **VRX** password (the one from step 3) and Enter.
      Nothing appears while you type: that is normal;
-   - another black window: the **air unit** password (OpenIPC factory default is `12345`);
+   - then comes the **air unit**. If it is new, its setup page opens (see below); otherwise
+     another black window asks for its password. It is the one you chose; with an old OpenIPC,
+     never set up, it may be `12345`;
    - the installer checks that it is the right unit and **saves a copy of its memory** in
      **Documents\Ichnusa FPV** (only needed if something ever goes wrong);
    - it asks for **confirmation** before writing the firmware: answer **Yes**.
      ⚠️ From here, for a few minutes, **do not unplug** the air unit power;
-   - after the reboot the black window opens again: type `12345`, then **choose your own
-     password** for the air unit (twice). **Write it down.**
+   - after the reboot the air unit is erased and must be **set up once**: press OK and its page
+     opens in the browser. Read the licence of Majestic (the video software: free for personal
+     and noncommercial use) and, if you agree, accept it. Then **choose your own password** and
+     **write it down**;
+   - go back to the installer: it notices by itself and opens a black window. Type the password
+     you have just chosen;
    - at the end it copies the VRX key and waits for them to link.
 
 ✅ **You must see:** **DONE** in the window and, in the goggles, the **camera video** with the

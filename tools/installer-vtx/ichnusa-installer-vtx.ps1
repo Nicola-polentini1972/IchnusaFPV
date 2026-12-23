@@ -9,7 +9,8 @@
 #   4. salva sul PC la copia completa della flash (Documenti\Ichnusa FPV);
 #   5. carica il firmware, ne controlla l'MD5 e lo scrive (caso 1: kernel + rootfs;
 #      caso 2, flash "split": corregge una volta il bootloader e usa firmware.bin);
-#   6. ritrova l'unità aria dopo il riavvio (di solito cambia IP), fa scegliere la password;
+#   6. ritrova l'unità aria dopo il riavvio (di solito cambia IP) e apre la sua pagina nel
+#      browser: lì il proprietario accetta la licenza e sceglie la password;
 #   7. copia la chiave di collegamento (drone.key) dal VRX e aspetta che si colleghino.
 # "Solo abbina" fa solo il punto 7 (unità aria già installata).
 #
@@ -280,10 +281,10 @@ function ChiaveInstaller {
 }
 
 # Entra con la chiave; se non va, apre la finestra nera per la password e mette la chiave
-# nel dispositivo. $Dopo: comando in più nella stessa finestra (es. passwd).
-function Accesso([string]$dest, [string]$nome, [string]$spiega, [string]$Dopo = '') {
+# nel dispositivo.
+function Accesso([string]$dest, [string]$nome, [string]$spiega) {
     $r = Remoto $dest 'echo ok' -Timeout 20
-    if ($r.Ok -and -not $Dopo) { return }
+    if ($r.Ok) { return }
     $pub = (Get-Content -LiteralPath "$Chiave.pub" -Raw).Trim()
     $b64 = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pub + "`n"))
     if ($dest -like 'root@*') {
@@ -291,7 +292,6 @@ function Accesso([string]$dest, [string]$nome, [string]$spiega, [string]$Dopo = 
     } else {
         $metti = "mkdir -p ~/.ssh; chmod 700 ~/.ssh; f=~/.ssh/authorized_keys; echo $b64 | base64 -d > /tmp/k.pub; grep -qf /tmp/k.pub `$f 2>/dev/null || cat /tmp/k.pub >> `$f; rm -f /tmp/k.pub; chmod 600 `$f; echo CHIAVE-OK"
     }
-    if ($Dopo) { $metti = "$metti; $Dopo" }
     for ($prova = 1; $prova -le 3; $prova++) {
         Avvisa $spiega
         Scrivi (L "Finestra nera per la password $nome" "Black window for the $nome password")
@@ -560,14 +560,50 @@ function AccessoVrx([string]$vrx) {
     if ($r.Out -notmatch 'OK') { Ferma (L 'Il VRX non ha la chiave di collegamento (/etc/drone.key) o non permette sudo.' 'The VRX has no link key (/etc/drone.key) or does not allow sudo.') }
 }
 
-function AccessoAria([string]$aria, [bool]$nuova) {
-    if ($nuova) {
-        $spiega = L "Si apre una finestra nera.`r`n`r`n1. Scrivi la password di fabbrica di OpenIPC: 12345 e premi Invio.`r`n2. Poi scegli la TUA password per l'unità aria (due volte) e segnatela. Se la chiede di nuovo, scrivi la stessa.`r`n`r`nMentre scrivi le lettere non si vedono: è normale." "A black window opens.`r`n`r`n1. Type the OpenIPC factory password: 12345 and press Enter.`r`n2. Then choose YOUR air unit password (twice) and write it down. If asked again, type the same one.`r`n`r`nThe letters are not shown while you type: that is normal."
-        Accesso "root@$aria" (L "dell'unità aria" 'the air unit') $spiega 'passwd'
-    } else {
-        $spiega = L "Si apre una finestra nera: scrivi la password dell'unità aria (utente root; con OpenIPC di fabbrica è 12345) e premi Invio.`r`n`r`nMentre scrivi le lettere non si vedono: è normale." "A black window opens: type the air unit password (user root; OpenIPC factory default is 12345) and press Enter.`r`n`r`nThe letters are not shown while you type: that is normal."
-        Accesso "root@$aria" (L "dell'unità aria" 'the air unit') $spiega
+# In che stato è l'unità aria, senza bisogno di password:
+#   nuova  = OpenIPC con le impostazioni azzerate: finché il proprietario non accetta la
+#            licenza e sceglie una password rifiuta ogni comando, dicendolo (openipc-claim);
+#   pronta = accetta la chiave o chiede la password;   muta = non risponde (si sta avviando)
+function StatoAria([string]$aria) {
+    $r = Remoto "root@$aria" 'echo ok' -Timeout 20
+    if ("$($r.Out) $($r.Err)" -match 'has not been set up yet') { 'nuova' }
+    elseif ($r.Ok -or $r.Err -match 'Permission denied') { 'pronta' }
+    else { 'muta' }
+}
+
+# Prima configurazione: la licenza e la password sono del proprietario, quindi l'installer apre
+# solo la pagina dell'unità aria e aspetta che abbia finito. Vero se c'era da configurare.
+function PrimaConfigurazione([string]$aria) {
+    $st = StatoAria $aria
+    for ($n = 0; $st -eq 'muta' -and $n -lt 5; $n++) { Aspetta 3; $st = StatoAria $aria }   # si sta avviando
+    if ($st -ne 'nuova') { return $false }
+    $url = "http://$aria/"
+    Scrivi ((L "Unità aria da configurare: apro " 'Air unit to be set up: opening ') + $url)
+    Avvisa (L "L'unità aria è nuova o appena azzerata: va configurata una volta sola.`r`n`r`nPremi OK: si apre la sua pagina nel browser ($url).`r`n`r`n1. Leggi la licenza di Majestic (il programma del video) e, se sei d'accordo, accettala.`r`n2. Scegli la TUA password per l'unità aria e segnatela.`r`n`r`nPoi torna qui: l'installer se ne accorge da solo e continua." "The air unit is new or has just been erased: it must be set up once.`r`n`r`nPress OK: its page opens in the browser ($url).`r`n`r`n1. Read the licence of Majestic (the video software) and, if you agree, accept it.`r`n2. Choose YOUR air unit password and write it down.`r`n`r`nThen come back here: the installer notices by itself and goes on.")
+    try { Start-Process $url } catch { Scrivi ((L 'Apri tu questa pagina nel browser: ' 'Open this page in the browser yourself: ') + $url) }
+    Stato ((L "Aspetto che tu finisca la configurazione nella pagina " 'Waiting for you to finish the setup on the page ') + $url)
+    $fine = (Get-Date).AddMinutes(15)
+    while ($true) {
+        Aspetta 3
+        if ((StatoAria $aria) -eq 'pronta') { break }
+        if ((Get-Date) -gt $fine) {
+            if (-not (Chiedi (L "L'unità aria non è ancora configurata ($url).`r`n`r`nAspetto ancora?" "The air unit is not set up yet ($url).`r`n`r`nKeep waiting?") 'Warning')) {
+                Ferma (L "Configurazione non finita. Completa la pagina $url, poi usa 'Solo abbina'." "Setup not finished. Complete the page $url, then use 'Pair only'.")
+            }
+            $fine = (Get-Date).AddMinutes(15)
+        }
     }
+    Scrivi (L 'Unità aria configurata' 'Air unit set up')
+    $true
+}
+
+function AccessoAria([string]$aria) {
+    if (PrimaConfigurazione $aria) {
+        $spiega = L "Unità aria configurata!`r`n`r`nOra si apre una finestra nera: scrivi la password che hai appena scelto nella pagina e premi Invio. Serve una volta sola.`r`n`r`nMentre scrivi le lettere non si vedono: è normale." "Air unit set up!`r`n`r`nNow a black window opens: type the password you have just chosen on the page and press Enter. It is needed only once.`r`n`r`nThe letters are not shown while you type: that is normal."
+    } else {
+        $spiega = L "Si apre una finestra nera: scrivi la password dell'unità aria (utente root) e premi Invio. È quella che hai scelto tu; con un OpenIPC vecchio, mai configurato, può essere 12345.`r`n`r`nMentre scrivi le lettere non si vedono: è normale." "A black window opens: type the air unit password (user root) and press Enter. It is the one you chose; with an old OpenIPC, never set up, it may be 12345.`r`n`r`nThe letters are not shown while you type: that is normal."
+    }
+    Accesso "root@$aria" (L "dell'unità aria" 'the air unit') $spiega
 }
 
 function Esegui([scriptblock]$lavoro) {
@@ -593,7 +629,7 @@ $btnInstalla.Add_Click({ Esegui {
     Stato (L 'Controllo il VRX...' 'Checking the VRX...') 5
     AccessoVrx $vrx
     Stato (L "Controllo l'unità aria..." 'Checking the air unit...') 10
-    AccessoAria $aria $false
+    AccessoAria $aria
     $id = Identifica "root@$aria"
     Scrivi "SoC $($id['SOC']), sensore $($id['SENSOR']), flash split $($id['SPLIT']), Ichnusa '$($id['ICHNUSA'])', MAC $($id['MAC'])"
     if ($id['SOC'] -ne 'ssc338q') { Ferma (L "Questa unità aria non è una SSC338Q (RunCam WiFiLink): è '$($id['SOC'])'. Il firmware non è adatto, non scrivo niente." "This air unit is not an SSC338Q (RunCam WiFiLink): it is '$($id['SOC'])'. The firmware does not fit, nothing written.") }
@@ -615,8 +651,8 @@ $btnInstalla.Add_Click({ Esegui {
     $cbAria.Text = $nuovo
     & $SshKeygen -R $nuovo -f $Noti 2>$null | Out-Null       # chiavi nuove dopo l'installazione
     if ($nuovo -ne $aria) { & $SshKeygen -R $aria -f $Noti 2>$null | Out-Null }
-    Stato (L "Password dell'unità aria..." 'Air unit password...') 80
-    AccessoAria $nuovo $true
+    Stato (L "Prima configurazione dell'unità aria..." 'First setup of the air unit...') 80
+    AccessoAria $nuovo
     if (Abbina $nuovo $vrx) {
         Stato (L 'FATTO: firmware installato, unità aria e VRX collegati. Il video deve comparire negli occhiali.' 'DONE: firmware installed, air unit and VRX linked. The video must appear in the goggles.') 100
         Avvisa (L "Fatto! Il video deve comparire negli occhiali.`r`n`r`nOra puoi staccare il cavo di rete." "Done! The video must appear in the goggles.`r`n`r`nYou can now unplug the network cable.")
@@ -629,7 +665,7 @@ $btnAbbina.Add_Click({ Esegui {
     Stato (L 'Controllo il VRX...' 'Checking the VRX...') 10
     AccessoVrx $vrx
     Stato (L "Controllo l'unità aria..." 'Checking the air unit...') 30
-    AccessoAria $aria $false
+    AccessoAria $aria
     if (Abbina $aria $vrx) { Stato (L 'FATTO: unità aria e VRX collegati. Il video deve comparire negli occhiali.' 'DONE: air unit and VRX linked. The video must appear in the goggles.') 100; Avvisa (L 'Fatto! Il video deve comparire negli occhiali.' 'Done! The video must appear in the goggles.') }
     else { Ferma (L 'Chiave copiata, ma il VRX non vede ancora l''unità aria. Controlla le antenne e aspetta un minuto.' 'Key copied, but the VRX does not see the air unit yet. Check the antennas and wait a minute.') }
 } })

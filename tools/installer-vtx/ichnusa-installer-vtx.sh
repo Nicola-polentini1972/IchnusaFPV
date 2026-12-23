@@ -9,7 +9,8 @@
 #   4. salva la copia completa della flash (Documenti/Ichnusa FPV);
 #   5. carica il firmware, controlla l'MD5 e lo scrive (caso 1: kernel + rootfs;
 #      caso 2, flash "split": corregge una volta il bootloader e usa firmware.bin);
-#   6. ritrova l'unità aria dopo il riavvio (di solito cambia IP), fa scegliere la password;
+#   6. ritrova l'unità aria dopo il riavvio (di solito cambia IP) e apre la sua pagina nel
+#      browser: lì il proprietario accetta la licenza e sceglie la password;
 #   7. copia la chiave di collegamento (drone.key) dal VRX e aspetta che si colleghino.
 #
 # Uso:   bash ichnusa-installer-vtx.sh [--prova] [firmware.tgz]
@@ -76,17 +77,16 @@ chiave_installer() {
 }
 
 # entra con la chiave; se non va chiede la password qui e mette la chiave nel
-# dispositivo. $4: comando in più nella stessa sessione (es. passwd)
+# dispositivo
 accesso() {
-    local dest=$1 nome=$2 spiega=$3 dopo=$4 b64 metti prova
-    if [ -z "$dopo" ] && remoto "$dest" 'echo ok' >/dev/null 2>&1; then return; fi
+    local dest=$1 nome=$2 spiega=$3 b64 metti prova
+    if remoto "$dest" 'echo ok' >/dev/null 2>&1; then return; fi
     b64=$(base64 -w0 < "$CHIAVE.pub" 2>/dev/null || base64 < "$CHIAVE.pub" | tr -d '\n')
     if [[ $dest == root@* ]]; then
         metti="mkdir -p /root/.ssh; f=/root/.ssh/authorized_keys; echo $b64 | base64 -d > /tmp/k.pub; grep -qf /tmp/k.pub \$f 2>/dev/null || cat /tmp/k.pub >> \$f; rm -f /tmp/k.pub; cp \$f /etc/dropbear/authorized_keys 2>/dev/null; echo CHIAVE-OK"
     else
         metti="mkdir -p ~/.ssh; chmod 700 ~/.ssh; f=~/.ssh/authorized_keys; echo $b64 | base64 -d > /tmp/k.pub; grep -qf /tmp/k.pub \$f 2>/dev/null || cat /tmp/k.pub >> \$f; rm -f /tmp/k.pub; chmod 600 \$f; echo CHIAVE-OK"
     fi
-    [ -n "$dopo" ] && metti="$metti; $dopo"
     for prova in 1 2 3; do
         avviso "$spiega"
         ssh "${SSHOPT[@]}" -t "$dest" "$metti"
@@ -270,14 +270,52 @@ accesso_vrx() {
     remoto "radxa@$1" 'sudo -n test -f /etc/drone.key && echo OK' 2>/dev/null | grep -q OK ||
         ferma "$(L 'Il VRX non ha la chiave di collegamento (/etc/drone.key) o non permette sudo.' 'The VRX has no link key (/etc/drone.key) or does not allow sudo.')"
 }
-accesso_aria() {
-    if [ "$2" = nuova ]; then
-        accesso "root@$1" "$(L "dell'unità aria" 'to the air unit')" \
-            "$(L "1. Scrivi la password di fabbrica di OpenIPC: 12345.  2. Poi scegli la TUA password per l'unità aria (due volte) e segnatela; se la chiede di nuovo scrivi la stessa. Le lettere non si vedono: è normale." '1. Type the OpenIPC factory password: 12345.  2. Then choose YOUR air unit password (twice) and write it down; if asked again type the same one. The letters are not shown: that is normal.')" passwd
-    else
-        accesso "root@$1" "$(L "dell'unità aria" 'to the air unit')" \
-            "$(L "Scrivi la password dell'unità aria (utente root; con OpenIPC di fabbrica è 12345). Le lettere non si vedono: è normale." 'Type the air unit password (user root; OpenIPC factory default is 12345). The letters are not shown: that is normal.')"
+# In che stato è l'unità aria, senza bisogno di password:
+#   nuova  = OpenIPC con le impostazioni azzerate: finché il proprietario non accetta la
+#            licenza e sceglie una password rifiuta ogni comando, dicendolo (openipc-claim);
+#   pronta = accetta la chiave o chiede la password;   muta = non risponde (si sta avviando)
+stato_aria() {
+    local out r
+    out=$(remoto "root@$1" 'echo ok' 2>&1 < /dev/null); r=$?
+    case "$out" in
+        *"has not been set up yet"*) echo nuova ;;
+        *"Permission denied"*) echo pronta ;;
+        *) if [ $r = 0 ]; then echo pronta; else echo muta; fi ;;
+    esac
+}
+# Prima configurazione: la licenza e la password sono del proprietario, quindi l'installer apre
+# solo la pagina dell'unità aria e aspetta che abbia finito. Vero se c'era da configurare.
+prima_configurazione() {
+    local url="http://$1/" fine st n
+    st=$(stato_aria "$1")
+    for n in 1 2 3 4 5; do [ "$st" = muta ] || break; sleep 3; st=$(stato_aria "$1"); done   # si sta avviando
+    [ "$st" = nuova ] || return 1
+    avviso "$(L "L'unità aria è nuova o appena azzerata: va configurata una volta sola, nel browser:" 'The air unit is new or has just been erased: it must be set up once, in the browser:') $url"
+    echo "  $(L "1. Leggi la licenza di Majestic (il programma del video) e, se sei d'accordo, accettala." '1. Read the licence of Majestic (the video software) and, if you agree, accept it.')"
+    echo "  $(L "2. Scegli la TUA password per l'unità aria e segnatela." '2. Choose YOUR air unit password and write it down.')"
+    if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null; then
+        (xdg-open "$url" >/dev/null 2>&1 &)
     fi
+    scrivi "$(L 'Aspetto che tu finisca nella pagina: poi continuo da solo...' 'Waiting for you to finish on the page: then I go on by myself...')"
+    fine=$(( $(date +%s) + 900 ))
+    while [ "$(stato_aria "$1")" != pronta ]; do
+        if [ "$(date +%s)" -ge "$fine" ]; then
+            chiedi "$(L "L'unità aria non è ancora configurata. Aspetto ancora?" 'The air unit is not set up yet. Keep waiting?')" ||
+                ferma "$(L "Configurazione non finita. Completa la pagina $url, poi scegli 'Solo abbina'." "Setup not finished. Complete the page $url, then choose 'Pair only'.")"
+            fine=$(( $(date +%s) + 900 ))
+        fi
+        sleep 3
+    done
+    ok "$(L 'Unità aria configurata' 'Air unit set up')"
+}
+accesso_aria() {
+    local spiega
+    if prima_configurazione "$1"; then
+        spiega=$(L "Scrivi la password che hai appena scelto nella pagina (serve una volta sola). Le lettere non si vedono: è normale." 'Type the password you have just chosen on the page (needed only once). The letters are not shown: that is normal.')
+    else
+        spiega=$(L "Scrivi la password dell'unità aria (utente root): è quella che hai scelto tu; con un OpenIPC vecchio, mai configurato, può essere 12345. Le lettere non si vedono: è normale." 'Type the air unit password (user root): it is the one you chose; with an old OpenIPC, never set up, it may be 12345. The letters are not shown: that is normal.')
+    fi
+    accesso "root@$1" "$(L "dell'unità aria" 'to the air unit')" "$spiega"
 }
 
 fatto() {
@@ -366,8 +404,8 @@ principale() {
     ok "$(L 'Unità aria di nuovo in rete:' 'Air unit back on the network:') $RITORNO"
     ssh-keygen -R "$RITORNO" -f "$NOTI" >/dev/null 2>&1     # chiavi nuove dopo l'installazione
     [ "$RITORNO" != "$aria" ] && ssh-keygen -R "$aria" -f "$NOTI" >/dev/null 2>&1
-    passo "$(L "Password dell'unità aria" 'Air unit password')"
-    accesso_aria "$RITORNO" nuova
+    passo "$(L "Prima configurazione dell'unità aria" 'First setup of the air unit')"
+    accesso_aria "$RITORNO"
     if abbina "$RITORNO" "$vrx"; then
         fatto
         echo "  $(L 'Ora puoi staccare il cavo di rete.' 'You can now unplug the network cable.')"

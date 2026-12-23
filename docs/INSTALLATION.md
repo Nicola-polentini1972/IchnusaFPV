@@ -88,8 +88,9 @@ in the router's page. In the examples it is `192.168.1.7`: replace it with yours
 > what follows in this step: finds the air unit and the VRX on the network, checks it is an
 > SSC338Q, saves the flash backup (3.1) in Documents\Ichnusa FPV, uploads
 > `unit-air-ssc338q-YYYYMMDD.tgz` with an MD5 check and writes it (case 1 or case 2 below,
-> bootloader fix included), finds the unit again after the reboot, has you choose the password
-> and copies the VRX key (3.3). **Pair only** does just the last step. It logs in with its own
+> bootloader fix included), finds the unit again after the reboot, opens its first
+> setup page (licence and password are up to the user) and copies the VRX key (3.3). **Pair
+> only** does just the last step. It logs in with its own
 > SSH key (`%LOCALAPPDATA%\Ichnusa FPV\installer-vtx`): passwords are typed only once.
 > Step-by-step use: [FIRST-INSTALLATION.md](FIRST-INSTALLATION.md), step 4. Built with
 > `tools\crea-installer-vtx.cmd [firmware.tgz]` (with the firmware, it goes inside the exe).
