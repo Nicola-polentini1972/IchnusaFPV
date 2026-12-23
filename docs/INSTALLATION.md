@@ -96,6 +96,14 @@ in the router's page. In the examples it is `192.168.1.7`: replace it with yours
 > `tools\crea-installer-vtx.cmd [firmware.tgz]` (with the firmware, it goes inside the exe).
 > *Pairing tested; writing the firmware not yet tested with the installer.*
 
+> ⚠️ **Do not accept the updates offered by OpenIPC** (air unit web page, Companion, or
+> `sysupgrade` without a file): they put the official firmware in place of the Ichnusa one. You
+> lose the power and PIT control from the menu and the management of the files on the SD card, the
+> telemetry in the OSD may disappear, and an untested version may even fail to restart. Update
+> the air unit only with a new Ichnusa `unit-air-ssc338q-YYYYMMDD.tgz` and the installer. If the
+> update has already started, **do not unplug the power**: when it ends, put the Ichnusa firmware
+> back with **INSTALL AND PAIR**.
+
 > **Quick way:** the ready-made air unit firmware, `unit-air-ssc338q-YYYYMMDD.tgz` (on the
 > GitHub releases page), contains the stock OpenIPC wfb-ng firmware for the RunCam WiFiLink
 > **plus** the Ichnusa scripts and the telemetry already set up: it replaces steps 3.2, 3.4,

@@ -91,6 +91,14 @@ nella pagina del router. Negli esempi è `192.168.1.7`: sostituirlo con il propr
 > `tools\crea-installer-vtx.cmd [firmware.tgz]` (con il firmware, lo mette dentro l'exe).
 > *Abbinamento provato; scrittura del firmware non ancora provata con l'installer.*
 
+> ⚠️ **Non accettare gli aggiornamenti proposti da OpenIPC** (pagina web dell'unità aria,
+> Companion o `sysupgrade` senza file): mettono il firmware ufficiale al posto di quello Ichnusa.
+> Si perdono il controllo di potenza e PIT dal menu e la gestione dei file sulla SD, può sparire
+> la telemetria nell'OSD, e una versione non provata può anche non riavviarsi. L'unità aria si
+> aggiorna solo con un nuovo `unit-air-ssc338q-AAAAMMGG.tgz` di Ichnusa e l'installer. Se
+> l'aggiornamento è già partito, **non staccare la corrente**: alla fine rimetti il firmware
+> Ichnusa con **INSTALLA E ABBINA**.
+
 > **Strada veloce:** il firmware dell'unità aria già pronto, `unit-air-ssc338q-AAAAMMGG.tgz`
 > (nella pagina delle release su GitHub), contiene il firmware OpenIPC wfb-ng di serie per la
 > RunCam WiFiLink **più** gli script Ichnusa e la telemetria già impostata: sostituisce i punti

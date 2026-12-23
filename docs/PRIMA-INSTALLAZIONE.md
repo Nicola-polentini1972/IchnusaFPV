@@ -205,6 +205,14 @@ a chi ti aiuta.
 > La copia della memoria in Documenti\Ichnusa FPV contiene anche le tue chiavi: tienila per
 > te, **non darla a nessuno** né metterla su Internet.
 
+> ⚠️ **Non accettare gli aggiornamenti proposti da OpenIPC** (pagina web dell'unità aria,
+> Companion o `sysupgrade` senza file): mettono il firmware ufficiale al posto di quello Ichnusa.
+> Si perdono il controllo di potenza e PIT dal menu e la gestione dei file sulla SD, può sparire
+> la telemetria nell'OSD, e una versione non provata può anche non riavviarsi. L'unità aria si
+> aggiorna solo con un nuovo `unit-air-ssc338q-AAAAMMGG.tgz` di Ichnusa e l'installer. Se
+> l'aggiornamento è già partito, **non staccare la corrente**: alla fine rimetti il firmware
+> Ichnusa con **INSTALLA E ABBINA**.
+
 Da qui in poi il cavo di rete non serve più: unità aria e VRX si parlano via radio.
 
 > **Cambiare la chiave più avanti, senza PC:** quando unità aria e VRX si vedono già, dal menu

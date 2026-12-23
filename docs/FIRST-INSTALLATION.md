@@ -208,6 +208,14 @@ whoever is helping you.
 > The memory copy in Documents\Ichnusa FPV also contains your keys: keep it to yourself,
 > **don't give it to anyone** or put it on the Internet.
 
+> ⚠️ **Do not accept the updates offered by OpenIPC** (air unit web page, Companion, or
+> `sysupgrade` without a file): they put the official firmware in place of the Ichnusa one. You
+> lose the power and PIT control from the menu and the management of the files on the SD card, the
+> telemetry in the OSD may disappear, and an untested version may even fail to restart. Update
+> the air unit only with a new Ichnusa `unit-air-ssc338q-YYYYMMDD.tgz` and the installer. If the
+> update has already started, **do not unplug the power**: when it ends, put the Ichnusa firmware
+> back with **INSTALL AND PAIR**.
+
 From now on the network cable is no longer needed: the air unit and the VRX talk over the
 radio.
 
