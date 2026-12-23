@@ -31,6 +31,8 @@ RKDevTool: [VRX-IMAGE.md](VRX-IMAGE.md).
   Maximum exposure follows the fps automatically.
 - **Digital stabilization** of the camera, on or off from the menu: removes small
   vibrations, at the cost of a slight zoom (about 20% less field of view).
+- **Image rotated by 180°** from the menu, for cameras mounted upside down: recordings are
+  rotated too.
 - **OpenIPC adaptive link**: bitrate and radio speed (MCS) change on their own with the
   signal, and the bitrate chosen in the menu becomes the maximum. With the adaptive link off
   you pick a fixed MCS (0 to 7).

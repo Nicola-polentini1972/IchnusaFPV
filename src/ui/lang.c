@@ -42,6 +42,7 @@ static const struct { const char *it, *en; } EN[] = {
     {"ESPOSIZIONE MAX", "MAX EXPOSURE"},
     {LV_SYMBOL_IMAGE "  RISOLUZIONE HDMI", LV_SYMBOL_IMAGE "  HDMI RESOLUTION"},
     {"STABILIZZAZIONE", "STABILIZATION"},
+    {"RUOTA 180°", "ROTATE 180°"},
     {"CANALE", "CHANNEL"},
     {"POTENZA", "POWER"},
     {"MODALITA PIT", "PIT MODE"},

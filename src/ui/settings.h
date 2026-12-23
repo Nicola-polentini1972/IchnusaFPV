@@ -56,6 +56,7 @@ typedef struct {
     int  mic_volume;       /* volume microfono, 0 ... 100 %       */
     bool audio_hdmi;       /* audio ricevuto anche sull'uscita HDMI del VRX */
     bool stabilization;    /* stabilizzazione digitale della camera (isp.dis di majestic, ritaglia ~20%) */
+    bool rotate180;        /* camera montata capovolta: immagine ruotata (image.flip + image.mirror di majestic) */
 } ichnusa_settings_t;
 
 /* Canali Wi-Fi nella banda SRD 5725-5875 MHz (uso libero in UE, max 25 mW EIRP).

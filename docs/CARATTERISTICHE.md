@@ -30,6 +30,8 @@ Installazione: [INSTALLAZIONE.md](INSTALLAZIONE.md). VRX pronto con RKDevTool:
   L'esposizione massima si adatta da sola agli fps.
 - **Stabilizzazione digitale** della camera, accesa o spenta dal menu: toglie le piccole
   vibrazioni, al prezzo di un leggero zoom (circa 20% di campo visivo in meno).
+- **Immagine ruotata di 180°** dal menu, per chi monta la camera capovolta: vale anche per
+  le registrazioni.
 - **Link adattivo** di OpenIPC: bitrate e velocità radio (MCS) cambiano da soli in base al
   segnale, e il bitrate scelto nel menu diventa il massimo. Senza link adattivo si sceglie
   un MCS fisso (da 0 a 7).

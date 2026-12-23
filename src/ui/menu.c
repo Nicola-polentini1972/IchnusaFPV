@@ -138,6 +138,10 @@ static void pit_text(char *b, int n) { snprintf(b, n, "%s", cfg->pit_mode ? T("S
 static void dis_change(int dir) { (void)dir; cfg->stabilization = !cfg->stabilization; }
 static void dis_text(char *b, int n) { snprintf(b, n, "%s", cfg->stabilization ? T("SI") : "NO"); }
 
+/* camera montata capovolta: l'unità aria ruota l'immagine prima di comprimerla */
+static void rot_change(int dir) { (void)dir; cfg->rotate180 = !cfg->rotate180; }
+static void rot_text(char *b, int n) { snprintf(b, n, "%s", cfg->rotate180 ? T("SI") : "NO"); }
+
 static void al_change(int dir) { (void)dir; cfg->adaptive_link = !cfg->adaptive_link; }
 static void al_text(char *b, int n) { snprintf(b, n, "%s", cfg->adaptive_link ? T("SI") : "NO"); }
 
@@ -882,6 +886,7 @@ static const menu_item_t video_items[] = {
     {"FPS",             fps_change, fps_text, NULL, -1},
     {"ESPOSIZIONE MAX", NULL,       exp_text, NULL, -1},
     {"STABILIZZAZIONE", dis_change, dis_text, NULL, -1},
+    {"RUOTA 180°",      rot_change, rot_text, NULL, -1},
     {"INDIETRO",        NULL,       NULL,     NULL, -1},
 };
 

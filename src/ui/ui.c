@@ -50,6 +50,7 @@ static ichnusa_settings_t settings = {
     .mic_volume = 70,
     .audio_hdmi = true,
     .stabilization = true,
+    .rotate180 = false,
 };
 
 static lv_group_t *group;
