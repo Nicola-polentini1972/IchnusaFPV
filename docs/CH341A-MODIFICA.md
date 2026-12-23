@@ -1,8 +1,145 @@
-# CH341A: modifica a 3,3 V e recupero dell'unità aria
+# Recupero dell'unità aria: seriale e CH341A
 
-Guida per il programmatore **CH341A nero/dorato** (chip `CH341B`, regolatore `AMS1117 3.3`),
+Due modi per recuperare un'unità aria che non si avvia più:
+
+1. **dalla seriale**, senza toccare il chip della flash (da provare per primo);
+2. con il programmatore **CH341A** e la pinza, se dalla seriale non risponde.
+
+---
+
+## Prima di tutto: prova dalla seriale (senza pinza)
+
+Se il bootloader è ancora buono, l'unità aria si recupera con un **adattatore USB-seriale a
+3,3 V**, senza toccare il chip della flash. È la strada più semplice: provala per prima. Così è
+stata recuperata una RunCam WiFiLink 2 il 23 dicembre 2026.
+
+Ti serve: un adattatore USB-seriale (va bene un YP-05 / FT232) con il ponticello su **3,3 V**,
+tre fili sottili, il saldatore, un programma di terminale come **PuTTY**, il cavo di rete e una
+**batteria ben carica**.
+
+### S1 – Collegare la console
+
+Sono i **3 pad tondi accanto al connettore della ventola (FAN)**. Con l'unità **spenta**:
+
+| Pad sull'unità aria | Adattatore |
+|---|---|
+| in alto: **DTX** | **RXD** |
+| al centro: **DRX** | **TXD** |
+| in basso: **GND** | **GND** |
+| – | **VCC: non collegarlo** |
+
+⚠️ I pad **V G R T** dall'altra parte sono la seriale del flight controller: lì non si vede niente.
+
+L'adattatore non alimenta l'unità aria: ci vuole la sua batteria. Antenne montate e una
+ventola puntata sulla scheda.
+
+### S2 – Guardare cosa dice
+
+In PuTTY scegli **Serial**, la porta **COM** dell'adattatore (Gestione dispositivi → Porte) e
+velocità **115200**. Apri la finestra e poi accendi l'unità aria.
+
+| Cosa si vede | Cosa vuol dire |
+|---|---|
+| `Cannot open root device "mtdblock3"`, poi `Kernel panic` e `Rebooting in 20 seconds` | il kernel non trova il sistema: è il caso di questa guida, vai a S3 |
+| `U-Boot 2015.01`, poi un errore diverso | il bootloader è buono: salva il testo e scrivimi |
+| caratteri strani | velocità sbagliata, oppure GND staccato |
+| niente | controlla batteria, GND e lo scambio RXD/TXD. Se resta muta, passa al CH341A |
+
+**Perché succede.** Il kernel OpenIPC del 20 novembre 2026 non divide da solo la partizione
+`firmware` in kernel e sistema; quello dell'**8 dicembre 2026** o più nuovo sì. Con il kernel
+vecchio su una flash "split" i dati sono giusti, ma il sistema non viene trovato.
+
+### S3 – Fermare il bootloader
+
+Il bootloader non aspetta e non si ferma con Ctrl-C: vuole **INVIO**, premuto mentre parte.
+
+1. Clicca nella finestra di PuTTY e **tieni premuto INVIO**.
+2. Accendi l'unità aria. Se è già accesa e va in panic, si riavvia da sola ogni 30 secondi circa.
+3. Appena compare **`OpenIPC #`** lascia il tasto. Se non compare, riprova.
+
+(Noi abbiamo mandato INVIO di continuo con uno script; tenere premuto il tasto è la stessa
+cosa fatta a mano, ma può servire più di un tentativo.)
+
+### S4 – Avviarla una volta sola, dicendole dov'è il sistema
+
+I comandi qui sotto cambiano solo la **memoria di lavoro**. **Non usare `saveenv`**, `sf erase`
+o `sf write`: con quelli si scrive sulla flash.
+
+```
+setenv bootargs console=ttyS0,115200 panic=20 root=/dev/mtdblock3 init=/init mtdparts=NOR_FLASH:256k(boot),64k(env),2048k(kernel),8192k(rootfs),-(rootfs_data) LX_MEM=0xFFE0000 mma_heap=mma_heap_name0,miu=0,sz=0x9E9C000
+printenv bootargs
+```
+
+- La prima è **una riga sola**. In PuTTY si incolla con il tasto destro.
+- Confronta quello che stampa `printenv` con la riga qui sopra: incollando si può perdere
+  qualche carattere. Se è diverso, ripeti.
+- I valori sono quelli della **RunCam WiFiLink 2** (SSC338Q, flash da 16 MB). Per un'altra scheda
+  parti dalla riga `Kernel command line:` che hai visto in S2 e cambia solo `-(firmware)` in
+  `2048k(kernel),8192k(rootfs),-(rootfs_data)`.
+
+Se è uguale:
+
+```
+run bootcmd
+```
+
+Deve arrivare a **`login:`**. Collega il cavo di rete e cerca l'unità aria nella pagina del
+router: l'IP può essere nuovo.
+
+⚠️ Vale **solo per questo avvio**: se manca la corrente si ricomincia da S3, finché non si scrive
+il firmware giusto. Al primo avvio dopo un aggiornamento l'unità aria può anche **cancellare le
+sue impostazioni**, chiave di abbinamento compresa.
+
+### S5 – Password
+
+Se le impostazioni sono state cancellate, l'unità aria non ha più nessuna password (nemmeno
+`12345`) e rifiuta i comandi. Apri `http://IP-UNITA-ARIA/` nel browser, leggi la licenza di
+Majestic e, se sei d'accordo, accettala e scegli la tua password.
+
+### S6 – Scrivere il firmware giusto
+
+Ci vuole un pacchetto Ichnusa con il kernel dell'**8 dicembre 2026 o più nuovo**. In **Git Bash**,
+nella cartella del pacchetto (cambia l'IP e il nome del file):
+
+```bash
+IP=192.168.1.7
+tar xzf unit-air-ssc338q-AAAAMMGG.tgz uImage.ssc338q rootfs.squashfs.ssc338q
+ssh root@$IP "cat > /tmp/uImage.ssc338q" < uImage.ssc338q
+ssh root@$IP "cat > /tmp/rootfs.squashfs.ssc338q" < rootfs.squashfs.ssc338q
+md5sum uImage.ssc338q rootfs.squashfs.ssc338q
+ssh root@$IP "cd /tmp && md5sum uImage.ssc338q rootfs.squashfs.ssc338q"
+```
+
+I codici sul PC e sull'unità aria devono essere **uguali**. Solo allora:
+
+```bash
+ssh root@$IP "sysupgrade --kernel=/tmp/uImage.ssc338q --rootfs=/tmp/rootfs.squashfs.ssc338q -z"
+```
+
+La connessione si chiude quasi subito: è normale, la scrittura continua da sola e si segue in
+PuTTY. **Non togliere la corrente** finché non si riavvia e ricompare `login:`.
+
+### S7 – Controllo finale
+
+1. Nel registro ci deve essere `Linux version 4.9.84 ... Dec 8` (o più nuovo) e 6 partizioni.
+2. **Spegni, aspetta 10 secondi e riaccendi**: deve partire da sola.
+3. Rifai l'**abbinamento** con il VRX (installer, pulsante "Solo abbina").
+4. Dissalda i fili a unità spenta.
+
+Se è tutto a posto, il CH341A non serve. Il resto della guida vale quando dalla seriale non
+esce niente o il bootloader è rovinato.
+
+---
+
+## CH341A: a cosa serve e perché va modificato
+
+Questa parte è per il programmatore **CH341A nero/dorato** (chip `CH341B`, regolatore `AMS1117 3.3`),
 quello del kit con la pinza SOIC8. Serve a recuperare l'unità aria quando non si avvia più,
 riscrivendo direttamente il chip della memoria flash.
+
+**Nota:** con una RunCam WiFiLink 2 la lettura con la pinza **non ci è riuscita** (sempre
+`FF FF FF`, tensione instabile), neppure con la modifica fatta: la pinza alimenta tutta la
+scheda, non solo la memoria.
 
 **Il problema.** Su questa scheda il chip CH341 è alimentato a **5 V**, quindi i segnali verso
 la memoria (CS, CLK, dati) escono a circa 5 V anche se l'alimentazione della memoria è a 3,3 V.
@@ -112,5 +249,6 @@ modo: in quel caso ti spiego io come fare.
 
 ---
 
-Fonti: [OpenIPC – CH341A voltage fix](https://github.com/OpenIPC/wiki/blob/master/en/hardware-programmer-ch341a-voltage-fix.md),
+Fonti: [OpenIPC – RunCam WiFiLink 2](https://docs.openipc.org/hardware/runcam/vtx/runcam-wifilink-v2/),
+[OpenIPC – CH341A voltage fix](https://github.com/OpenIPC/wiki/blob/master/en/hardware-programmer-ch341a-voltage-fix.md),
 [EEVblog – CH341A power supply fix](https://www.eevblog.com/forum/repair/ch341a-serial-memory-programmer-power-supply-fix/msg1323827).

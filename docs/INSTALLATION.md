@@ -168,8 +168,9 @@ ls -l
 ```
 
 The sizes of `mtd0.bin` ... `mtd4.bin` must match the ones written in `mtd.txt` (in
-hexadecimal). Keep this backup: if the new firmware does not boot, you need a **CH341A**
-programmer to write it back.
+hexadecimal). Keep this backup: you need it if the new firmware does not boot. In
+that case see [Air unit recovery](CH341A-MODIFICA.md) (in Italian): serial console first, then
+a **CH341A** programmer.
 
 ### 3.2 OpenIPC wfb-ng firmware
 

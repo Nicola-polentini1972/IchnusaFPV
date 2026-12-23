@@ -164,8 +164,9 @@ ls -l
 ```
 
 Le dimensioni dei file `mtd0.bin` ... `mtd4.bin` devono essere quelle scritte in `mtd.txt`
-(in esadecimale). Conservare questa copia: se il firmware nuovo non parte, serve un
-programmatore **CH341A** per riscriverla.
+(in esadecimale). Conservare questa copia: serve se il firmware nuovo non parte. In quel
+caso vedere [Recupero dell'unità aria](CH341A-MODIFICA.md): prima dalla seriale, poi con un
+programmatore **CH341A**.
 
 ### 3.2 Firmware OpenIPC wfb-ng
 
