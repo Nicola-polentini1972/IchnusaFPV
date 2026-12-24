@@ -60,6 +60,12 @@ typedef struct {
     float    home_dir_deg;                 /* dove si trova casa rispetto al muso:
                                               0 = davanti, 90 = a destra,
                                               -90 = a sinistra, 180 = dietro    */
+    /* posizione, per ULTIMA POSIZIONE (ui/lastpos.c) */
+    bool     gps_ok;                       /* posizione valida e fresca          */
+    int32_t  lat_e7, lon_e7;               /* gradi * 10^7                       */
+    float    course_deg;                   /* rotta: verso dove si muove         */
+    bool     home_ok;                      /* il punto di decollo è noto         */
+    float    home_bearing_deg;             /* dal drone verso casa, 0 = nord     */
     uint32_t flight_time_s;
     char     flight_mode[16];              /* modalità di volo come la manda il FC:
                                               "ACRO", "ANGLE", "HORIZON", "AIR",

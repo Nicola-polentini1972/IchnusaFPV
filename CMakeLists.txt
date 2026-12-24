@@ -37,6 +37,7 @@ add_library(ichnusa_ui STATIC
     src/ui/osd_log.c
     src/ui/rec_control.c
     src/ui/lang.c
+    src/ui/lastpos.c
     src/ui/media.c
     src/ui/player.c
     src/data/fake_source.c

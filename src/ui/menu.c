@@ -23,6 +23,7 @@
  *     GESTIONE MULTIMEDIA  registrazioni del VRX e video della SD dell'unità
  *                    aria: elenco (scorre con SU/GIU); INVIO apre il video:
  *                    DIMENSIONE, DURATA, RIPRODUCI (solo VRX, player.c), CANCELLA
+ *     ULTIMA POSIZIONE  dove si è sentito il drone l'ultima volta (ui/lastpos.c)
  *     SISTEMA        vale per tutte e due le parti
  *       MODELLI        un profilo per drone: scegli, rinomina, nuovo, elimina
  *       LINGUA / LANGUAGE
@@ -46,6 +47,7 @@
 #include "ui/lang.h"
 #include "ui/media.h"
 #include "ui/player.h"
+#include "ui/lastpos.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -390,7 +392,7 @@ SHOW_FUNCS(OSD_EL_REC)
 SHOW_FUNCS(OSD_EL_MODE)
 
 enum { PAGE_MAIN, PAGE_AIR, PAGE_VRX, PAGE_SYSTEM, PAGE_VIDEO, PAGE_LINK, PAGE_OSD, PAGE_VISIBLE, PAGE_VISIBLE2, PAGE_POSITIONS, PAGE_ALARMS, PAGE_RECORD, PAGE_AUDIO,
-       PAGE_MODELS, PAGE_RENAME, PAGE_MEDIA, PAGE_FILES_VRX, PAGE_FILES_AIR, PAGE_FILE, PAGE_SCAN };
+       PAGE_MODELS, PAGE_RENAME, PAGE_MEDIA, PAGE_FILES_VRX, PAGE_FILES_AIR, PAGE_FILE, PAGE_SCAN, PAGE_POS };
 
 /* --- modelli: un profilo di impostazioni per ogni drone (ui/models.c) --- */
 static bool del_pending;      /* ELIMINA premuto una volta: aspetta la conferma */
@@ -979,11 +981,152 @@ static const menu_item_t file_items[] = {
     {"INDIETRO",                  NULL,          NULL,          NULL,         -1},
 };
 
+/* ULTIMA POSIZIONE: tutto in sola lettura, tranne VOLO che sceglie quale.
+ * Si riscrive da sola (media_timer_cb): col segnale presente è quella attuale. */
+static int pos_index;             /* 0 = l'ultimo volo */
+
+static void pos_change(int dir)
+{
+    if (lastpos_count() > 0) pos_index = wrap(pos_index + dir, lastpos_count());
+}
+static bool pos_now(lastpos_t *p, char *b, int n)
+{
+    if (lastpos_get(pos_index, p)) return true;
+    snprintf(b, n, "-");
+    return false;
+}
+static void pos_text(char *b, int n)
+{
+    lastpos_t p;
+    if (!lastpos_get(pos_index, &p)) snprintf(b, n, "%s", T("NESSUNO CON IL GPS"));
+    else snprintf(b, n, "%s  (%d/%d)", p.name, pos_index + 1, lastpos_count());
+}
+static void pos_dist_text(char *b, int n)
+{
+    lastpos_t p;
+    if (!pos_now(&p, b, n)) return;
+    if (!p.home_ok) snprintf(b, n, "-");
+    else if (p.dist_m < 1000) snprintf(b, n, "%d m", p.dist_m);
+    else snprintf(b, n, "%.2f km", (double)p.dist_m / 1000.0);
+}
+static void pos_dir_text(char *b, int n)
+{
+    lastpos_t p;
+    if (!pos_now(&p, b, n)) return;
+    if (!p.home_ok || p.dist_m == 0) snprintf(b, n, "-");
+    else snprintf(b, n, "%s  (%d°)", T(lastpos_compass(p.bearing)), p.bearing);
+}
+static void pos_alt_text(char *b, int n)
+{
+    lastpos_t p;
+    if (pos_now(&p, b, n)) snprintf(b, n, "%d m", p.alt_m);
+}
+static void pos_move_text(char *b, int n)
+{
+    lastpos_t p;
+    if (!pos_now(&p, b, n)) return;
+    if (p.speed_kmh < 3) snprintf(b, n, "%s", T("FERMO"));     /* da fermo la rotta GPS non vale */
+    else snprintf(b, n, T("%d km/h VERSO %s"), p.speed_kmh, T(lastpos_compass(p.course)));
+}
+static void pos_age_text(char *b, int n)
+{
+    lastpos_t p;
+    if (!pos_now(&p, b, n)) return;
+    /* niente data: in campo, senza rete, l'orologio del VRX può essere sbagliato */
+    if (!p.session) { snprintf(b, n, "%s", T("PRIMA DEL RIAVVIO")); return; }
+    unsigned s = (unsigned)(lv_tick_elaps(p.when_ms) / 1000);
+    if (s < 3) snprintf(b, n, "%s", T("ADESSO"));
+    else if (s < 120) snprintf(b, n, T("%u SECONDI FA"), s);
+    else snprintf(b, n, T("%u MINUTI FA"), s / 60);
+}
+static void pos_code_text(char *b, int n)
+{
+    lastpos_t p;
+    if (pos_now(&p, b, n)) lastpos_plus_code(p.lat_e7, p.lon_e7, b, n);
+}
+static void pos_coord_text(char *b, int n)
+{
+    lastpos_t p;
+    if (pos_now(&p, b, n)) snprintf(b, n, "%.6f, %.6f", p.lat_e7 / 1e7, p.lon_e7 / 1e7);
+}
+/* sola lettura ma da leggere bene: bianco, il codice in verde */
+static bool pos_white(lv_color_t *c)
+{
+    if (lastpos_count() == 0) return false;
+    *c = lv_color_white();
+    return true;
+}
+static bool pos_green(lv_color_t *c)
+{
+    if (lastpos_count() == 0) return false;
+    *c = lv_color_hex(0x4CAF50);
+    return true;
+}
+
+/* CODICE QR: grande, al centro, con l'indirizzo di Google Maps. Serve con un
+ * monitor (con gli occhiali si usa il codice). Un tasto qualsiasi lo chiude. */
+static lv_obj_t *qr_box, *qr_code, *qr_lbl;
+
+static bool qr_open(void) { return qr_box && !lv_obj_has_flag(qr_box, LV_OBJ_FLAG_HIDDEN); }
+static void qr_close(void) { if (qr_box) lv_obj_add_flag(qr_box, LV_OBJ_FLAG_HIDDEN); }
+static void qr_change(int dir)
+{
+    lastpos_t p;
+    if (dir <= 0 || !qr_box || !lastpos_get(pos_index, &p)) return;
+    char url[80], code[16];
+    snprintf(url, sizeof(url), "https://maps.google.com/?q=%.6f,%.6f", p.lat_e7 / 1e7, p.lon_e7 / 1e7);
+    if (lv_qrcode_update(qr_code, url, (uint32_t)strlen(url)) != LV_RESULT_OK) return;
+    lastpos_plus_code(p.lat_e7, p.lon_e7, code, sizeof(code));
+    lv_label_set_text(qr_lbl, code);
+    lv_obj_remove_flag(qr_box, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(qr_box);
+}
+static void qr_text(char *b, int n) { snprintf(b, n, "%s", lastpos_count() ? T("INVIO") : "-"); }
+
+static void qr_create(lv_obj_t *parent)
+{
+    int32_t side = lv_display_get_vertical_resolution(lv_obj_get_display(parent)) / 2;
+    qr_box = lv_obj_create(parent);
+    lv_obj_remove_style_all(qr_box);
+    lv_obj_set_size(qr_box, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_style_bg_color(qr_box, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(qr_box, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(qr_box, 14, 0);
+    lv_obj_set_style_pad_all(qr_box, side / 9, 0);      /* bordo bianco: serve ai telefoni per leggerlo */
+    lv_obj_set_style_pad_bottom(qr_box, side / 18, 0);
+    lv_obj_set_style_pad_row(qr_box, side / 18, 0);
+    lv_obj_set_flex_flow(qr_box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(qr_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_remove_flag(qr_box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_center(qr_box);
+    qr_code = lv_qrcode_create(qr_box);
+    lv_qrcode_set_size(qr_code, side);
+    lv_qrcode_set_dark_color(qr_code, lv_color_black());
+    lv_qrcode_set_light_color(qr_code, lv_color_white());
+    qr_lbl = lv_label_create(qr_box);
+    lv_obj_set_style_text_font(qr_lbl, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_color(qr_lbl, lv_color_black(), 0);
+    lv_obj_add_flag(qr_box, LV_OBJ_FLAG_HIDDEN);
+}
+
+static const menu_item_t pos_items[] = {
+    {"VOLO",                pos_change, pos_text,       NULL,      -1},
+    {"DISTANZA DAL DECOLLO", NULL,      pos_dist_text,  pos_white, -1},
+    {"DIREZIONE DAL DECOLLO", NULL,     pos_dir_text,   pos_white, -1},
+    {"ALTEZZA",             NULL,       pos_alt_text,   pos_white, -1},
+    {"SI MUOVEVA A",        NULL,       pos_move_text,  pos_white, -1},
+    {"RICEVUTA",            NULL,       pos_age_text,   pos_white, -1},
+    {"CODICE GOOGLE MAPS",  NULL,       pos_code_text,  pos_green, -1},
+    {"COORDINATE",          NULL,       pos_coord_text, pos_white, -1},
+    {"CODICE QR",           qr_change,  qr_text,        NULL,      -1},
+    {"INDIETRO",            NULL,       NULL,           NULL,      -1},
+};
+
 /* voci "azione": si attivano solo con INVIO, senza frecce */
 static bool is_action_fn(void (*f)(int))
 {
     return f == new_change || f == del_change || f == reboot_change || f == delall_change || f == pair_change ||
-           f == play_change || f == actdel_change || f == scan_change || is_scan_row_fn(f) || is_file_slot_fn(f);
+           f == play_change || f == actdel_change || f == scan_change || f == qr_change || is_scan_row_fn(f) || is_file_slot_fn(f);
 }
 
 /* --- pagina principale: solo le categorie --- */
@@ -992,6 +1135,7 @@ static const menu_item_t main_items[] = {
     {LV_SYMBOL_DOWNLOAD "  VRX",         NULL, NULL, NULL, PAGE_VRX},
     {LV_SYMBOL_SD_CARD "  REGISTRAZIONE", NULL, NULL, NULL, PAGE_RECORD},
     {LV_SYMBOL_IMAGE "  GESTIONE MULTIMEDIA", NULL, NULL, NULL, PAGE_MEDIA},
+    {LV_SYMBOL_GPS "  ULTIMA POSIZIONE", NULL, NULL, NULL, PAGE_POS},
     {LV_SYMBOL_SETTINGS "  SISTEMA",     NULL, NULL, NULL, PAGE_SYSTEM},
     {"ESCI",                             NULL, NULL, NULL, -1},
 };
@@ -1159,6 +1303,7 @@ static const menu_page_t pages[] = {
     [PAGE_FILES_VRX] = {LV_SYMBOL_DOWNLOAD "  VRX",                NULL,           FILE_ROWS + 2},
     [PAGE_FILES_AIR] = {LV_SYMBOL_UPLOAD "  UNITA ARIA",           NULL,           FILE_ROWS + 2},
     [PAGE_FILE]      = {LV_SYMBOL_VIDEO "  VIDEO",                 file_items,     COUNT_OF(file_items)},
+    [PAGE_POS]       = {LV_SYMBOL_GPS "  ULTIMA POSIZIONE",        pos_items,      COUNT_OF(pos_items)},
     [PAGE_SCAN]      = {LV_SYMBOL_WIFI "  CERCA CANALE",           scan_items,     COUNT_OF(scan_items)},
 };
 
@@ -1190,6 +1335,7 @@ static bool is_readonly(int i)
 {
     /* MCS con il link adattivo acceso: grigio e non selezionabile */
     if (item(i)->change == mcs_change && cfg->adaptive_link) return true;
+    if ((item(i)->change == pos_change || item(i)->change == qr_change) && lastpos_count() == 0) return true;
     /* canali: si scelgono solo dopo una ricerca riuscita */
     if (is_scan_row_fn(item(i)->change) && scan_state != SCAN_DONE) return true;
     /* video: RIPRODUCI solo se si può, CANCELLA non mentre registra */
@@ -1211,6 +1357,8 @@ static void move_selection(int dir)
 /* scrive titolo e nomi della pagina corrente, nasconde le righe in più */
 static void show_page(void)
 {
+    /* qui ci sono numeri da copiare: SEGNALE PERSO non deve trasparire */
+    lv_obj_set_style_bg_opa(panel, page == PAGE_POS ? LV_OPA_90 : LV_OPA_60, 0);
     if (is_file_page()) {
         /* titolo con la posizione nell'elenco: "VRX   1-7 / 22" */
         file_sync();
@@ -1312,6 +1460,9 @@ static void media_timer_cb(lv_timer_t *t)
             seen_version[MEDIA_AIR] = media_version(MEDIA_AIR);
             refresh();
         }
+    } else if (page == PAGE_POS) {
+        if (is_readonly(selected)) move_selection(+1);
+        refresh();
     } else if (page == PAGE_FILE || page == PAGE_SYSTEM) {
         refresh();                    /* RIPRODUCI e ABBINA dipendono da armato, stato dell'abbinamento */
     } else if (is_file_page() && media_version(file_src()) != seen_version[file_src()]) {
@@ -1391,6 +1542,7 @@ void menu_create(lv_obj_t *parent, ichnusa_settings_t *settings)
     lv_obj_align(ver, LV_ALIGN_RIGHT_MID, 0, 0);
 
     lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
+    qr_create(parent);
     lv_timer_create(media_timer_cb, 300, NULL);
 }
 
@@ -1445,6 +1597,7 @@ static void enter_page(int p)
     if (p == PAGE_FILES_AIR) media_reload(MEDIA_AIR);
     if (p == PAGE_FILES_VRX || p == PAGE_FILES_AIR) file_top = 0;   /* dalla pagina del video si torna allo stesso punto */
     delall_pending = false;
+    if (p == PAGE_POS) pos_index = 0;
     if (p == PAGE_SCAN && scan_state != SCAN_RUNNING) scan_state = SCAN_IDLE;   /* numeri di prima: ormai vecchi */
     go_to_page(p, 0);
 }
@@ -1462,6 +1615,7 @@ static void go_back(void)
 
 void menu_handle_key(uint32_t key)
 {
+    if (qr_open()) { qr_close(); return; }
     const menu_item_t *it = item(selected);
     bool action = is_action_fn(it->change);
     /* la conferma di ELIMINA vale solo per il tasto subito dopo */

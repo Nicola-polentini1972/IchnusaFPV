@@ -48,6 +48,9 @@
 #define LV_FONT_MONTSERRAT_48 1
 #define LV_FONT_DEFAULT &lv_font_montserrat_20
 
+/* Codice QR della pagina ULTIMA POSIZIONE */
+#define LV_USE_QRCODE 1
+
 /* Cattura dello schermo in un'immagine (usata da: ichnusa-sim --shot) */
 #define LV_USE_SNAPSHOT 1
 

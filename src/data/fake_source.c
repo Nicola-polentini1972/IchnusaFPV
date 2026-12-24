@@ -99,4 +99,14 @@ void data_source_update(ichnusa_data_t *d, uint32_t now_ms)
     d->gps_sats = (uint8_t)(12 + (int)(2.0f * sinf(t * 0.1f)));
     d->home_dist_m = d->armed ? 300.0f + 950.0f * (0.5f + 0.5f * sinf(t * 0.05f)) : 0.0f;
     d->home_dir_deg = 170.0f * sinf(t * 0.15f);   /* casa che gira attorno al drone */
+
+    /* posizione: a nord-est del decollo (Cagliari, Poetto), sempre più a est */
+    float brg = 48.0f + 10.0f * sinf(t * 0.1f);
+    float rad = brg * 3.14159265f / 180.0f;
+    d->gps_ok = true;
+    d->home_ok = d->armed;
+    d->home_bearing_deg = brg - 180.0f;
+    d->lat_e7 = 392000000 + (int32_t)(d->home_dist_m * cosf(rad) / 111195.0f * 1e7f);
+    d->lon_e7 = 91600000 + (int32_t)(d->home_dist_m * sinf(rad) / 111195.0f / 0.775f * 1e7f);
+    d->course_deg = brg + 40.0f;
 }

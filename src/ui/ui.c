@@ -1,6 +1,7 @@
 #include "ui/ui.h"
 
 #include "ui/menu.h"
+#include "ui/lastpos.h"
 #include "ui/osd.h"
 #include "ui/settings.h"
 #include "ui/models.h"
@@ -209,6 +210,7 @@ void ui_init(const char *path)
     /* settings contiene i valori predefiniti: models_init ci mette
      * quelli del modello attivo (o li usa per il primo modello) */
     models_init(&settings, path);
+    lastpos_init(path);
 
     lv_obj_t *scr = lv_screen_active();
 
@@ -264,6 +266,7 @@ void ui_update(const ichnusa_data_t *d)
     last_armed = d->armed;
     menu_set_armed(d->armed);
     menu_set_link(d->link_ok);
+    lastpos_update(d, settings.model_name, lv_tick_get());
     player_update(d->armed);      /* armato durante la riproduzione: torna la diretta */
     osd_update(d);
 }

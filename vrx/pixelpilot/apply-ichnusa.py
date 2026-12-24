@@ -9,7 +9,8 @@ Modifiche (si possono riapplicare: se ci sono già, non fa niente):
     pixelpilot l'interfaccia (src/ui), wfb_source.c e vrx/pixelpilot/ichnusa_pp.c.
  2. src/osd_drm.cpp: se la variabile d'ambiente ICHNUSA_UI è impostata,
     avvia l'interfaccia Ichnusa al posto del menu di PixelPilot.
- 3. lv_conf.h: abilita i font Montserrat 10..48 usati dalla scala OSD.
+ 3. lv_conf.h: abilita i font Montserrat 10..48 usati dalla scala OSD e il
+    codice QR (pagina ULTIMA POSIZIONE).
 Senza ICHNUSA_UI PixelPilot si comporta esattamente come prima.
 """
 import re
@@ -92,6 +93,7 @@ def osd_drm(text):
 
 
 def lv_conf(text):
+    text = text.replace('#define LV_USE_QRCODE 0', '#define LV_USE_QRCODE 1')
     def on(m):
         size = int(m.group(1))
         return m.group(0) if not 10 <= size <= 48 else "#define LV_FONT_MONTSERRAT_%d 1" % size

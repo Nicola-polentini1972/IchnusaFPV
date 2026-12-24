@@ -75,6 +75,7 @@ pulita() {
     rm -f "$m/var/lib/dbus/machine-id"
     # impostazioni Ichnusa di serie (le ricrea l'interfaccia)
     rm -f "$m"/etc/ichnusa/ichnusa*.conf*
+    rm -f "$m"/etc/ichnusa/ichnusa*.posizioni*      # dove si è volato: coordinate GPS
     sed -i 's/^wifi_channel = .*/wifi_channel = 161     # scelto dal menu Ichnusa (COLLEGAMENTO -> CANALE)/' "$m/etc/wifibroadcast.cfg"
     # registri
     find "$m/var/log" -type f \( -name '*.log' -o -name '*.gz' -o -name '*.1' \) -delete

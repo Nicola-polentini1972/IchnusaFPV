@@ -20,6 +20,7 @@
 #include "ui/link_power.h"
 #include "data/fc_modes.h"
 #include "ui/lang.h"
+#include "ui/lastpos.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -156,6 +157,7 @@ static lv_obj_t *alt_lbl, *spd_lbl, *gps_lbl;
 static lv_obj_t *home_lbl, *home_arrow_box, *home_arrow_head, *home_arrow_shaft;
 static lv_point_precise_t home_head_pts[3], home_shaft_pts[2];
 static lv_obj_t *warn_lbl;
+static lv_obj_t *warn_pos_lbl;   /* sotto SEGNALE PERSO: dov'era il drone */
 static lv_obj_t *horizon;
 static lv_obj_t *crosshair[3];   /* trattino sinistro, destro, punto */
 static lv_point_precise_t horizon_pts[2];
@@ -528,6 +530,10 @@ static void create_center(lv_obj_t *parent)
     lv_obj_set_style_bg_color(warn_lbl, COL_PANEL, 0);
     lv_obj_set_style_bg_opa(warn_lbl, LV_OPA_60, 0);
     lv_obj_add_flag(warn_lbl, LV_OBJ_FLAG_HIDDEN);
+    warn_pos_lbl = label_create(parent, SZ_BIG, ROLE_TEXT);
+    lv_obj_set_style_bg_color(warn_pos_lbl, COL_PANEL, 0);
+    lv_obj_set_style_bg_opa(warn_pos_lbl, LV_OPA_60, 0);
+    lv_obj_add_flag(warn_pos_lbl, LV_OBJ_FLAG_HIDDEN);
     /* misure di mirino, orizzonte e avvisi: apply_osd_scale() */
 }
 
@@ -558,6 +564,10 @@ static void apply_warning_box(void)
     lv_obj_set_style_pad_ver(warn_lbl, scaled(6), 0);
     lv_obj_set_style_radius(warn_lbl, scaled(8), 0);
     lv_obj_align(warn_lbl, LV_ALIGN_CENTER, 0, -scaled(140));
+    lv_obj_set_style_pad_hor(warn_pos_lbl, scaled(12), 0);
+    lv_obj_set_style_pad_ver(warn_pos_lbl, scaled(4), 0);
+    lv_obj_set_style_radius(warn_pos_lbl, scaled(8), 0);
+    lv_obj_align(warn_pos_lbl, LV_ALIGN_CENTER, 0, -scaled(82));
 }
 
 static void apply_osd_scale(void);
@@ -1038,8 +1048,26 @@ static bool air_sd_unusable(const ichnusa_data_t *d)
     return d->air_sd == AIR_SD_MISSING || d->air_sd == AIR_SD_READONLY;
 }
 
+/* a segnale perso: "340 m A NORD-EST DEL DECOLLO", fisso (non lampeggia). Non
+ * si mostra vicino al decollo: lì di solito il drone si è solo spento */
+#define LOST_MIN_M 20
+static void update_lost_position(const ichnusa_data_t *d)
+{
+    lastpos_t p;
+    if (d->link_ok || d->gps_ok || !lastpos_current(&p) || !p.home_ok || p.dist_m < LOST_MIN_M) {
+        lv_obj_add_flag(warn_pos_lbl, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    char dist[16];
+    if (p.dist_m < 1000) snprintf(dist, sizeof(dist), "%d m", p.dist_m);
+    else snprintf(dist, sizeof(dist), "%.2f km", (double)p.dist_m / 1000.0);
+    label_printf(warn_pos_lbl, T("%s A %s DEL DECOLLO"), dist, T(lastpos_compass(p.bearing)));
+    lv_obj_remove_flag(warn_pos_lbl, LV_OBJ_FLAG_HIDDEN);
+}
+
 static void update_warning(const ichnusa_data_t *d, bool bat_low, bool too_high)
 {
+    update_lost_position(d);
     const char *msg = NULL;
     /* in ordine di urgenza: il segnale che cala è più urgente della batteria */
     if (!d->link_ok) msg = T("SEGNALE PERSO");

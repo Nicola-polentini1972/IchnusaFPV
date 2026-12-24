@@ -64,6 +64,7 @@ Tutto in riquadri, sopra il video:
 
 Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti** al centro
 (SEGNALE PERSO, SEGNALE DEBOLE, BATTERIA BASSA, ALTEZZA MASSIMA, problemi della SD aria).
+Sotto SEGNALE PERSO si legge dov'era il drone, per esempio **340 m A NORD-EST DEL DECOLLO**.
 
 **Personalizzabile dal menu:**
 - **stile**: riquadri sul bordo dello schermo oppure **due barre**, in alto e in basso, con il
@@ -113,6 +114,22 @@ Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti
   il drone si arma durante la riproduzione torna subito la diretta. I video dell'unità
   aria restano sulla sua SD: si guardano sul PC.
 
+## Ultima posizione
+
+Per ritrovare il drone caduto o atterrato lontano: menu **ULTIMA POSIZIONE**. Serve un GPS sul
+drone, collegato al flight controller (INAV, Betaflight o ArduCopter).
+
+- Distanza e direzione dal punto di decollo, altezza, velocità e verso in cui si muoveva, e da
+  quanto tempo è arrivata la posizione.
+- **Codice Google Maps** di 12 caratteri, per esempio `8FFF64CC+2M9`: si scrive nella ricerca di
+  Google Maps e indica un riquadro di circa 3 metri. Ci sono anche le coordinate.
+- **Codice QR** grande, comodo con un monitor: lo si inquadra con il telefono e si apre la mappa.
+  Un tasto qualsiasi lo chiude.
+- Restano gli **ultimi 5 voli**, anche a VRX spento. Si salva da sola ogni 10 secondi in volo e
+  subito quando si perde il segnale. Dopo un riavvio si legge PRIMA DEL RIAVVIO al posto dei minuti.
+- È l'ultima posizione **ricevuta**: se il segnale si perde in volo, il drone può essere caduto
+  più avanti. Si cerca da lì, nel verso indicato da SI MUOVEVA A.
+
 ## Video sul telefono
 
 - Un telefono **Android** collegato al VRX con il cavo USB (tethering USB) riceve lo stesso
@@ -147,6 +164,7 @@ IMPOSTAZIONI
 ├── UNITA ARIA   video, collegamento (canale, cerca canale, potenza, pit, link adattivo, MCS, bitrate), microfono
 ├── VRX          OSD (aspetto, elementi visibili, posizioni), allarmi, audio su HDMI,
 │                risoluzione HDMI (1080p / 720p)
+├── ULTIMA POSIZIONE  dove si trovava il drone: distanza, direzione, codice Google Maps, QR
 ├── SISTEMA      modelli, registrazione, lingua
 └── ESCI
 ```

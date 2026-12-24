@@ -29,6 +29,7 @@
 #define FC_PORT        14560
 #define FC_TIMEOUT_MS  2000      /* senza risposte da 2 s = telemetria persa */
 #define POLL_MS        100
+#define GPS_MIN_SATS   5         /* sotto, la posizione può sbagliare di molto */
 
 /* comandi MSP */
 #define MSP_FC_VARIANT       2
@@ -52,6 +53,7 @@ typedef enum { PROTO_UNKNOWN, PROTO_MSP, PROTO_MAVLINK } proto_t;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static ichnusa_data_t fc;         /* solo i campi del FC */
 static uint32_t last_rx_ms;
+static uint32_t last_gps_ms;      /* ultima posizione con GPS agganciato, 0 = mai */
 static proto_t proto;
 
 /* stato privato del thread */
@@ -65,6 +67,7 @@ static uint32_t armed_since_ms, flight_ms_before;
 /* MAVLink: casa = prima posizione con GPS dopo l'armo */
 static bool mav_home_set;
 static double mav_home_lat, mav_home_lon, mav_lat, mav_lon;
+static bool mav_fix;
 
 static uint32_t now_ms(void)
 {
@@ -208,12 +211,21 @@ static void msp_handle(uint16_t cmd, const uint8_t *p, uint16_t n)
         if (n >= 14) {
             fc.gps_sats = p[1];
             fc.speed_kmh = u16(p + 12) * 0.036f;   /* cm/s -> km/h */
+            if (n >= 16) fc.course_deg = u16(p + 14) / 10.0f;
+            /* p[0]: INAV 0 niente, 1 2D, 2 3D; Betaflight 0/1 */
+            if (p[0] >= 1 && fc.gps_sats >= GPS_MIN_SATS) {
+                fc.lat_e7 = i32(p + 2);
+                fc.lon_e7 = i32(p + 6);
+                last_gps_ms = now_ms();
+            }
         }
         break;
     case MSP_COMP_GPS:
         if (n >= 4) {
             fc.home_dist_m = (float)u16(p);
             home_bearing = i16(p + 2);
+            fc.home_bearing_deg = (float)home_bearing;
+            fc.home_ok = fc.home_dist_m > 0.0f || home_bearing != 0;
             fc.home_dir_deg = wrap180((float)home_bearing - yaw_deg);
         }
         break;
@@ -251,8 +263,9 @@ static double deg2rad(double d) { return d * 3.14159265358979 / 180.0; }
 
 static void mav_update_home(void)
 {
-    if (!fc.armed || fc.gps_sats < 6) return;
+    if (fc.gps_sats < 6) return;
     if (!mav_home_set) {
+        if (!fc.armed) return;
         mav_home_set = true;
         mav_home_lat = mav_lat;
         mav_home_lon = mav_lon;
@@ -263,6 +276,8 @@ static void mav_update_home(void)
     fc.home_dist_m = (float)(sqrt(dlat * dlat + dlon * dlon) * 6371000.0);
     float bearing = (float)(atan2(dlon, dlat) * 180.0 / 3.14159265358979);
     fc.home_dir_deg = wrap180(bearing - yaw_deg);
+    fc.home_bearing_deg = bearing;
+    fc.home_ok = true;
 }
 
 static void mav_handle(uint32_t msgid, uint8_t sysid, uint8_t compid, const uint8_t *p)
@@ -273,8 +288,15 @@ static void mav_handle(uint32_t msgid, uint8_t sysid, uint8_t compid, const uint
         uint8_t type = p[4], autopilot = p[5];
         if (compid != 1 || type == 6 /* GCS */ || autopilot == 8 /* INVALID */) return;
         snprintf(fc.fc_variant, sizeof(fc.fc_variant), "%s", autopilot == 3 ? "ARDU" : "MAV");
-        set_armed((p[6] & 0x80) != 0);
-        if (!fc.armed) mav_home_set = false;
+        /* casa si dimentica al nuovo armo, non al disarmo: di un drone caduto e
+         * disarmato la distanza deve continuare ad aggiornarsi */
+        bool arm = (p[6] & 0x80) != 0;
+        if (arm && !fc.armed) {
+            mav_home_set = false;
+            fc.home_ok = false;
+            fc.home_dist_m = 0;
+        }
+        set_armed(arm);
         char buf[16];
         snprintf(fc.flight_mode, sizeof(fc.flight_mode), "%s",
                  ichnusa_arducopter_mode_name(u32(p), buf, sizeof(buf)));
@@ -288,6 +310,7 @@ static void mav_handle(uint32_t msgid, uint8_t sysid, uint8_t compid, const uint
         break;
     case 24:   /* GPS_RAW_INT */
         fc.gps_sats = p[29];
+        mav_fix = p[28] >= 2;            /* 2 = 2D, 3 = 3D ... */
         break;
     case 30:   /* ATTITUDE (radianti) */
         fc.roll_deg = f32(p + 4) * 57.2958f;
@@ -298,6 +321,13 @@ static void mav_handle(uint32_t msgid, uint8_t sysid, uint8_t compid, const uint
         mav_lat = i32(p + 4) / 1e7;
         mav_lon = i32(p + 8) / 1e7;
         fc.altitude_m = i32(p + 16) / 1000.0f;
+        if (mav_fix && fc.gps_sats >= GPS_MIN_SATS) {
+            float vn = i16(p + 20), ve = i16(p + 22);   /* cm/s verso nord e verso est */
+            fc.lat_e7 = i32(p + 4);
+            fc.lon_e7 = i32(p + 8);
+            fc.course_deg = atan2f(ve, vn) * 57.2958f;
+            last_gps_ms = now_ms();
+        }
         mav_update_home();
         break;
     case 74:   /* VFR_HUD */
@@ -483,6 +513,12 @@ void fc_source_update(ichnusa_data_t *d)
     d->gps_sats = fc.gps_sats;
     d->home_dist_m = fc.home_dist_m;
     d->home_dir_deg = fc.home_dir_deg;
+    d->gps_ok = ok && last_gps_ms != 0 && now_ms() - last_gps_ms < FC_TIMEOUT_MS;
+    d->lat_e7 = fc.lat_e7;
+    d->lon_e7 = fc.lon_e7;
+    d->course_deg = fc.course_deg;
+    d->home_ok = fc.home_ok;
+    d->home_bearing_deg = fc.home_bearing_deg;
     d->flight_time_s = fc.flight_time_s;
     memcpy(d->flight_mode, fc.flight_mode, sizeof(d->flight_mode));
     pthread_mutex_unlock(&lock);

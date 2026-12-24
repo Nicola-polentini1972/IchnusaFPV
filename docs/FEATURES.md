@@ -66,6 +66,7 @@ Everything in panels, over the video:
 
 Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in the centre
 (SIGNAL LOST, WEAK SIGNAL, LOW BATTERY, MAX ALTITUDE, air unit SD problems).
+Below SIGNAL LOST you can read where the drone was, for example **340 m NORTH-EAST OF TAKEOFF**.
 
 **Customisable from the menu:**
 - **style**: panels on the screen edge or **two bars**, top and bottom, leaving the centre
@@ -114,6 +115,23 @@ Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in 
   live video). It does not start with the drone armed, and if the drone arms during playback
   the live video comes back at once. The air unit videos stay on its SD: watch them on the PC.
 
+## Last position
+
+To find a drone that crashed or landed far away: menu **LAST POSITION**. The drone needs a GPS
+connected to the flight controller (INAV, Betaflight or ArduCopter).
+
+- Distance and direction from the take-off point, altitude, speed and direction of movement, and
+  how long ago the position arrived.
+- 12-character **Google Maps code**, for example `8FFF64CC+2M9`: type it in the Google Maps
+  search box, it marks a square of about 3 metres. The coordinates are shown too.
+- Large **QR code**, handy with a monitor: point your phone at it and the map opens. Any key
+  closes it.
+- The **last 5 flights** are kept, even with the VRX switched off. It is saved automatically every
+  10 seconds in flight and immediately when the signal is lost. After a restart it reads BEFORE THE
+  REBOOT instead of the minutes.
+- It is the last position **received**: if the signal is lost in flight, the drone may have come
+  down further on. Start from there and search in the direction shown by WAS MOVING AT.
+
 ## Video on a phone
 
 - An **Android** phone connected to the VRX with a USB cable (USB tethering) receives the same
@@ -148,6 +166,7 @@ SETTINGS
 ├── AIR UNIT   video, link (channel, find channel, power, pit, adaptive link, MCS, bitrate), microphone
 ├── VRX        OSD (look, visible elements, positions), alarms, audio on HDMI,
 │              HDMI resolution (1080p / 720p)
+├── LAST POSITION  where the drone was: distance, direction, Google Maps code, QR
 ├── SYSTEM     models, recording, language
 └── EXIT
 ```

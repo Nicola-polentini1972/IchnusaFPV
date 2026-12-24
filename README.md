@@ -158,6 +158,9 @@ IMPOSTAZIONI
 │                      elenco con data, ora e dimensione, CANCELLA TUTTI; INVIO apre
 │                      un video: durata, RIPRODUCI (solo VRX), CANCELLA. Il file in
 │                      registrazione non si cancella
+├── ULTIMA POSIZIONE   dove si trovava il drone negli ultimi 5 voli (serve il GPS): distanza e
+│                      direzione dal decollo, altezza, verso in cui si muoveva, codice Google
+│                      Maps, coordinate, CODICE QR per il telefono
 ├── SISTEMA
 │   ├── MODELLI        modello attivo, rinomina, nuovo, elimina
 │   ├── LINGUA / LANGUAGE   ITALIANO / ENGLISH (per tutti i modelli)
@@ -449,6 +452,8 @@ Provato: video `_zero` e OSD durano uguale, 2029 fotogrammi tutti e due.
 - [x] Registrazione video: SD dell'unità aria e/o VRX (menu REGISTRAZIONE)
 - [x] Gestione dei video dagli occhiali: elenco e cancellazione su VRX e unità aria (menu GESTIONE MULTIMEDIA)
 - [x] Player negli occhiali per i video del VRX: pausa, ±10 s, REC esce; si ferma se il drone si arma
+- [x] Ultima posizione del drone per ritrovarlo (menu ULTIMA POSIZIONE, `src/ui/lastpos.c`), salvata in
+      `/etc/ichnusa/ichnusa.posizioni`; provata nel simulatore, non ancora sul VRX
 - [ ] Temi e layout OSD personalizzabili
 
 ## Ruby FPV
