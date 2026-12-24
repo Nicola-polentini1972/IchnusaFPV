@@ -43,6 +43,9 @@ Installazione: [INSTALLAZIONE.md](INSTALLAZIONE.md). VRX pronto con RKDevTool:
 - **Il menu comanda l'unità aria**: canale, video, potenza, link adattivo, registrazione e
   microfono si cambiano dal VRX. Il cambio di canale avviene su unità aria e VRX insieme, e
   se il collegamento non riparte torna da solo al canale di prima.
+- **Cerca canale**: il VRX misura in circa 3 secondi quanto sono occupati i cinque canali e
+  consiglia il più libero. Si fa a terra e con il **drone spento**: da vicino il suo stesso
+  video sporca anche i canali accanto. Il canale scelto passa al drone quando lo si accende.
 
 ## OSD
 
@@ -141,7 +144,7 @@ Telemetria letta direttamente dal flight controller, riconosciuta da sola:
 
 ```
 IMPOSTAZIONI
-├── UNITA ARIA   video, collegamento (canale, potenza, pit, link adattivo, MCS, bitrate), microfono
+├── UNITA ARIA   video, collegamento (canale, cerca canale, potenza, pit, link adattivo, MCS, bitrate), microfono
 ├── VRX          OSD (aspetto, elementi visibili, posizioni), allarmi, audio su HDMI,
 │                risoluzione HDMI (1080p / 720p)
 ├── SISTEMA      modelli, registrazione, lingua

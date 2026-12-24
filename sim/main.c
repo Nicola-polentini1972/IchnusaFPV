@@ -11,6 +11,9 @@
  *   --no-splash            salta la schermata di avvio con il logo
  *   --size LxA             dimensione dello schermo, come l'uscita HDMI del VRX
  *                          (1280x720 predefinita, oppure 1920x1080)
+ *   --no-air               unità aria spenta: nessun segnale, drone disarmato
+ *   --armed                drone sempre armato
+ *   --scan "OK 149:2 ..."  risultato finto di CERCA CANALE (dopo 2,7 s; "RUN" = mai)
  */
 #define SDL_MAIN_HANDLED
 #include <SDL2/SDL.h>
@@ -28,11 +31,23 @@ static int sim_w = 1280, sim_h = 720;
 #define DATA_PERIOD_MS 50   /* 20 aggiornamenti al secondo, come una telemetria reale */
 
 static ichnusa_data_t data;
+static int sim_no_air, sim_armed;
+
+/* CERCA CANALE finta: risponde dopo 2,7 s, come sul VRX */
+static const char *scan_result = "OK 149:12 153:4 157:35 161:60 165:22";
+static uint32_t scan_t0;
+static bool scan_start(void) { scan_t0 = lv_tick_get(); return true; }
+static void scan_status(char *b, int n)
+{
+    snprintf(b, (size_t)n, "%s", lv_tick_elaps(scan_t0) < 2700 ? "RUN" : scan_result);
+}
 
 static void data_timer_cb(lv_timer_t *t)
 {
     (void)t;
     data_source_update(&data, lv_tick_get());
+    if (sim_no_air) { data.link_ok = false; data.armed = false; }
+    if (sim_armed) data.armed = true;
     ui_update(&data);
 }
 
@@ -97,6 +112,9 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--config") == 0 && i + 1 < argc) config_path = argv[++i];
         else if (strcmp(argv[i], "--no-config") == 0) config_path = NULL;
         else if (strcmp(argv[i], "--no-splash") == 0) splash = 0;
+        else if (strcmp(argv[i], "--no-air") == 0) sim_no_air = 1;
+        else if (strcmp(argv[i], "--armed") == 0) sim_armed = 1;
+        else if (strcmp(argv[i], "--scan") == 0 && i + 1 < argc) scan_result = argv[++i];
         else if (strcmp(argv[i], "--size") == 0 && i + 1 < argc) {
             if (sscanf(argv[++i], "%dx%d", &sim_w, &sim_h) != 2 || sim_w < 320 || sim_h < 240) {
                 sim_w = 1280; sim_h = 720;
@@ -125,6 +143,7 @@ int main(int argc, char **argv)
     data_source_init();
     lv_timer_create(data_timer_cb, DATA_PERIOD_MS, NULL);
     data_timer_cb(NULL);
+    menu_set_scan_backend(scan_start, scan_status);
     if (open_menu) menu_open();
     for (const char *k = keys; k && *k; k++) {
         static const char map[] = "UDLREB";

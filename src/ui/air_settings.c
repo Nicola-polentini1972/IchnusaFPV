@@ -12,7 +12,7 @@ int air_mw_to_mbm(int mw)
 }
 
 void air_settings_line(char *buf, int n, const ichnusa_settings_t *cfg,
-                       const ichnusa_data_t *d, bool menu_open)
+                       const ichnusa_data_t *d, bool menu_open, int channel)
 {
     static ichnusa_settings_t sent;   /* ultime impostazioni confermate (menu chiuso) */
     static bool have_sent;
@@ -34,6 +34,6 @@ void air_settings_line(char *buf, int n, const ichnusa_settings_t *cfg,
              rec_air ? 1 : 0, rec_air && ichnusa_rec_active(&sent, d->armed) ? 1 : 0,
              ICHNUSA_REC_BITRATES[sent.rec_bitrate_idx] * 1000,
              ichnusa_rec_split_min(sent.rec_split, ICHNUSA_REC_BITRATES[sent.rec_bitrate_idx]),
-             sent.mic_enabled ? 1 : 0, sent.mic_volume, ICHNUSA_CHANNELS[sent.channel_idx][0],
+             sent.mic_enabled ? 1 : 0, sent.mic_volume, channel,
              sent.stabilization ? 1 : 0, sent.rotate180 ? 1 : 0);
 }

@@ -1,0 +1,89 @@
+#!/bin/bash
+# Ichnusa FPV - misura quanto sono occupati i canali radio (solo ascolto).
+# Lo lancia l'interfaccia (menu COLLEGAMENTO -> CERCA CANALE), a drone disarmato
+# e meglio se spento: da vicino il suo video sporca anche i canali accanto.
+#
+# Usa una sola radio, l'ultima: l'altra continua a ricevere. Il driver misura
+# i canali durante una scansione passiva di "iw" e scrive il risultato in
+# /proc/net/rtl88x2eu/<radio>/chan_info ("iw survey dump" qui è vuoto).
+# Tre scansioni (circa 3 s); per ogni canale vale la peggiore, così si vedono
+# anche i disturbi a intermittenza.
+#
+# Dopo la scansione la radio resta sul canale 1 e non riceve più niente:
+# all'uscita, comunque vada, si rimette in ascolto sul canale di wfb-ng.
+# Per qualche secondo dopo, il driver ignora una scansione nuova ("iw" resta
+# fermo e chan_info tiene i numeri VECCHI): si aspetta, e chan_info si legge
+# solo se la scansione è finita davvero.
+#
+# Lo stato, per il menu, è una riga in /run/ichnusa-cerca-canale:
+#   RUN                                in corso
+#   OK 149:2 153:0 157:1 161:0 165:3   fatto: occupazione in %
+#   ERR <motivo>                       non riuscito
+PATH=$PATH:/usr/sbin:/sbin           # iw sta lì
+ST=${ICHNUSA_SCAN_STATO:-/run/ichnusa-cerca-canale}
+PROC=${ICHNUSA_SCAN_PROC:-/proc/net/rtl88x2eu}
+CFG=${ICHNUSA_SCAN_CFG:-/etc/wifibroadcast.cfg}
+CHANNELS="149 153 157 161 165"
+FREQS="5745 5765 5785 5805 5825"
+SCANS=3          # scansioni riuscite che servono
+FAILS=3          # scansioni bloccate dopo cui si rinuncia
+PAUSE=5          # secondi da aspettare dopo l'ultimo ripristino
+
+say() {
+    echo "$1" > "$ST.tmp" && mv "$ST.tmp" "$ST"      # il menu non legge mai una riga a metà
+    echo "cerca canale: $1" | systemd-cat -t ichnusa 2>/dev/null
+}
+uptime_s() { cut -d. -f1 /proc/uptime; }
+
+exec 9> "$ST.lock"
+flock -n 9 || exit 0                                 # già in corso: vale quella
+say "RUN"
+
+W=$(ls "$PROC" 2>/dev/null | grep '^wl' | tail -1)
+[ -n "$W" ] && [ -r "$PROC/$W/chan_info" ] || { say "ERR RADIO"; exit 1; }
+
+# in ascolto sul canale di wfb-ng: si rilegge adesso, può essere cambiato intanto
+restore() {
+    local ch i
+    ch=$(sed -n 's/^wifi_channel *= *\([0-9]*\).*/\1/p' "$CFG" | head -1)
+    for i in 1 2 3; do
+        timeout 3 iw dev "$W" set monitor otherbss &&
+            timeout 3 iw dev "$W" set channel "${ch:-161}" HT20 &&
+            grep -q "ch=${ch:-161}," "$PROC/$W/monitor" && break
+        [ "$i" = 3 ] && systemctl restart wifibroadcast@gs    # ultima risorsa: riparte tutto
+        sleep 0.3
+    done
+    uptime_s > "$ST.fine"
+}
+
+last=$(cat "$ST.fine" 2>/dev/null)
+if [ -n "$last" ]; then
+    wait_s=$(( last + PAUSE - $(uptime_s) ))
+    [ "$wait_s" -gt 0 ] && [ "$wait_s" -le "$PAUSE" ] && sleep "$wait_s"
+fi
+
+RES="ERR SCANSIONE"
+finish() { trap - EXIT; restore; say "$RES"; }
+trap finish EXIT
+trap 'exit 1' TERM INT HUP
+
+good=0; bad=0; all=""
+while [ "$good" -lt "$SCANS" ] && [ "$bad" -lt "$FAILS" ]; do
+    if timeout 3 iw "$W" scan freq $FREQS passive >/dev/null 2>&1; then
+        all="$all
+$(cat "$PROC/$W/chan_info")"
+        good=$((good + 1))
+    else
+        bad=$((bad + 1))
+        sleep 1
+    fi
+done
+[ "$good" -gt 0 ] || exit 1
+
+# colonne: indice, canale, qualità, disponibile, OCCUPATO, wifi, altri disturbi
+out=$(echo "$all" | awk -v want="$CHANNELS" '
+    NF == 7 && $2 ~ /^[0-9]+$/ && $5 ~ /^[0-9]+$/ { if (!($2 in m) || $5 + 0 > m[$2]) m[$2] = $5 + 0 }
+    END { n = split(want, c, " ")
+          for (i = 1; i <= n; i++) { if (!(c[i] in m)) exit 1; printf "%s%s:%d", (i > 1 ? " " : ""), c[i], m[c[i]] } }') || exit 1
+RES="OK $out"
+exit 0

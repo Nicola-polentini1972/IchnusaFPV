@@ -259,8 +259,13 @@ static void update_osd_log(const ichnusa_settings_t *cfg)
 
 /* --- canale radio ---------------------------------------------------------
  * Cambio in tre passi, con ritorno automatico:
- *  1. il canale nuovo va nella riga di stato: l'unità aria lo riceve e cambia;
- *  2. dopo 3 s cambia anche il VRX (ichnusa-set-channel riavvia wfb-ng);
+ *  1. quando l'unità aria risponde ai comandi, il canale nuovo va nella riga di
+ *     stato: lei lo riceve e cambia. Fino ad allora la riga porta il canale
+ *     attuale: un canale scelto a drone spento, mandato subito all'accensione,
+ *     la farebbe cambiare da sola prima che il VRX sappia che c'è;
+ *  2. il VRX la segue (ichnusa-set-channel riavvia wfb-ng) quando il video
+ *     sparisce, e non prima di 3 s. Se dopo 15 s il video c'è ancora, lei non ha
+ *     cambiato: si resta sul canale di prima;
  *  3. se entro 40 s l'unità aria non si sente più, il VRX torna al canale di
  *     prima e rimette la voce del menu. L'unità aria fa lo stesso dopo 30 s se
  *     non riceve niente sul canale nuovo: così si ritrovano sempre.
@@ -293,7 +298,9 @@ static void run_set_channel(int ch)
     if (system(cmd) != 0) fprintf(stderr, "ichnusa: cambio canale non avviato\n");
 }
 
-static void update_channel(const ichnusa_settings_t *cfg, bool menu_open)
+static int tell_ch = -1;      /* canale scritto nella riga di stato */
+
+static void update_channel(const ichnusa_settings_t *cfg, bool menu_open, bool link_ok)
 {
     enum { IDLE, TELL_AIR, WAIT_LINK };
     static int phase = IDLE, vrx_ch = -1, old_ch, new_ch;
@@ -302,15 +309,24 @@ static void update_channel(const ichnusa_settings_t *cfg, bool menu_open)
 
     if (vrx_ch < 0) vrx_ch = read_vrx_channel();
     int want = ICHNUSA_CHANNELS[cfg->channel_idx][0];
+    if (tell_ch < 0) tell_ch = vrx_ch > 0 ? vrx_ch : want;
 
     switch (phase) {
     case IDLE:
         if (menu_open || vrx_ch <= 0 || want == vrx_ch || !air_source_cmd_ok()) return;
-        old_ch = vrx_ch; new_ch = want; t = now; phase = TELL_AIR;
+        old_ch = vrx_ch; new_ch = want; tell_ch = new_ch; t = now; phase = TELL_AIR;
         printf("ichnusa: canale %d -> %d\n", old_ch, new_ch);
         return;
     case TELL_AIR:
         if (now - t < 3000) return;
+        if (link_ok) {
+            if (now - t < 15000) return;
+            printf("ichnusa: l'unità aria non lascia il canale %d, resto qui\n", old_ch);
+            tell_ch = old_ch;
+            ui_revert_channel(channel_index(old_ch));
+            phase = IDLE;
+            return;
+        }
         run_set_channel(new_ch);
         vrx_ch = new_ch; t = now; phase = WAIT_LINK;
         return;
@@ -324,7 +340,7 @@ static void update_channel(const ichnusa_settings_t *cfg, bool menu_open)
         } else if (now - t > 40000) {
             printf("ichnusa: canale %d senza collegamento, torno al %d\n", new_ch, old_ch);
             run_set_channel(old_ch);
-            vrx_ch = old_ch;
+            vrx_ch = tell_ch = old_ch;
             ui_revert_channel(channel_index(old_ch));
             phase = IDLE;
         }
@@ -351,6 +367,28 @@ static void pair_status(char *buf, int n)
     buf[0] = 0;
     FILE *f = fopen(PAIR_STATUS, "r");
     if (!f) { snprintf(buf, (size_t)n, "RUN AVVIO"); return; }   /* appena lanciato */
+    if (fgets(buf, n, f)) buf[strcspn(buf, "\r\n")] = 0;
+    fclose(f);
+}
+
+/* --- ricerca del canale (COLLEGAMENTO -> CERCA CANALE) ---------------------
+ * La fa /usr/local/bin/ichnusa-cerca-canale, in sottofondo (circa 3 s) e con
+ * una sola radio; lo stato è una riga in /run/ichnusa-cerca-canale. */
+#define SCAN_CMD "/usr/local/bin/ichnusa-cerca-canale"
+#define SCAN_STATUS "/run/ichnusa-cerca-canale"
+
+static bool scan_start(void)
+{
+    if (access(SCAN_CMD, X_OK) != 0) return false;
+    unlink(SCAN_STATUS);                         /* niente risultato vecchio */
+    return system("setsid " SCAN_CMD " >/dev/null 2>&1 &") == 0;
+}
+
+static void scan_status(char *buf, int n)
+{
+    buf[0] = 0;
+    FILE *f = fopen(SCAN_STATUS, "r");
+    if (!f) { snprintf(buf, (size_t)n, "RUN"); return; }   /* appena lanciato */
     if (fgets(buf, n, f)) buf[strcspn(buf, "\r\n")] = 0;
     fclose(f);
 }
@@ -428,13 +466,13 @@ static void data_timer_cb(lv_timer_t *t)
     ui_update(&data);
 
     /* impostazioni del menu verso l'unità aria */
+    update_channel(ui_settings(), menu_is_open(), data.link_ok);   /* prima: decide tell_ch */
     char line[256];
-    air_settings_line(line, sizeof(line), ui_settings(), &data, menu_is_open());
+    air_settings_line(line, sizeof(line), ui_settings(), &data, menu_is_open(), tell_ch);
     air_source_set_state(line);
 
     update_vrx_record(ui_settings());
     update_osd_log(ui_settings());
-    update_channel(ui_settings(), menu_is_open());
     update_audio_hdmi(ui_settings(), menu_is_open());
     update_hdmi_mode(menu_is_open());
     update_reboot();
@@ -468,6 +506,7 @@ void ichnusa_pp_start(const char *config_path)
     air_source_init();
     media_set_air_request(air_source_files_request);   /* GESTIONE MULTIMEDIA */
     menu_set_pair_backend(pair_start, pair_status);    /* SISTEMA -> ABBINA UNITA ARIA */
+    menu_set_scan_backend(scan_start, scan_status);    /* COLLEGAMENTO -> CERCA CANALE */
     player_set_backend(&pp_player);
 
     ui_init(config_path);

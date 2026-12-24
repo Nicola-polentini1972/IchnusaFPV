@@ -263,6 +263,7 @@ void ui_update(const ichnusa_data_t *d)
 {
     last_armed = d->armed;
     menu_set_armed(d->armed);
+    menu_set_link(d->link_ok);
     player_update(d->armed);      /* armato durante la riproduzione: torna la diretta */
     osd_update(d);
 }

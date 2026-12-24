@@ -139,7 +139,7 @@ IMPOSTAZIONI
 ├── UNITA ARIA
 │   ├── VIDEO          risoluzione, fps, esposizione max (automatica), stabilizzazione,
 │   │                  ruota 180° (camera montata capovolta)
-│   ├── COLLEGAMENTO   canale, potenza in mW, modalità pit, link adattivo, MCS (solo con link
+│   ├── COLLEGAMENTO   canale (e CERCA CANALE), potenza in mW, modalità pit, link adattivo, MCS (solo con link
 │   │                  adattivo spento), bitrate video (massimo se adattivo)
 │   └── MICROFONO      microfono unità aria (spento / con il REC), volume
 ├── VRX
@@ -383,8 +383,12 @@ Provato: video `_zero` e OSD durano uguale, 2029 fotogrammi tutti e due.
       | MICROFONO, VOLUME | `audio.enabled`, `audio.volume` |
       | CANALE | `iw set channel`; salvato in `wfb.yaml` solo quando il VRX risponde sul canale nuovo. Senza VRX per 30 s torna al canale di prima |
 
-      Sul VRX: CANALE con `/usr/local/bin/ichnusa-set-channel` (riavvia wfb-ng, 3 s dopo l'unità
-      aria; senza risposta in 40 s torna indietro e rimette la voce del menu); ABBINA UNITA ARIA
+      Sul VRX: CANALE con `/usr/local/bin/ichnusa-set-channel` (riavvia wfb-ng quando
+      l'unità aria ha cambiato e il video sparisce; un canale scelto a drone spento si applica
+      all'accensione, appena l'unità aria risponde; senza risposta in 40 s torna indietro e rimette la voce del menu); CERCA CANALE
+      con `/usr/local/bin/ichnusa-cerca-canale` (tre scansioni passive di `iw` con una sola
+      radio, numeri del driver in `/proc/net/rtl88x2eu/<radio>/chan_info`, poi la radio si
+      rimette in ascolto; stato in `/run/ichnusa-cerca-canale`); ABBINA UNITA ARIA
       con `/usr/local/bin/ichnusa-abbina` (`wfb_keygen`, manda `drone.key` all'unità aria con
       `PAIR` su `ichnusa-files`, porta 5612, poi conferma con `PAIROK`; senza conferma il VRX
       torna alla chiave vecchia in 40 s, l'unità aria in 60 s o all'accensione; stato in

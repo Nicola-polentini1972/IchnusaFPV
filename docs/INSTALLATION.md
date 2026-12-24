@@ -438,13 +438,13 @@ same PixelPilot compiled **without** Ichnusa as `/usr/local/bin/pixelpilot`.
 From the PC, copy the files of the `vrx/` folder to the VRX:
 
 ```bash
-scp vrx/ichnusa-wfbng-start vrx/ichnusa-set-channel vrx/ichnusa-abbina vrx/root-profile vrx/pixelpilot-vuoto.json radxa@192.168.1.18:/tmp/
+scp vrx/ichnusa-wfbng-start vrx/ichnusa-set-channel vrx/ichnusa-cerca-canale vrx/ichnusa-abbina vrx/root-profile vrx/pixelpilot-vuoto.json radxa@192.168.1.18:/tmp/
 ```
 
 On the VRX:
 
 ```
-sudo install -m 755 /tmp/ichnusa-wfbng-start /tmp/ichnusa-set-channel /tmp/ichnusa-abbina /usr/local/bin/
+sudo install -m 755 /tmp/ichnusa-wfbng-start /tmp/ichnusa-set-channel /tmp/ichnusa-cerca-canale /tmp/ichnusa-abbina /usr/local/bin/
 sudo mkdir -p /etc/ichnusa
 sudo install -m 644 /tmp/pixelpilot-vuoto.json /etc/ichnusa/
 echo ichnusa | sudo tee /etc/ichnusa/ui

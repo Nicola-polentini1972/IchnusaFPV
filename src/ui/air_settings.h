@@ -17,9 +17,12 @@
 #include "ui/settings.h"
 #include "data/ichnusa_data.h"
 
-/* Scrive in buf la riga di stato (senza a capo). menu_open: il menu è aperto. */
+/* Scrive in buf la riga di stato (senza a capo). menu_open: il menu è aperto.
+ * channel: canale da dire all'unità aria. Non è sempre quello del menu: un
+ * canale scelto a drone spento si manda solo quando il VRX è pronto a seguirlo
+ * (vedi update_channel in vrx/pixelpilot/ichnusa_pp.c). */
 void air_settings_line(char *buf, int n, const ichnusa_settings_t *cfg,
-                       const ichnusa_data_t *d, bool menu_open);
+                       const ichnusa_data_t *d, bool menu_open, int channel);
 
 /* potenza in mW -> mBm (centesimi di dBm), come vuole "iw set txpower" */
 int air_mw_to_mbm(int mw);

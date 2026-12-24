@@ -44,6 +44,10 @@ RKDevTool: [VRX-IMAGE.md](VRX-IMAGE.md).
 - **The menu controls the air unit**: channel, video, power, adaptive link, recording and
   microphone are changed from the VRX. A channel change happens on the air unit and the VRX
   together, and if the link does not come back it returns to the previous channel by itself.
+- **Find channel**: in about 3 seconds the VRX measures how busy the five channels are and
+  suggests the clearest one. Do it on the ground with the **drone off**: at close range its own
+  video also spills over the nearby channels. The drone gets the chosen channel when you power
+  it on.
 
 ## OSD
 
@@ -141,7 +145,7 @@ Telemetry read directly from the flight controller, detected automatically:
 
 ```
 SETTINGS
-├── AIR UNIT   video, link (channel, power, pit, adaptive link, MCS, bitrate), microphone
+├── AIR UNIT   video, link (channel, find channel, power, pit, adaptive link, MCS, bitrate), microphone
 ├── VRX        OSD (look, visible elements, positions), alarms, audio on HDMI,
 │              HDMI resolution (1080p / 720p)
 ├── SYSTEM     models, recording, language

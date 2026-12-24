@@ -12,7 +12,7 @@
  *   IMPOSTAZIONI
  *     UNITA ARIA     ciò che si imposta sull'unità aria
  *       VIDEO          risoluzione, fps, esposizione
- *       COLLEGAMENTO   canale, potenza (mW), modalità pit, link adattivo, MCS (solo senza link adattivo), bitrate
+ *       COLLEGAMENTO   canale (e CERCA CANALE: quanto sono occupati), potenza (mW), modalità pit, link adattivo, MCS (solo senza link adattivo), bitrate
  *       MICROFONO      microfono unità aria, volume
  *     VRX            ciò che fa il ricevitore
  *       OSD            trasparenza, colore, dimensione,
@@ -390,7 +390,7 @@ SHOW_FUNCS(OSD_EL_REC)
 SHOW_FUNCS(OSD_EL_MODE)
 
 enum { PAGE_MAIN, PAGE_AIR, PAGE_VRX, PAGE_SYSTEM, PAGE_VIDEO, PAGE_LINK, PAGE_OSD, PAGE_VISIBLE, PAGE_VISIBLE2, PAGE_POSITIONS, PAGE_ALARMS, PAGE_RECORD, PAGE_AUDIO,
-       PAGE_MODELS, PAGE_RENAME, PAGE_MEDIA, PAGE_FILES_VRX, PAGE_FILES_AIR, PAGE_FILE };
+       PAGE_MODELS, PAGE_RENAME, PAGE_MEDIA, PAGE_FILES_VRX, PAGE_FILES_AIR, PAGE_FILE, PAGE_SCAN };
 
 /* --- modelli: un profilo di impostazioni per ogni drone (ui/models.c) --- */
 static bool del_pending;      /* ELIMINA premuto una volta: aspetta la conferma */
@@ -506,6 +506,148 @@ static bool pair_color(lv_color_t *c)
     if (strcmp(st, "OK") == 0) { *c = lv_color_hex(0x4CAF50); return true; }
     if (strncmp(st, "RUN", 3) == 0) { *c = lv_color_hex(0xFFC107); return true; }
     return false;
+}
+
+/* CERCA CANALE: quanto sono occupati i canali. Li misura il VRX in circa 3 s
+ * (vedi menu_set_scan_backend) con una radio sola, a drone disarmato. Con il
+ * drone acceso i numeri sono falsati dal suo stesso video: si mostrano, ma
+ * senza consiglio. INVIO su un canale lo sceglie: il cambio vero lo fa chi già
+ * segue la voce CANALE, a menu chiuso e appena l'unità aria risponde. */
+#define SCAN_TIMEOUT_MS 40000     /* lo script si ferma da solo molto prima */
+#define SCAN_KEEP_MARGIN 5        /* il canale attuale va bene se è libero quasi come il migliore */
+enum { SCAN_IDLE, SCAN_RUNNING, SCAN_DONE, SCAN_FAILED };
+static bool (*scan_start_fn)(void);
+static void (*scan_status_fn)(char *buf, int n);
+static int scan_state = SCAN_IDLE;
+static uint32_t scan_since;
+static int scan_busy[ICHNUSA_CHANNEL_COUNT];   /* occupazione, % */
+static int scan_best = -1;                     /* canale consigliato, -1 = nessuno */
+static bool scan_air_on;                       /* il drone trasmetteva durante la misura */
+static bool scan_picked;                       /* canale scelto da questa pagina */
+static bool link_now;                          /* menu_set_link: arriva il video del drone */
+static char scan_note[64];                     /* riga di spiegazione, già tradotta */
+
+void menu_set_scan_backend(bool (*start)(void), void (*status)(char *buf, int n))
+{
+    scan_start_fn = start;
+    scan_status_fn = status;
+}
+
+/* "OK 149:2 153:0 ..." -> scan_busy; false se manca un canale o un numero è strano */
+static bool scan_parse(const char *st)
+{
+    int found = 0;
+    if (strncmp(st, "OK ", 3) != 0) return false;
+    for (int i = 0; i < ICHNUSA_CHANNEL_COUNT; i++) {
+        char key[8];
+        int v;
+        snprintf(key, sizeof(key), " %d:", ICHNUSA_CHANNELS[i][0]);
+        const char *p = strstr(st, key);
+        if (!p || sscanf(p + strlen(key), "%d", &v) != 1 || v < 0 || v > 100) return false;
+        scan_busy[i] = v;
+        found++;
+    }
+    return found == ICHNUSA_CHANNEL_COUNT;
+}
+
+/* da chiamare spesso: segue la ricerca in corso, anche se si cambia pagina */
+static void scan_poll(void)
+{
+    if (scan_state != SCAN_RUNNING) return;
+    if (link_now) scan_air_on = true;
+    char st[96] = "";
+    if (scan_status_fn) scan_status_fn(st, sizeof(st));
+    if (strncmp(st, "RUN", 3) == 0 && lv_tick_elaps(scan_since) < SCAN_TIMEOUT_MS) return;
+    scan_best = -1;
+    if (!scan_parse(st)) { scan_state = SCAN_FAILED; return; }
+    scan_state = SCAN_DONE;
+    if (scan_air_on) return;
+    scan_best = 0;
+    for (int i = 1; i < ICHNUSA_CHANNEL_COUNT; i++)
+        if (scan_busy[i] < scan_busy[scan_best]) scan_best = i;
+    /* non si fa cambiare canale per pochi punti */
+    if (scan_busy[cfg->channel_idx] <= scan_busy[scan_best] + SCAN_KEEP_MARGIN) scan_best = cfg->channel_idx;
+}
+
+static void scan_change(int dir)
+{
+    if (dir <= 0 || !scan_start_fn || armed_now || pair_running() || scan_state == SCAN_RUNNING) return;
+    scan_picked = false;
+    scan_best = -1;
+    scan_air_on = link_now;
+    scan_since = lv_tick_get();
+    scan_state = scan_start_fn() ? SCAN_RUNNING : SCAN_FAILED;
+}
+static void scan_text(char *b, int n)
+{
+    const char *s = "INVIO";
+    if (!scan_start_fn) s = "SOLO SUL VRX";
+    else if (scan_state == SCAN_RUNNING) s = "IN CORSO...";
+    else if (armed_now) s = "DISARMA PRIMA";
+    else if (pair_running()) s = "ABBINAMENTO IN CORSO";
+    else if (scan_state == SCAN_FAILED) s = "NON RIUSCITO";
+    snprintf(b, n, "%s", T(s));
+}
+static bool scan_color(lv_color_t *c)
+{
+    if (scan_state == SCAN_RUNNING) { *c = lv_color_hex(0xFFC107); return true; }
+    if (scan_state == SCAN_FAILED && !armed_now) { *c = lv_color_hex(0xFF5252); return true; }
+    return false;
+}
+
+static void scan_pick(int i)
+{
+    if (scan_state != SCAN_DONE) return;
+    cfg->channel_idx = i;
+    scan_picked = true;
+}
+static void scan_row_text(int i, char *b, int n)
+{
+    if (scan_state != SCAN_DONE) {
+        snprintf(b, n, "%s", i == cfg->channel_idx ? T("IN USO") : "-");
+        return;
+    }
+    const char *a = i == scan_best ? T("CONSIGLIATO") : "";
+    const char *u = i == cfg->channel_idx ? T(scan_picked ? "SCELTO" : "IN USO") : "";
+    snprintf(b, n, "%s%s%s%s%d %%", a, *a && *u ? ", " : "", u, *a || *u ? "    " : "", scan_busy[i]);
+}
+static bool scan_row_color(int i, lv_color_t *c)
+{
+    if (scan_state != SCAN_DONE) return false;
+    *c = lv_color_hex(scan_air_on ? 0x8090A0 : scan_busy[i] < 20 ? 0x4CAF50 : scan_busy[i] < 50 ? 0xFFC107 : 0xFF5252);
+    return true;
+}
+#define SCAN_ROW(I)                                                                 \
+    static void scan_pick_##I(int dir) { if (dir > 0) scan_pick(I); }               \
+    static void scan_text_##I(char *b, int n) { scan_row_text(I, b, n); }           \
+    static bool scan_color_##I(lv_color_t *c) { return scan_row_color(I, c); }
+SCAN_ROW(0)
+SCAN_ROW(1)
+SCAN_ROW(2)
+SCAN_ROW(3)
+SCAN_ROW(4)
+static bool is_scan_row_fn(void (*f)(int))
+{
+    return f == scan_pick_0 || f == scan_pick_1 || f == scan_pick_2 || f == scan_pick_3 || f == scan_pick_4;
+}
+static char scan_name[ICHNUSA_CHANNEL_COUNT][24];
+static void scan_note_text(char *b, int n) { (void)n; b[0] = 0; }
+
+/* prepara nomi e riga di spiegazione; true se la spiegazione è cambiata */
+static bool scan_sync(void)
+{
+    for (int i = 0; i < ICHNUSA_CHANNEL_COUNT; i++)
+        snprintf(scan_name[i], sizeof(scan_name[i]), "%d  (%d MHz)", ICHNUSA_CHANNELS[i][0], ICHNUSA_CHANNELS[i][1]);
+    const char *s;
+    if (scan_state == SCAN_DONE && scan_air_on) s = "DRONE ACCESO: NUMERI NON AFFIDABILI";
+    else if (scan_state != SCAN_DONE && link_now) s = "MEGLIO CON IL DRONE SPENTO";
+    else if (scan_state != SCAN_DONE) s = "MISURA QUANTO SONO OCCUPATI I CANALI";
+    else if (scan_picked && !link_now) s = "IL DRONE CAMBIA CANALE QUANDO LO ACCENDI";
+    else if (scan_picked) s = "IL CANALE CAMBIA ALLA CHIUSURA DEL MENU";
+    else s = "INVIO SU UN CANALE PER SCEGLIERLO";
+    if (strcmp(scan_note, T(s)) == 0) return false;
+    snprintf(scan_note, sizeof(scan_note), "%s", T(s));
+    return true;
 }
 
 static void del_text(char *b, int n)
@@ -841,7 +983,7 @@ static const menu_item_t file_items[] = {
 static bool is_action_fn(void (*f)(int))
 {
     return f == new_change || f == del_change || f == reboot_change || f == delall_change || f == pair_change ||
-           f == play_change || f == actdel_change || is_file_slot_fn(f);
+           f == play_change || f == actdel_change || f == scan_change || is_scan_row_fn(f) || is_file_slot_fn(f);
 }
 
 /* --- pagina principale: solo le categorie --- */
@@ -892,6 +1034,7 @@ static const menu_item_t video_items[] = {
 
 static const menu_item_t link_items[] = {
     {"CANALE",          ch_change,  ch_text,  NULL, -1},
+    {"CERCA CANALE",    NULL,       NULL,     NULL, PAGE_SCAN},
     {"POTENZA",         pwr_change, pwr_text, NULL, -1},
     {"MODALITA PIT",    pit_change, pit_text, NULL, -1},
     {"LINK ADATTIVO",   al_change,  al_text,  NULL, -1},
@@ -899,6 +1042,19 @@ static const menu_item_t link_items[] = {
     {"BITRATE VIDEO",   br_change,  br_text,  NULL, -1},
     {"INDIETRO",        NULL,       NULL,     NULL, -1},
 };
+
+/* una riga per canale, nello stesso ordine di ICHNUSA_CHANNELS */
+static const menu_item_t scan_items[] = {
+    {LV_SYMBOL_REFRESH "  CERCA", scan_change, scan_text, scan_color,   -1},
+    {scan_name[0],      scan_pick_0, scan_text_0,    scan_color_0, -1},
+    {scan_name[1],      scan_pick_1, scan_text_1,    scan_color_1, -1},
+    {scan_name[2],      scan_pick_2, scan_text_2,    scan_color_2, -1},
+    {scan_name[3],      scan_pick_3, scan_text_3,    scan_color_3, -1},
+    {scan_name[4],      scan_pick_4, scan_text_4,    scan_color_4, -1},
+    {scan_note,         NULL,        scan_note_text, NULL,         -1},
+    {"INDIETRO",        NULL,        NULL,           NULL,         -1},
+};
+_Static_assert(ICHNUSA_CHANNEL_COUNT == 5, "CERCA CANALE: una riga per canale");
 
 static const menu_item_t osd_items[] = {
     {"STILE OSD",          st_change, st_text, NULL,     -1},
@@ -1003,6 +1159,7 @@ static const menu_page_t pages[] = {
     [PAGE_FILES_VRX] = {LV_SYMBOL_DOWNLOAD "  VRX",                NULL,           FILE_ROWS + 2},
     [PAGE_FILES_AIR] = {LV_SYMBOL_UPLOAD "  UNITA ARIA",           NULL,           FILE_ROWS + 2},
     [PAGE_FILE]      = {LV_SYMBOL_VIDEO "  VIDEO",                 file_items,     COUNT_OF(file_items)},
+    [PAGE_SCAN]      = {LV_SYMBOL_WIFI "  CERCA CANALE",           scan_items,     COUNT_OF(scan_items)},
 };
 
 /* righe da creare: quante ne ha la pagina più lunga */
@@ -1033,6 +1190,8 @@ static bool is_readonly(int i)
 {
     /* MCS con il link adattivo acceso: grigio e non selezionabile */
     if (item(i)->change == mcs_change && cfg->adaptive_link) return true;
+    /* canali: si scelgono solo dopo una ricerca riuscita */
+    if (is_scan_row_fn(item(i)->change) && scan_state != SCAN_DONE) return true;
     /* video: RIPRODUCI solo se si può, CANCELLA non mentre registra */
     if (item(i)->change == play_change && !can_play()) return true;
     if (item(i)->change == actdel_change && act.busy) return true;
@@ -1098,6 +1257,9 @@ static void refresh(void)
         lv_obj_set_style_bg_opa(row_obj[i], sel ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         /* nome grigio se la voce non si puo' cambiare (per MCS dipende dal link adattivo) */
         lv_obj_set_style_text_color(name_lbl[i], is_readonly(i) ? lv_color_hex(0x8090A0) : lv_color_white(), 0);
+        /* CERCA CANALE: l'avviso del drone acceso si deve notare */
+        if (item(i)->name == scan_note && (scan_state == SCAN_DONE ? scan_air_on : link_now))
+            lv_obj_set_style_text_color(name_lbl[i], lv_color_hex(0xFFC107), 0);
         if (item(i)->value_text) {
             item(i)->value_text(buf, sizeof(buf));
             if (item(i)->subpage >= 0) {          /* sottomenu con valore: "valore  >" */
@@ -1114,6 +1276,7 @@ static void refresh(void)
             /* colore speciale del valore, altrimenti quello normale */
             lv_color_t c = is_readonly(i) ? lv_color_hex(0x8090A0) : lv_color_hex(0xD0E4FF);
             if (item(i)->value_color) item(i)->value_color(&c);
+            if (sel && is_scan_row_fn(item(i)->change)) c = lv_color_white();   /* verde e rosso sul blu non si leggono */
             lv_obj_set_style_text_color(value_lbl[i], c, 0);
         }
     }
@@ -1124,6 +1287,7 @@ static void go_to_page(int p, int sel)
     page = p;
     selected = sel;
     if (is_file_page()) file_sync();
+    if (page == PAGE_SCAN) scan_sync();
     if (selected >= page_count()) selected = page_count() - 1;
     if (is_readonly(selected)) move_selection(+1);   /* mai partire da una riga di sola lettura */
     show_page();
@@ -1134,7 +1298,14 @@ static void go_to_page(int p, int sel)
 static void media_timer_cb(lv_timer_t *t)
 {
     (void)t;
+    scan_poll();
     if (!menu_is_open()) return;
+    if (page == PAGE_SCAN) {
+        if (scan_sync()) show_page();
+        if (is_readonly(selected)) move_selection(+1);
+        refresh();
+        return;
+    }
     if (page == PAGE_MEDIA) {
         if (media_version(MEDIA_VRX) != seen_version[MEDIA_VRX] || media_version(MEDIA_AIR) != seen_version[MEDIA_AIR]) {
             seen_version[MEDIA_VRX] = media_version(MEDIA_VRX);
@@ -1232,6 +1403,7 @@ void menu_open(void)
 }
 
 void menu_set_armed(bool armed) { armed_now = armed; }
+void menu_set_link(bool link) { link_now = link; }
 
 void menu_resume(void)
 {
@@ -1273,6 +1445,7 @@ static void enter_page(int p)
     if (p == PAGE_FILES_AIR) media_reload(MEDIA_AIR);
     if (p == PAGE_FILES_VRX || p == PAGE_FILES_AIR) file_top = 0;   /* dalla pagina del video si torna allo stesso punto */
     delall_pending = false;
+    if (p == PAGE_SCAN && scan_state != SCAN_RUNNING) scan_state = SCAN_IDLE;   /* numeri di prima: ormai vecchi */
     go_to_page(p, 0);
 }
 
@@ -1345,6 +1518,7 @@ void menu_handle_key(uint32_t key)
     case LV_KEY_ESC:   go_back(); return;
     default:           return;
     }
+    if (page == PAGE_SCAN && scan_sync()) show_page();
     if (it->change == lang_change || is_file_page()) {
         show_page();                  /* nomi e titolo nella nuova lingua / elenco cambiato */
         if (selected >= page_count()) selected = page_count() - 1;
