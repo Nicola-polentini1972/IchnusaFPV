@@ -118,6 +118,21 @@ Comandi nel simulatore (simulano i tasti del VRX):
 | `←` `→` | cambia il valore selezionato |
 | `Esc` | torna alla pagina precedente / chiude il menu |
 
+### Video dimostrativo
+
+Un video di quattro minuti con quasi tutte le funzioni, didascalie e parlato, girato con
+l'interfaccia vera sopra un volo finto. Servono `ffmpeg` e Pillow; `--lang en` fa la versione
+inglese, `--muto` quella senza voce:
+
+```powershell
+cmake --build build --target ichnusa-demo
+python tools\crea-demo.py
+```
+
+Il risultato è `prove\ichnusa-demo-it.mp4`. Scene, tasti e didascalie sono in cima a
+`tools/crea-demo.py`, le frasi del parlato in `tools/demo_voce.py` (voci di Windows, senza
+Internet): dopo una modifica al menu basta rilanciarlo.
+
 ### Logo nel menu
 
 Il logo compare in cima alla pagina principale del menu. Per metterlo o cambiarlo:

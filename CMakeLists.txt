@@ -63,6 +63,12 @@ endif()
 add_executable(ichnusa-osd-render tools/osd_render.c)
 target_link_libraries(ichnusa-osd-render PRIVATE ichnusa_ui)
 
+# --- Video dimostrativo ------------------------------------------------------
+# una scena alla volta: la usa tools/crea-demo.py (serve ffmpeg)
+add_executable(ichnusa-demo EXCLUDE_FROM_ALL tools/demo_video.c)
+target_link_libraries(ichnusa-demo PRIVATE ichnusa_ui)
+target_compile_options(ichnusa-demo PRIVATE -Wall -Wextra -O3 -ffast-math -march=native)
+
 # --- Simulatore -------------------------------------------------------------
 add_executable(ichnusa-sim sim/main.c)
 target_link_libraries(ichnusa-sim PRIVATE ichnusa_ui)
