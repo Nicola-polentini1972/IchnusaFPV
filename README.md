@@ -162,7 +162,7 @@ IMPOSTAZIONI
 │   │   ├── ELEMENTI VISIBILI   (due pagine: 1/2 riquadri principali, 2/2 il resto)
 │   │   └── POSIZIONE ELEMENTI
 │   ├── ALLARMI        batteria bassa (V/cella), segnale debole (LQ %), altezza massima (m)
-│   ├── AUDIO SU HDMI  audio sull'uscita HDMI del VRX
+│   ├── AUDIO SU HDMI  audio sull'uscita HDMI del VRX (si sente solo mentre si registra)
 │   └── RISOLUZIONE HDMI  uscita HDMI del VRX a 1080p o 720p
 ├── REGISTRAZIONE      dove (spenta / SD unità aria / VRX / entrambi)
 │                      e quando (all'armo / sempre), bitrate della SD aria (12–40 Mbps),
@@ -406,7 +406,8 @@ Provato: video `_zero` e OSD durano uguale, 2029 fotogrammi tutti e due.
       all'accensione, appena l'unità aria risponde; senza risposta in 40 s torna indietro e rimette la voce del menu); CERCA CANALE
       con `/usr/local/bin/ichnusa-cerca-canale` (tre scansioni passive di `iw` con una sola
       radio, numeri del driver in `/proc/net/rtl88x2eu/<radio>/chan_info`, poi la radio si
-      rimette in ascolto; stato in `/run/ichnusa-cerca-canale`); ABBINA UNITA ARIA
+      rimette in ascolto; stato in `/run/ichnusa-cerca-canale`); `/usr/local/bin/ichnusa-guardia-radio` rimette sul
+      canale giusto una radio che il driver ha riavviato (registro in `/var/log/ichnusa-radio.log`); ABBINA UNITA ARIA
       con `/usr/local/bin/ichnusa-abbina` (`wfb_keygen`, manda `drone.key` all'unità aria con
       `PAIR` su `ichnusa-files`, porta 5612, poi conferma con `PAIROK`; senza conferma il VRX
       torna alla chiave vecchia in 40 s, l'unità aria in 60 s o all'accensione; stato in

@@ -432,13 +432,13 @@ lo stesso PixelPilot compilato **senza** Ichnusa come `/usr/local/bin/pixelpilot
 Dal PC copiare i file della cartella `vrx/` sul VRX:
 
 ```bash
-scp vrx/ichnusa-wfbng-start vrx/ichnusa-set-channel vrx/ichnusa-cerca-canale vrx/ichnusa-abbina vrx/root-profile vrx/pixelpilot-vuoto.json radxa@192.168.1.18:/tmp/
+scp vrx/ichnusa-wfbng-start vrx/ichnusa-set-channel vrx/ichnusa-cerca-canale vrx/ichnusa-guardia-radio vrx/ichnusa-abbina vrx/root-profile vrx/pixelpilot-vuoto.json radxa@192.168.1.18:/tmp/
 ```
 
 Sul VRX:
 
 ```
-sudo install -m 755 /tmp/ichnusa-wfbng-start /tmp/ichnusa-set-channel /tmp/ichnusa-cerca-canale /tmp/ichnusa-abbina /usr/local/bin/
+sudo install -m 755 /tmp/ichnusa-wfbng-start /tmp/ichnusa-set-channel /tmp/ichnusa-cerca-canale /tmp/ichnusa-guardia-radio /tmp/ichnusa-abbina /usr/local/bin/
 sudo mkdir -p /etc/ichnusa
 sudo install -m 644 /tmp/pixelpilot-vuoto.json /etc/ichnusa/
 echo ichnusa | sudo tee /etc/ichnusa/ui

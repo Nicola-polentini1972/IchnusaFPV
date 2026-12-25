@@ -418,6 +418,23 @@ static void update_audio_hdmi(const ichnusa_settings_t *cfg, bool menu_open)
     exit(0);
 }
 
+/* Il microfono si sente solo mentre si registra, come l'icona nell'OSD. Il muto
+ * si fa qui, col volume di PixelPilot: spegnere il microfono sull'unità aria fa
+ * ricostruire il video a majestic, e succederebbe proprio all'armo. Così inoltre
+ * il suono arriva già quando parte REC, e il file sul VRX ha la sua traccia. */
+int  audio_get_enabled(void);           /* main.cpp di PixelPilot */
+void audio_set_volume(int percent);
+
+static void update_audio_mute(const ichnusa_settings_t *cfg, bool armed)
+{
+    static int now = -1;                /* -1 = da mandare */
+    if (!audio_get_enabled()) { now = -1; return; }    /* ricevitore non ancora pronto */
+    int want = ichnusa_mic_active(cfg, armed) ? 100 : 0;
+    if (want == now) return;
+    audio_set_volume(want);
+    now = want;
+}
+
 /* --- risoluzione dell'uscita HDMI ---------------------------------------
  * Lo script di avvio legge /etc/ichnusa/hdmi-mode (720 o 1080) e passa a
  * PixelPilot --screen-mode 1280x720@60, solo se lo schermo collegato lo offre.
@@ -474,6 +491,7 @@ static void data_timer_cb(lv_timer_t *t)
     update_vrx_record(ui_settings());
     update_osd_log(ui_settings());
     update_audio_hdmi(ui_settings(), menu_is_open());
+    update_audio_mute(ui_settings(), data.armed);
     update_hdmi_mode(menu_is_open());
     update_reboot();
 }

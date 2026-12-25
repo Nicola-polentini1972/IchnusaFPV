@@ -139,7 +139,7 @@ drone, collegato al flight controller (INAV, Betaflight o ArduCopter).
 ## Audio
 
 - Microfono dell'unità aria (solo insieme alla registrazione), volume regolabile.
-- Audio sull'uscita **HDMI** del VRX.
+- Audio sull'uscita **HDMI** del VRX, solo mentre si registra, amplificato e con limitatore.
 
 ## Modelli
 

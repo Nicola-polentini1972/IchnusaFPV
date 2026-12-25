@@ -1,0 +1,54 @@
+#!/bin/bash
+# Ichnusa FPV - tiene le radio del VRX sul canale giusto.
+# Lo lancia ichnusa-wfbng-start, in sottofondo, a ogni accensione.
+#
+# Ogni tanto una radio si inceppa e il driver (rtl88x2eu) la riavvia da solo,
+# ricaricando il firmware: riparte dal canale 1 e non riceve più niente, perché
+# wfb-ng imposta il canale solo quando parte. Con una radio sola ferma il video
+# continua e non ci si accorge di nulla; ferma anche l'altra, sparisce.
+#
+# Ogni mezzo secondo si confronta il canale di ogni radio con quello di wfb-ng e,
+# se è diverso, si rimette a posto solo quella. Non si tocca niente mentre
+# CERCA CANALE sta misurando o mentre wfb-ng sta (ri)partendo.
+# Ogni intervento lascia una riga in /var/log/ichnusa-radio.log.
+PATH=$PATH:/usr/sbin:/sbin           # iw sta lì
+PROC=${ICHNUSA_RADIO_PROC:-/proc/net/rtl88x2eu}
+CFG=${ICHNUSA_RADIO_CFG:-/etc/wifibroadcast.cfg}
+LOG=${ICHNUSA_RADIO_LOG:-/var/log/ichnusa-radio.log}
+RUN=${ICHNUSA_RADIO_RUN:-/run}
+SCAN_LOCK=$RUN/ichnusa-cerca-canale.lock
+
+exec 9> "$RUN/ichnusa-guardia-radio.lock"
+flock -n 9 || exit 0                                 # ce n'è già una
+
+wanted() { sed -n 's/^wifi_channel *= *\([0-9]*\).*/\1/p' "$CFG" | head -1; }
+
+# canale su cui la radio sta ascoltando, in OPER (solo comandi interni: gira sempre)
+oper_ch() {
+    local line
+    OPER=""
+    while read -r line; do
+        case "$line" in oper_ch=*) OPER=${line#oper_ch=}; OPER=${OPER%%,*}; return ;; esac
+    done 2>/dev/null < "$PROC/$1/rf_info"
+}
+
+want=$(wanted)
+while sleep 0.5; do
+    for dir in "$PROC"/wl*; do
+        w=${dir##*/}
+        oper_ch "$w"
+        [ -n "$OPER" ] && [ "$OPER" != "$want" ] || continue
+        want=$(wanted)                               # il canale può essere cambiato dal menu
+        [ -n "$want" ] && [ "$OPER" != "$want" ] || continue
+        pgrep -x wfb_rx > /dev/null || continue      # wfb-ng sta partendo: ci pensa lui
+        flock -n "$SCAN_LOCK" true || continue       # CERCA CANALE sta misurando
+        if timeout 3 iw dev "$w" set monitor otherbss 9>&- &&
+           timeout 3 iw dev "$w" set channel "$want" HT20 9>&-; then
+            esito=rimessa
+        else
+            esito="NON rimessa"
+        fi
+        echo "$(date '+%Y-%m-%d %H:%M:%S') $w era sul canale $OPER: $esito sul $want" >> "$LOG"
+        [ "$esito" = rimessa ] || sleep 2
+    done
+done

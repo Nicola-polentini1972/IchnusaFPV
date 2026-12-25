@@ -11,6 +11,9 @@ Modifiche (si possono riapplicare: se ci sono già, non fa niente):
     avvia l'interfaccia Ichnusa al posto del menu di PixelPilot.
  3. lv_conf.h: abilita i font Montserrat 10..48 usati dalla scala OSD e il
     codice QR (pagina ULTIMA POSIZIONE).
+ 4. src/gstrtpreceiver.cpp: con la variabile d'ambiente ICHNUSA_AUDIO_GAIN
+    (1 ... 10 volte) amplifica l'audio del microfono sull'HDMI, che arriva molto
+    basso, con un limitatore perché motori e vento non lo facciano gracchiare.
 Senza ICHNUSA_UI PixelPilot si comporta esattamente come prima.
 """
 import re
@@ -92,6 +95,33 @@ def osd_drm(text):
     return text
 
 
+def audio_gain(text):
+    if MARK in text:
+        return text
+    anchor = '            " ! volume name=audio_volume"\n'
+    if text.count(anchor) != 1:
+        sys.exit("gstrtpreceiver.cpp: volume dell'audio non trovato")
+    # rglimiter lavora in virgola mobile: anche il guadagno, che così non satura
+    text = text.replace(anchor, anchor + '            << ichnusa_audio_gain() <<\n')
+    func = '    static std::string create_audio_branch('
+    if text.count(func) != 1:
+        sys.exit("gstrtpreceiver.cpp: create_audio_branch non trovata")
+    text = text.replace(func,
+        '    // ICHNUSA: guadagno (1 ... 10 volte) e limitatore per il microfono, che arriva basso\n'
+        '    static std::string ichnusa_audio_gain(){\n'
+        '        const char* env = getenv("ICHNUSA_AUDIO_GAIN");\n'
+        '        const int gain = env ? atoi(env) : 1;\n'
+        '        if (gain <= 1 || gain > 10) return "";\n'
+        '        GstElementFactory* limiter = gst_element_factory_find("rglimiter");\n'
+        '        if (!limiter) return "";          // senza limitatore meglio basso che distorto\n'
+        '        gst_object_unref(limiter);\n'
+        '        return " ! volume volume=" + std::to_string(gain) + " ! rglimiter ! audioconvert";\n'
+        '    }\n' + func)
+    if '#include <cstdlib>' not in text:
+        text = '#include <cstdlib>\n' + text
+    return text
+
+
 def lv_conf(text):
     text = text.replace('#define LV_USE_QRCODE 0', '#define LV_USE_QRCODE 1')
     def on(m):
@@ -104,6 +134,7 @@ def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
     patch(root / "CMakeLists.txt", cmake)
     patch(root / "src" / "osd_drm.cpp", osd_drm)
+    patch(root / "src" / "gstrtpreceiver.cpp", audio_gain)
     patch(root / "lv_conf.h", lv_conf)
 
 

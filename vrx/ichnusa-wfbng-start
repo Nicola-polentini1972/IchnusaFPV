@@ -8,6 +8,9 @@
 
 systemctl start wifibroadcast@gs
 
+# Rimette sul canale giusto una radio che il driver ha riavviato (vedi il file)
+[ -x /usr/local/bin/ichnusa-guardia-radio ] && /usr/local/bin/ichnusa-guardia-radio &
+
 UI=$(cat /etc/ichnusa/ui 2>/dev/null || echo ichnusa)
 
 # Registrazioni del VRX (menu REGISTRAZIONE -> VRX): un file per volo.
@@ -56,7 +59,8 @@ while true; do
        cat /sys/class/drm/card*-HDMI-A-*/modes 2>/dev/null | grep -qx 1280x720; then
       SCREEN="--screen-mode 1280x720@60"
     fi
-    ICHNUSA_UI=1 ICHNUSA_DVR=1 ICHNUSA_DVR_DIR="$DVR_DIR" ICHNUSA_DVR_SD=$DVR_SD ICHNUSA_OSD_DIR="$DVR_DIR" \
+    # Il microfono arriva molto basso (picchi a -30 dB): 2 volte = +6 dB, con limitatore (4 e 10 erano troppo)
+    ICHNUSA_AUDIO_GAIN=2 ICHNUSA_UI=1 ICHNUSA_DVR=1 ICHNUSA_DVR_DIR="$DVR_DIR" ICHNUSA_DVR_SD=$DVR_SD ICHNUSA_OSD_DIR="$DVR_DIR" \
       ICHNUSA_CONF=/etc/ichnusa/ichnusa.conf \
       /usr/local/bin/pixelpilot-ichnusa --codec auto --osd \
       --osd-config /etc/ichnusa/pixelpilot-vuoto.json \

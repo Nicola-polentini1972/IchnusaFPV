@@ -141,7 +141,7 @@ connected to the flight controller (INAV, Betaflight or ArduCopter).
 ## Audio
 
 - Air unit microphone (only while recording), adjustable volume.
-- Audio on the VRX **HDMI** output.
+- Audio on the VRX **HDMI** output, only while recording, amplified and with a limiter.
 
 ## Models
 
