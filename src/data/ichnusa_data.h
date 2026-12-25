@@ -29,6 +29,8 @@ typedef struct {
     /* --- link radio (da wfb-ng) --- */
     bool     link_ok;                      /* sto ricevendo pacchetti?          */
     int8_t   rssi_dbm[ICHNUSA_ANTENNAS];   /* segnale per antenna, es. -45 dBm  */
+    bool     radio_silent[ICHNUSA_ANTENNAS]; /* scheda del VRX che non riceve più niente
+                                              mentre l'altra riceve (solo con due) */
     uint8_t  link_quality;                 /* 0..100 %                          */
     float    bitrate_mbps;                 /* bitrate video ricevuto            */
     uint8_t  mcs;                          /* modulazione radio in uso (MCS 0..7):

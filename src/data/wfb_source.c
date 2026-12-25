@@ -16,6 +16,7 @@
 #include "ichnusa_data.h"
 
 #include <arpa/inet.h>
+#include <dirent.h>
 #include <msgpack.h>
 #include <netinet/in.h>
 #include <pthread.h>
@@ -26,7 +27,13 @@
 #include <unistd.h>
 
 #define WFB_HOST        "127.0.0.1"
+#ifndef WFB_STATS_PORT
 #define WFB_STATS_PORT  8003
+#endif
+#ifndef RADIO_PROC             /* una cartella wlanN per ogni scheda radio */
+#define RADIO_PROC      "/proc/net/rtl88x2eu"
+#endif
+#define RADIO_SILENT_MS 3000   /* una scheda che tace da 3 s, mentre l'altra riceve, è ferma */
 #define LINK_TIMEOUT_MS 2500   /* senza statistiche video da 2,5 s = link perso */
 #define MAX_MSG         (256 * 1024)
 
@@ -34,6 +41,7 @@ typedef struct {
     bool     valid;
     uint32_t when_ms;          /* quando è arrivato l'ultimo messaggio video */
     int8_t   rssi[ICHNUSA_ANTENNAS];
+    bool     silent[ICHNUSA_ANTENNAS];
     uint8_t  mcs;
     float    bitrate_mbps;
     uint32_t data_delta, lost_delta;
@@ -94,6 +102,19 @@ static void packet_counter(const msgpack_object *packets, const char *name,
     *total = as_int(at(v, 1));
 }
 
+/* quante schede radio ha il VRX: wfb-ng elenca solo quelle che stanno ricevendo,
+ * quindi una scheda ferma da lì non si vede */
+static int count_radios(void)
+{
+    DIR *dir = opendir(RADIO_PROC);
+    if (!dir) return 0;
+    int n = 0;
+    const struct dirent *e;
+    while ((e = readdir(dir)) != NULL) if (strncmp(e->d_name, "wl", 2) == 0) n++;
+    closedir(dir);
+    return n;
+}
+
 /* --- un messaggio di statistiche ----------------------------------------- */
 
 static void handle_message(const msgpack_object *m)
@@ -128,29 +149,44 @@ static void handle_message(const msgpack_object *m)
     /* antenne: il numero d'antenna di wfb-ng è (scheda << 8) | antenna.
      * Con una scheda sola A1 e A2 sono le sue due antenne; con due schede
      * (il VRX ne ha due) A1 e A2 sono le schede, ognuna con la sua antenna
-     * migliore: così si vede se una scheda o le sue antenne ricevono male */
+     * migliore: così si vede se una scheda o le sue antenne ricevono male.
+     * Le schede restano due anche se una tace: altrimenti A1 e A2 diventerebbero
+     * le antenne di quella rimasta, e il guasto non si vedrebbe. */
+    static bool     two_cards;
+    static uint32_t heard_ms[ICHNUSA_ANTENNAS];     /* ultima volta che ha ricevuto */
+    static int8_t   last_rssi[ICHNUSA_ANTENNAS];
     for (int i = 0; i < ICHNUSA_ANTENNAS; i++) s.rssi[i] = -100;
     const msgpack_object *ants = map_get(m, "rx_ant_stats");
     enum { MAX_ANTS = 16 };
     int64_t ant_ids[MAX_ANTS], ant_rssi[MAX_ANTS];
     int n_ants = 0;
-    bool many_cards = false;
     if (ants && ants->type == MSGPACK_OBJECT_MAP) {
         for (uint32_t i = 0; i < ants->via.map.size && n_ants < MAX_ANTS; i++) {
             const msgpack_object *key = &ants->via.map.ptr[i].key;
             const msgpack_object *val = &ants->via.map.ptr[i].val;
             ant_ids[n_ants] = as_int(at(key, 1));
             ant_rssi[n_ants] = as_int(at(val, 2));
-            if ((ant_ids[n_ants] >> 8) != (ant_ids[0] >> 8)) many_cards = true;
+            if ((ant_ids[n_ants] >> 8) != (ant_ids[0] >> 8)) two_cards = true;
             s.mcs = (uint8_t)as_int(at(at(key, 0), 1));
             n_ants++;
         }
     }
+    if (!two_cards && n_ants > 0) two_cards = count_radios() > 1;
     for (int i = 0; i < n_ants; i++) {
-        int64_t slot = many_cards ? ant_ids[i] >> 8 : ant_ids[i] & 0xff;
+        int64_t slot = two_cards ? ant_ids[i] >> 8 : ant_ids[i] & 0xff;
         if (slot < 0 || slot >= ICHNUSA_ANTENNAS) continue;
         int64_t r = ant_rssi[i] < -127 ? -127 : ant_rssi[i] > 0 ? 0 : ant_rssi[i];
         if (s.rssi[slot] == -100 || r > s.rssi[slot]) s.rssi[slot] = (int8_t)r;
+    }
+    if (two_cards) {
+        for (int i = 0; i < ICHNUSA_ANTENNAS; i++) {
+            if (heard_ms[i] == 0) { heard_ms[i] = s.when_ms; last_rssi[i] = -100; }   /* all'avvio */
+            /* n_ants == 0: non arriva niente a nessuna (drone spento o lontano),
+             * non dice nulla sulle schede e il conto riparte */
+            if (n_ants == 0 || s.rssi[i] != -100) { heard_ms[i] = s.when_ms; last_rssi[i] = s.rssi[i]; }
+            else if (s.when_ms - heard_ms[i] < RADIO_SILENT_MS) s.rssi[i] = last_rssi[i];
+            else s.silent[i] = true;
+        }
     }
 
     pthread_mutex_lock(&lock);
@@ -229,13 +265,14 @@ void data_source_update(ichnusa_data_t *d, uint32_t unused_ms)
     d->link_ok = fresh && s.data_delta > 0;
 
     if (!d->link_ok) {
-        for (int i = 0; i < ICHNUSA_ANTENNAS; i++) d->rssi_dbm[i] = -100;
+        for (int i = 0; i < ICHNUSA_ANTENNAS; i++) { d->rssi_dbm[i] = -100; d->radio_silent[i] = false; }
         d->link_quality = 0;
         d->bitrate_mbps = 0.0f;
     } else {
         int8_t best = -100;
         for (int i = 0; i < ICHNUSA_ANTENNAS; i++) {
             d->rssi_dbm[i] = s.rssi[i];
+            d->radio_silent[i] = s.silent[i];
             if (s.rssi[i] > best) best = s.rssi[i];
         }
         /* qualità: segnale (100 % sopra -50 dBm, 0 % sotto -90 dBm)

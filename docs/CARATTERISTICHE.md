@@ -63,7 +63,7 @@ Tutto in riquadri, sopra il video:
 | **Modo di volo** | ACRO, ANGLE, RTH, LOITER… con colore: bianco a mano, giallo assistito, rosso emergenza |
 
 Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti** al centro
-(SEGNALE PERSO, SEGNALE DEBOLE, BATTERIA BASSA, ALTEZZA MASSIMA, problemi della SD aria).
+(SEGNALE PERSO, SEGNALE DEBOLE, BATTERIA BASSA, A1 / A2 NON RICEVE se una delle due radio del VRX si ferma, ALTEZZA MASSIMA, problemi della SD aria).
 Sotto SEGNALE PERSO si legge dov'era il drone, per esempio **340 m A NORD-EST DEL DECOLLO**.
 
 **Personalizzabile dal menu:**

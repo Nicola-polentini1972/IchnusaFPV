@@ -65,7 +65,7 @@ Everything in panels, over the video:
 | **Flight mode** | ACRO, ANGLE, RTH, LOITER… colour-coded: white manual, yellow assisted, red emergency |
 
 Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in the centre
-(SIGNAL LOST, WEAK SIGNAL, LOW BATTERY, MAX ALTITUDE, air unit SD problems).
+(SIGNAL LOST, WEAK SIGNAL, LOW BATTERY, A1 / A2 NOT RECEIVING if one of the two VRX radios stops, MAX ALTITUDE, air unit SD problems).
 Below SIGNAL LOST you can read where the drone was, for example **340 m NORTH-EAST OF TAKEOFF**.
 
 **Customisable from the menu:**

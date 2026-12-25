@@ -14,6 +14,7 @@
  *   --no-air               unità aria spenta: nessun segnale, drone disarmato
  *   --armed                drone sempre armato
  *   --lost S               dopo S secondi si perdono video e telemetria
+ *   --radio N              la radio N (1 o 2) del VRX non riceve più
  *   --scan "OK 149:2 ..."  risultato finto di CERCA CANALE (dopo 2,7 s; "RUN" = mai)
  */
 #define SDL_MAIN_HANDLED
@@ -32,7 +33,7 @@ static int sim_w = 1280, sim_h = 720;
 #define DATA_PERIOD_MS 50   /* 20 aggiornamenti al secondo, come una telemetria reale */
 
 static ichnusa_data_t data;
-static int sim_no_air, sim_armed;
+static int sim_no_air, sim_armed, sim_radio;
 static uint32_t sim_lost_ms;
 
 /* CERCA CANALE finta: risponde dopo 2,7 s, come sul VRX */
@@ -57,6 +58,10 @@ static void data_timer_cb(lv_timer_t *t)
     data_source_update(&data, lv_tick_get());
     if (sim_no_air) { data.link_ok = data.fc_ok = data.gps_ok = data.armed = false; }
     if (sim_armed) data.armed = true;
+    if (sim_radio > 0 && sim_radio <= ICHNUSA_ANTENNAS && data.link_ok) {
+        data.radio_silent[sim_radio - 1] = true;
+        data.rssi_dbm[sim_radio - 1] = -100;
+    } else memset(data.radio_silent, 0, sizeof(data.radio_silent));
     ui_update(&data);
 }
 
@@ -123,6 +128,7 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--no-splash") == 0) splash = 0;
         else if (strcmp(argv[i], "--no-air") == 0) sim_no_air = 1;
         else if (strcmp(argv[i], "--armed") == 0) sim_armed = 1;
+        else if (strcmp(argv[i], "--radio") == 0 && i + 1 < argc) sim_radio = atoi(argv[++i]);
         else if (strcmp(argv[i], "--lost") == 0 && i + 1 < argc) sim_lost_ms = (uint32_t)(atof(argv[++i]) * 1000);
         else if (strcmp(argv[i], "--scan") == 0 && i + 1 < argc) scan_result = argv[++i];
         else if (strcmp(argv[i], "--size") == 0 && i + 1 < argc) {

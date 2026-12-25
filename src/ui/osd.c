@@ -1065,6 +1065,17 @@ static void update_lost_position(const ichnusa_data_t *d)
     lv_obj_remove_flag(warn_pos_lbl, LV_OBJ_FLAG_HIDDEN);
 }
 
+/* Una delle due radio del VRX tace: si vola con la riserva già consumata. Solo
+ * se l'altra riceve bene: se è debole anche lei è la distanza, non un guasto, e
+ * bastano i trattini nel riquadro SEGNALE. */
+#define RADIO_FAULT_DBM (-70)
+static const char *radio_problem(const ichnusa_data_t *d)
+{
+    if (d->radio_silent[0] && d->rssi_dbm[1] >= RADIO_FAULT_DBM) return T("A1 NON RICEVE");
+    if (d->radio_silent[1] && d->rssi_dbm[0] >= RADIO_FAULT_DBM) return T("A2 NON RICEVE");
+    return NULL;
+}
+
 static void update_warning(const ichnusa_data_t *d, bool bat_low, bool too_high)
 {
     update_lost_position(d);
@@ -1073,6 +1084,7 @@ static void update_warning(const ichnusa_data_t *d, bool bat_low, bool too_high)
     if (!d->link_ok) msg = T("SEGNALE PERSO");
     else if (cfg->warn_lq > 0 && d->link_quality < cfg->warn_lq) msg = T("SEGNALE DEBOLE");
     else if (bat_low) msg = T("BATTERIA BASSA");
+    else if (radio_problem(d)) msg = radio_problem(d);
     else if (too_high) msg = T("ALTEZZA MASSIMA");
     else if (d->air_temp_ok && d->air_temp_c >= AIR_TEMP_HOT_C) msg = T("UNITA ARIA CALDA");
     /* la SD solo a terra: in volo il centro resta agli allarmi di volo
@@ -1151,7 +1163,8 @@ void osd_update(const ichnusa_data_t *d)
     for (int i = 0; i < ICHNUSA_ANTENNAS; i++) {
         lv_bar_set_value(rssi_bar[i], d->rssi_dbm[i], LV_ANIM_OFF);
         lv_obj_set_style_bg_color(rssi_bar[i], rssi_color(d->rssi_dbm[i]), LV_PART_INDICATOR);
-        label_printf(rssi_lbl[i], "%4d dBm", d->rssi_dbm[i]);
+        if (d->radio_silent[i]) lv_label_set_text(rssi_lbl[i], " --- dBm");
+        else label_printf(rssi_lbl[i], "%4d dBm", d->rssi_dbm[i]);
     }
     label_printf(lq_lbl, "LQ %u%%", d->link_quality);
     lv_obj_set_style_text_color(lq_lbl, quality_color(d->link_quality), 0);
