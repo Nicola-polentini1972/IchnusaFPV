@@ -282,7 +282,12 @@ static void hres_change(int dir) { (void)dir; ichnusa_hdmi_720 = !ichnusa_hdmi_7
 static void hres_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_hdmi_720 ? "720p" : "1080p"); }
 
 /* righe informative: cosa succede con la scelta attuale */
-static void rec_air_text(char *b, int n) { snprintf(b, n, "%s", ichnusa_rec_air(cfg) ? T("SI (OSD A PARTE)") : "NO"); }
+/* la SD aria registra il video senza OSD: i dati per rimetterlo nel montaggio
+ * ci sono solo con FILE OSD acceso */
+static void rec_air_text(char *b, int n)
+{
+    snprintf(b, n, "%s", !ichnusa_rec_air(cfg) ? "NO" : cfg->rec_osd_file ? T("SI (OSD A PARTE)") : T("SI (SENZA OSD)"));
+}
 /* Registrazioni del VRX: lo script di avvio sceglie la cartella (microSD del
  * VRX se c'è, altrimenti memoria interna) e la passa in ICHNUSA_DVR_DIR;
  * ICHNUSA_DVR_SD=1 se è la microSD. Ritorna i MB liberi, -1 se non si sa. */

@@ -99,6 +99,7 @@ static const struct { const char *it, *en; } EN[] = {
     {"CON REC", "WITH REC"},
     {"CON REC (REC SPENTA)", "WITH REC (REC OFF)"},
     {"SI (OSD A PARTE)", "YES (OSD SEPARATE)"},
+    {"SI (SENZA OSD)", "YES (NO OSD)"},
     {"%d.%02d V/cella", "%d.%02d V/cell"},
     {"INVIO", "ENTER"},
     {"MAX 8 MODELLI", "MAX 8 MODELS"},
