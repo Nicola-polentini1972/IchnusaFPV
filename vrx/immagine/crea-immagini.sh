@@ -66,7 +66,7 @@ comune() {
 # modifiche dell'immagine pulita: via tutto ciò che è personale
 pulita() {
     local m=$1
-    rm -f "$m/etc/gs.key" "$m/etc/drone.key"
+    rm -f "$m"/etc/gs.key* "$m"/etc/drone.key*      # anche le copie .prima-abbinamento
     rm -f "$m"/etc/ssh/ssh_host_*
     rm -f "$m/home/radxa/.ssh/authorized_keys" "$m/root/.ssh/authorized_keys"
     rm -f "$m/home/radxa/.bash_history" "$m/root/.bash_history" "$m/home/radxa/.python_history"
@@ -75,6 +75,7 @@ pulita() {
     rm -f "$m/var/lib/dbus/machine-id"
     # impostazioni Ichnusa di serie (le ricrea l'interfaccia)
     rm -f "$m"/etc/ichnusa/ichnusa*.conf*
+    rm -f "$m"/etc/ichnusa/prima-del-ripristino*    # vrx/ichnusa-copia: contiene le chiavi
     rm -f "$m"/etc/ichnusa/ichnusa*.posizioni*      # dove si è volato: coordinate GPS
     sed -i 's/^wifi_channel = .*/wifi_channel = 161     # scelto dal menu Ichnusa (COLLEGAMENTO -> CANALE)/' "$m/etc/wifibroadcast.cfg"
     # registri

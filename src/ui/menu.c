@@ -397,7 +397,7 @@ SHOW_FUNCS(OSD_EL_REC)
 SHOW_FUNCS(OSD_EL_MODE)
 
 enum { PAGE_MAIN, PAGE_AIR, PAGE_VRX, PAGE_SYSTEM, PAGE_VIDEO, PAGE_LINK, PAGE_OSD, PAGE_VISIBLE, PAGE_VISIBLE2, PAGE_POSITIONS, PAGE_ALARMS, PAGE_RECORD, PAGE_AUDIO,
-       PAGE_MODELS, PAGE_RENAME, PAGE_MEDIA, PAGE_FILES_VRX, PAGE_FILES_AIR, PAGE_FILE, PAGE_SCAN, PAGE_POS };
+       PAGE_MODELS, PAGE_RENAME, PAGE_MEDIA, PAGE_FILES_VRX, PAGE_FILES_AIR, PAGE_FILE, PAGE_SCAN, PAGE_POS, PAGE_COPY };
 
 /* --- modelli: un profilo di impostazioni per ogni drone (ui/models.c) --- */
 static bool del_pending;      /* ELIMINA premuto una volta: aspetta la conferma */
@@ -513,6 +513,134 @@ static bool pair_color(lv_color_t *c)
     if (strcmp(st, "OK") == 0) { *c = lv_color_hex(0x4CAF50); return true; }
     if (strncmp(st, "RUN", 3) == 0) { *c = lv_color_hex(0xFFC107); return true; }
     return false;
+}
+
+/* COPIA IMPOSTAZIONI: sulla microSD del VRX. La fa il VRX (vedi
+ * menu_set_copy_backend); ogni voce mostra il risultato della sua operazione. */
+static bool (*copy_start_fn)(const char *op);
+static void (*copy_status_fn)(char *buf, int n);
+static void (*copy_info_fn)(char *buf, int n);
+static void (*copy_pending)(int);     /* voce premuta una volta: aspetta la conferma */
+static bool copy_shown;               /* risultato già visto: rientrando nella pagina sparisce */
+static bool copy_hide;
+
+void menu_set_copy_backend(bool (*start)(const char *op), void (*status)(char *buf, int n),
+                           void (*info)(char *buf, int n))
+{
+    copy_start_fn = start;
+    copy_status_fn = status;
+    copy_info_fn = info;
+}
+/* stato dell'operazione op: "RUN", "OK", "ERR <motivo>" oppure "" */
+static void copy_state(const char *op, char *st, int n)
+{
+    char s[48] = "";
+    st[0] = 0;
+    if (copy_status_fn) copy_status_fn(s, sizeof(s));
+    char *who = strchr(s, ' ');
+    if (!who) return;
+    *who++ = 0;
+    size_t len = strlen(op);
+    if (strncmp(who, op, len) != 0 || (who[len] != 0 && who[len] != ' ')) return;
+    if (copy_hide && strcmp(s, "RUN") != 0) return;
+    snprintf(st, (size_t)n, "%s%s", s, who + len);
+}
+static bool copy_running(void)
+{
+    char s[48] = "";
+    if (copy_status_fn) copy_status_fn(s, sizeof(s));
+    return strncmp(s, "RUN", 3) == 0;
+}
+typedef struct { char sd[4]; char date[12]; int models; int undo; } copy_info_t;
+static bool copy_info(copy_info_t *c)
+{
+    char s[48] = "";
+    memset(c, 0, sizeof(*c));
+    if (copy_info_fn) copy_info_fn(s, sizeof(s));
+    return sscanf(s, "%3s %11s %d %d", c->sd, c->date, &c->models, &c->undo) == 4;
+}
+static void copy_enter(void)
+{
+    copy_pending = NULL;
+    if (copy_running()) return;
+    copy_hide = copy_shown;
+    copy_shown = true;
+    if (copy_start_fn) copy_start_fn("stato");
+}
+static bool copy_blocked(void)
+{
+    return !copy_start_fn || armed_now || copy_running() || pair_running();
+}
+static void copy_go(const char *op)
+{
+    models_save();          /* le modifiche di adesso: di solito si scrivono chiudendo il menu */
+    copy_hide = false;
+    copy_shown = true;
+    copy_start_fn(op);
+}
+static void copy_save_change(int dir) { if (dir > 0 && !copy_blocked()) copy_go("salva"); }
+/* RIPRISTINA e ANNULLA in due tempi, come RIAVVIA VRX; non mentre si registra:
+ * l'interfaccia riparte e il video si interromperebbe */
+static void copy_confirm(void (*self)(int), const char *op)
+{
+    if (copy_blocked() || ichnusa_rec_active(cfg, armed_now)) return;
+    if (copy_pending != self) { copy_pending = self; copy_hide = true; return; }
+    copy_pending = NULL;
+    copy_go(op);
+}
+static void copy_restore_change(int dir) { if (dir > 0) copy_confirm(copy_restore_change, "ripristina"); }
+static void copy_undo_change(int dir) { if (dir > 0) copy_confirm(copy_undo_change, "annulla"); }
+
+static void copy_text(void (*self)(int), const char *op, char *b, int n)
+{
+    char st[48];
+    copy_state(op, st, sizeof(st));
+    const char *s = "INVIO";
+    if (!copy_start_fn) s = "SOLO SUL VRX";
+    else if (strncmp(st, "RUN", 3) == 0) s = "IN CORSO...";
+    else if (armed_now) s = "DISARMA PRIMA";
+    else if (pair_running()) s = "ABBINAMENTO IN CORSO";
+    else if (self != copy_save_change && ichnusa_rec_active(cfg, armed_now)) s = "FERMA LA REGISTRAZIONE";
+    else if (copy_pending == self) s = "SICURO? INVIO";
+    else if (strcmp(st, "OK") == 0) s = "FATTO";
+    else if (strcmp(st, "ERR SD") == 0) s = "MANCA LA MICROSD";
+    else if (strcmp(st, "ERR SOLA LETTURA") == 0) s = "MICROSD IN SOLA LETTURA";
+    else if (strcmp(st, "ERR COPIA") == 0) s = "NESSUNA COPIA";
+    else if (strcmp(st, "ERR ROVINATA") == 0) s = "COPIA ROVINATA";
+    else if (strncmp(st, "ERR", 3) == 0) s = "NON RIUSCITO";
+    snprintf(b, (size_t)n, "%s", T(s));
+}
+static bool copy_color(void (*self)(int), const char *op, lv_color_t *c)
+{
+    char st[48];
+    copy_state(op, st, sizeof(st));
+    if (strncmp(st, "RUN", 3) == 0) { *c = lv_color_hex(0xFFC107); return true; }
+    if (armed_now) return false;
+    if (copy_pending == self || strncmp(st, "ERR", 3) == 0) { *c = lv_color_hex(0xFF5252); return true; }
+    if (strcmp(st, "OK") == 0) { *c = lv_color_hex(0x4CAF50); return true; }
+    return false;
+}
+static void copy_save_text(char *b, int n) { copy_text(copy_save_change, "SALVA", b, n); }
+static bool copy_save_color(lv_color_t *c) { return copy_color(copy_save_change, "SALVA", c); }
+static void copy_restore_text(char *b, int n) { copy_text(copy_restore_change, "RIPRISTINA", b, n); }
+static bool copy_restore_color(lv_color_t *c) { return copy_color(copy_restore_change, "RIPRISTINA", c); }
+static bool copy_undo_ok(void) { copy_info_t c; return copy_info(&c) && c.undo; }
+static void copy_undo_text(char *b, int n)
+{
+    if (copy_start_fn && !copy_undo_ok()) snprintf(b, (size_t)n, "-");
+    else copy_text(copy_undo_change, "ANNULLA", b, n);
+}
+static bool copy_undo_color(lv_color_t *c) { return copy_undo_ok() && copy_color(copy_undo_change, "ANNULLA", c); }
+static void copy_sd_text(char *b, int n)
+{
+    copy_info_t c;
+    if (!copy_start_fn) snprintf(b, (size_t)n, "-");
+    else if (!copy_info(&c)) snprintf(b, (size_t)n, "...");
+    else if (strcmp(c.sd, "NO") == 0) snprintf(b, (size_t)n, "%s", T("NON INSERITA"));
+    else if (c.date[0] == '-') snprintf(b, (size_t)n, "%s", T("NESSUNA COPIA"));
+    else if (c.date[0] == '?') snprintf(b, (size_t)n, "%s", T("COPIA ROVINATA"));
+    else if (c.models == 1) snprintf(b, (size_t)n, T("COPIA DEL %s, 1 MODELLO"), c.date);
+    else snprintf(b, (size_t)n, T("COPIA DEL %s, %d MODELLI"), c.date, c.models);
 }
 
 /* CERCA CANALE: quanto sono occupati i canali. Li misura il VRX in circa 3 s
@@ -1131,7 +1259,8 @@ static const menu_item_t pos_items[] = {
 static bool is_action_fn(void (*f)(int))
 {
     return f == new_change || f == del_change || f == reboot_change || f == delall_change || f == pair_change ||
-           f == play_change || f == actdel_change || f == scan_change || f == qr_change || is_scan_row_fn(f) || is_file_slot_fn(f);
+           f == play_change || f == actdel_change || f == scan_change || f == qr_change ||
+           f == copy_save_change || f == copy_restore_change || f == copy_undo_change || is_scan_row_fn(f) || is_file_slot_fn(f);
 }
 
 /* --- pagina principale: solo le categorie --- */
@@ -1168,8 +1297,17 @@ static const menu_item_t system_items[] = {
     /* in tutte e due le lingue: si trova anche senza capire l'italiano */
     {LV_SYMBOL_KEYBOARD "  LINGUA / LANGUAGE", lang_change, lang_text, NULL, -1},
     {LV_SYMBOL_SHUFFLE "  ABBINA UNITA ARIA", pair_change, pair_text, pair_color, -1},
+    {LV_SYMBOL_SAVE "  COPIA IMPOSTAZIONI", NULL, NULL, NULL, PAGE_COPY},
     {LV_SYMBOL_REFRESH "  RIAVVIA VRX",  reboot_change, reboot_text, NULL, -1},
     {"INDIETRO",                         NULL, NULL, NULL, -1},
+};
+
+static const menu_item_t copy_items[] = {
+    {"SALVA SULLA MICROSD",      copy_save_change,    copy_save_text,    copy_save_color,    -1},
+    {"RIPRISTINA DALLA MICROSD", copy_restore_change, copy_restore_text, copy_restore_color, -1},
+    {"ANNULLA RIPRISTINO",       copy_undo_change,    copy_undo_text,    copy_undo_color,    -1},
+    {"MICROSD",                  NULL,                copy_sd_text,      NULL,               -1},
+    {"INDIETRO",                 NULL,                NULL,              NULL,               -1},
 };
 
 static const menu_item_t video_items[] = {
@@ -1309,6 +1447,7 @@ static const menu_page_t pages[] = {
     [PAGE_FILES_AIR] = {LV_SYMBOL_UPLOAD "  UNITA ARIA",           NULL,           FILE_ROWS + 2},
     [PAGE_FILE]      = {LV_SYMBOL_VIDEO "  VIDEO",                 file_items,     COUNT_OF(file_items)},
     [PAGE_POS]       = {LV_SYMBOL_GPS "  ULTIMA POSIZIONE",        pos_items,      COUNT_OF(pos_items)},
+    [PAGE_COPY]      = {LV_SYMBOL_SAVE "  COPIA IMPOSTAZIONI",     copy_items,     COUNT_OF(copy_items)},
     [PAGE_SCAN]      = {LV_SYMBOL_WIFI "  CERCA CANALE",           scan_items,     COUNT_OF(scan_items)},
 };
 
@@ -1341,6 +1480,7 @@ static bool is_readonly(int i)
     /* MCS con il link adattivo acceso: grigio e non selezionabile */
     if (item(i)->change == mcs_change && cfg->adaptive_link) return true;
     if ((item(i)->change == pos_change || item(i)->change == qr_change) && lastpos_count() == 0) return true;
+    if (item(i)->change == copy_undo_change && !copy_undo_ok()) return true;
     /* canali: si scelgono solo dopo una ricerca riuscita */
     if (is_scan_row_fn(item(i)->change) && scan_state != SCAN_DONE) return true;
     /* video: RIPRODUCI solo se si può, CANCELLA non mentre registra */
@@ -1465,7 +1605,7 @@ static void media_timer_cb(lv_timer_t *t)
             seen_version[MEDIA_AIR] = media_version(MEDIA_AIR);
             refresh();
         }
-    } else if (page == PAGE_POS) {
+    } else if (page == PAGE_POS || page == PAGE_COPY) {
         if (is_readonly(selected)) move_selection(+1);
         refresh();
     } else if (page == PAGE_FILE || page == PAGE_SYSTEM) {
@@ -1603,6 +1743,7 @@ static void enter_page(int p)
     if (p == PAGE_FILES_VRX || p == PAGE_FILES_AIR) file_top = 0;   /* dalla pagina del video si torna allo stesso punto */
     delall_pending = false;
     if (p == PAGE_POS) pos_index = 0;
+    if (p == PAGE_COPY) copy_enter();
     if (p == PAGE_SCAN && scan_state != SCAN_RUNNING) scan_state = SCAN_IDLE;   /* numeri di prima: ormai vecchi */
     go_to_page(p, 0);
 }
@@ -1633,6 +1774,7 @@ void menu_handle_key(uint32_t key)
     }
     if (!(key == LV_KEY_ENTER && it->change == reboot_change)) reboot_pending = false;
     if (!(key == LV_KEY_ENTER && it->change == pair_change)) pair_pending = false;
+    if (!(key == LV_KEY_ENTER && it->change == copy_pending)) copy_pending = NULL;
     if (!(key == LV_KEY_ENTER && it->change == actdel_change)) act_del_pending = false;
     if (!(key == LV_KEY_ENTER && it->change == delall_change)) delall_pending = false;
     /* elenco dei file: SU sulla prima riga / GIU sull'ultima fanno scorrere */

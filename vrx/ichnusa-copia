@@ -1,0 +1,192 @@
+#!/bin/bash
+# Ichnusa FPV - copia delle impostazioni sulla microSD del VRX, e ritorno.
+# La lancia l'interfaccia (menu SISTEMA -> COPIA IMPOSTAZIONI):
+#
+#   ichnusa-copia salva        impostazioni -> microSD (/Ichnusa/impostazioni-vrx.tar.gz;
+#                              la copia di prima resta come ...-precedente.tar.gz)
+#   ichnusa-copia ripristina   microSD -> impostazioni, poi riavvia PixelPilot
+#   ichnusa-copia annulla      torna a com'era prima dell'ultimo ripristino
+#   ichnusa-copia stato        dice al menu se ci sono microSD e copia
+#
+# Nella copia: modelli, lingua, audio e risoluzione HDMI, canale e le due chiavi
+# di abbinamento. Basta il VRX: all'unità aria le impostazioni le rimanda lui
+# (ui/air_settings.c), e la sua chiave (drone.key) gliela porta l'installer.
+# NON ci sono le posizioni GPS dei voli.
+# ATTENZIONE: con le chiavi ci si collega al drone. La copia non va pubblicata.
+#
+# Chiavi e canale si ripristinano solo se l'unità aria NON è collegata: se il
+# collegamento funziona già, una copia vecchia potrebbe solo romperlo.
+#
+# Per il menu: /run/ichnusa-copia, una riga
+#   RUN <OPERAZIONE> | OK <OPERAZIONE> | ERR <OPERAZIONE> <motivo>
+#   motivi: SD (manca), SOLA LETTURA, COPIA (non c'è), ROVINATA, SCRITTURA
+# e /run/ichnusa-copia.info: "<SD: OK|NO|RO> <data o -> <modelli> <1 = si può annullare>"
+
+ETC=${ICHNUSA_COPIA_ETC:-/etc}
+SD=${ICHNUSA_COPIA_SD:-/mnt/sd-vrx}
+RUN=${ICHNUSA_COPIA_RUN:-/run}
+TEST=${ICHNUSA_COPIA_TEST:-}            # prove sul PC: niente montaggi né riavvii
+CONF=$ETC/ichnusa
+COPY=$SD/Ichnusa/impostazioni-vrx.tar.gz
+UNDO=$CONF/prima-del-ripristino.tar.gz
+WFB=$ETC/wifibroadcast.cfg
+MAX_FILE=16384                          # un file di impostazioni è sotto 1 KB
+umask 077
+
+OP=$(echo "$1" | tr a-z A-Z)
+say() {
+    echo "$1" > "$RUN/ichnusa-copia.tmp" && mv "$RUN/ichnusa-copia.tmp" "$RUN/ichnusa-copia"
+    [ -n "$TEST" ] || echo "copia impostazioni: $1" | systemd-cat -t ichnusa 2>/dev/null
+}
+fail() { say "ERR $OP $1"; info; exit 1; }
+
+# OK, NO (manca) o RO. Una scheda inserita dopo l'accensione si monta qui, come
+# fa ichnusa-wfbng-start
+sd_state() {
+    if [ -n "$TEST" ]; then
+        [ -d "$SD" ] || { echo NO; return; }
+        [ -w "$SD" ] && [ ! -e "$SD/.sola-lettura" ] && echo OK || echo RO
+        return
+    fi
+    if ! grep -q " $SD " /proc/mounts; then
+        root_disk=$(lsblk -no PKNAME "$(findmnt -no SOURCE /)" 2>/dev/null)
+        for dev in /dev/mmcblk[0-9]p1 /dev/mmcblk[0-9]; do
+            [ -b "$dev" ] || continue
+            case "$dev" in /dev/"$root_disk"*) continue ;; esac
+            mkdir -p "$SD"
+            mount -o noatime,uid=1000,gid=1000 "$dev" "$SD" 2>/dev/null ||
+                mount -o noatime "$dev" "$SD" 2>/dev/null && break
+        done
+    fi
+    m=$(grep " $SD " /proc/mounts)
+    if [ -z "$m" ] || ! ls "$SD" >/dev/null 2>&1; then echo NO     # tolta a VRX acceso
+    elif echo "$m" | grep -q " rw,"; then echo OK
+    else echo RO; fi
+}
+
+info() {
+    s=$(sd_state); d=-; n=0; u=0
+    if [ "$s" != NO ] && [ -f "$COPY" ]; then
+        t=$(tar -xzOf "$COPY" info 2>/dev/null | head -c 1000)
+        d=$(echo "$t" | sed -n 's/^data=\([0-9/]\{10\}\)$/\1/p' | head -1)
+        n=$(echo "$t" | sed -n 's/^modelli=\([1-8]\)$/\1/p' | head -1)
+        [ -n "$d" ] && [ -n "$n" ] || { d='?'; n=0; }               # c'è ma non si legge
+    fi
+    [ -f "$UNDO" ] && u=1
+    echo "$s $d $n $u" > "$RUN/ichnusa-copia.info.tmp" && mv "$RUN/ichnusa-copia.info.tmp" "$RUN/ichnusa-copia.info"
+}
+
+channel() { sed -n 's/^wifi_channel = \([0-9]\{1,3\}\).*/\1/p' "$WFB" | head -1; }
+
+# le impostazioni di adesso in un archivio ($1)
+pack() {
+    p=$(mktemp -d "$T/salva.XXXX") || return 1
+    n=0
+    for f in "$CONF"/ichnusa.model[1-8].conf; do
+        [ -f "$f" ] && cp "$f" "$p/" && n=$((n + 1))
+    done
+    [ $n -gt 0 ] || return 1
+    for f in ichnusa.conf audio-hdmi hdmi-mode; do [ -f "$CONF/$f" ] && cp "$CONF/$f" "$p/"; done
+    for f in gs.key drone.key; do [ -f "$ETC/$f" ] && cp "$ETC/$f" "$p/"; done
+    printf 'formato=1\ndata=%s\nmodelli=%s\ncanale=%s\n' "$(date +%d/%m/%Y)" "$n" "$(channel)" > "$p/info"
+    tar -C "$p" --owner=0 --group=0 -czf "$1" $(ls "$p") && tar -tzf "$1" >/dev/null
+}
+
+# apre un archivio in $N e lo controlla: si prendono solo i file che conosciamo,
+# mai collegamenti o cartelle, perché la microSD può averla scritta chiunque
+unpack() {
+    N=$(mktemp -d "$T/apri.XXXX") || return 1
+    [ "$(stat -c %s "$1")" -le 262144 ] && gzip -t "$1" 2>/dev/null || return 1
+    names=$(tar -tzf "$1" 2>/dev/null) || return 1
+    for f in $names; do
+        case "$f" in
+            info|ichnusa.conf|ichnusa.model[1-8].conf|audio-hdmi|hdmi-mode|gs.key|drone.key) ;;
+            *) continue ;;
+        esac
+        tar -tvzf "$1" "$f" 2>/dev/null | grep -q '^-' || return 1
+        tar -xzOf "$1" "$f" 2>/dev/null | head -c $((MAX_FILE + 1)) > "$N/$f"
+        [ "$(stat -c %s "$N/$f")" -le $MAX_FILE ] || return 1
+    done
+    grep -qx 'formato=1' "$N/info" 2>/dev/null || return 1
+    want=$(sed -n 's/^modelli=\([1-8]\)$/\1/p' "$N/info")
+    have=$(ls "$N"/ichnusa.model[1-8].conf 2>/dev/null | wc -l)
+    [ -n "$want" ] && [ "$want" = "$have" ] || return 1             # copia incompleta
+    for f in "$N"/ichnusa.model*.conf; do grep -q '^[a-z_0-9]*=' "$f" || return 1; done
+}
+
+# scrive accanto e poi scambia: se manca la corrente resta il file di prima
+put() { cp "$1" "$2.tmp" && chmod "$3" "$2.tmp" && sync "$2.tmp" && mv "$2.tmp" "$2"; }
+
+air_linked() {
+    if [ -n "$TEST" ]; then [ -e "$RUN/collegata" ]; return; fi
+    ping -c 3 -i 0.3 -W 1 10.5.0.10 >/dev/null 2>&1
+}
+
+restore() {                             # $1 = archivio
+    unpack "$1" || fail ROVINATA
+    pack "$T/prima.tar.gz" && put "$T/prima.tar.gz" "$UNDO" 600 || fail SCRITTURA
+    for k in 1 2 3 4 5 6 7 8; do
+        f=ichnusa.model$k.conf
+        if [ -f "$N/$f" ]; then put "$N/$f" "$CONF/$f" 644 || fail SCRITTURA
+        else rm -f "$CONF/$f"; fi       # un modello che nella copia non c'è (resta in $UNDO)
+    done
+    for f in ichnusa.conf audio-hdmi hdmi-mode; do
+        if [ -f "$N/$f" ]; then put "$N/$f" "$CONF/$f" 644 || fail SCRITTURA
+        else rm -f "$CONF/$f"; fi       # manca = valore di serie
+    done
+
+    if air_linked; then
+        echo "unità aria collegata: chiavi e canale restano questi"
+    else
+        radio=0
+        if [ "$(stat -c %s "$N/gs.key" 2>/dev/null)" = 64 ] && [ "$(stat -c %s "$N/drone.key" 2>/dev/null)" = 64 ] &&
+           ! { cmp -s "$N/gs.key" "$ETC/gs.key" && cmp -s "$N/drone.key" "$ETC/drone.key"; }; then
+            put "$N/gs.key" "$ETC/gs.key" 600 && put "$N/drone.key" "$ETC/drone.key" 600 || fail SCRITTURA
+            radio=1
+        fi
+        ch=$(sed -n 's/^canale=\([0-9]\{1,3\}\)$/\1/p' "$N/info")
+        case "$ch" in
+            149|153|157|161|165)
+                if [ "$ch" != "$(channel)" ]; then
+                    sed -i "s/^wifi_channel = .*/wifi_channel = $ch     # scelto dal menu Ichnusa (COLLEGAMENTO -> CANALE)/" "$WFB"
+                    radio=1
+                fi ;;
+        esac
+        [ $radio = 0 ] || [ -n "$TEST" ] || systemctl restart wifibroadcast@gs
+    fi
+    sync
+    say "OK $OP"; info
+    # l'interfaccia ha in memoria le impostazioni di prima: riparte e legge le nuove
+    [ -n "$TEST" ] || pkill -x pixelpilot-ichn
+}
+
+[ "$OP" = STATO ] && { info; exit 0; }
+exec 9> "$RUN/ichnusa-copia.lock"
+flock -n 9 || exit 1                    # ce n'è già una in corso: lo stato lo scrive lei
+case "$OP" in SALVA|RIPRISTINA|ANNULLA) ;; *) echo "uso: $0 salva|ripristina|annulla|stato" >&2; exit 2 ;; esac
+say "RUN $OP"
+T=$(mktemp -d) || fail SCRITTURA
+# se qualcosa la interrompe, il menu non deve restare su IN CORSO
+trap 'rm -rf "$T"; ! grep -q "^RUN" "$RUN/ichnusa-copia" || say "ERR $OP SCRITTURA"' EXIT
+
+case "$OP" in
+    SALVA)
+        case "$(sd_state)" in NO) fail SD ;; RO) fail "SOLA LETTURA" ;; esac
+        pack "$T/copia.tar.gz" || fail SCRITTURA
+        mkdir -p "$SD/Ichnusa" && cp "$T/copia.tar.gz" "$COPY.tmp" && sync "$COPY.tmp" &&
+            cmp -s "$T/copia.tar.gz" "$COPY.tmp" || { rm -f "$COPY.tmp"; fail SCRITTURA; }
+        [ ! -f "$COPY" ] || mv "$COPY" "${COPY%.tar.gz}-precedente.tar.gz" || fail SCRITTURA
+        mv "$COPY.tmp" "$COPY" && sync || fail SCRITTURA
+        say "OK SALVA"; info
+        ;;
+    RIPRISTINA)
+        [ "$(sd_state)" != NO ] || fail SD
+        [ -f "$COPY" ] || fail COPIA
+        restore "$COPY"
+        ;;
+    ANNULLA)
+        [ -f "$UNDO" ] || fail COPIA
+        cp "$UNDO" "$T/annulla.tar.gz" || fail SCRITTURA      # restore riscrive $UNDO
+        restore "$T/annulla.tar.gz"
+        ;;
+esac

@@ -114,6 +114,27 @@ Sotto SEGNALE PERSO si legge dov'era il drone, per esempio **340 m A NORD-EST DE
   il drone si arma durante la riproduzione torna subito la diretta. I video dell'unità
   aria restano sulla sua SD: si guardano sul PC.
 
+## Copia delle impostazioni
+
+Menu **SISTEMA → COPIA IMPOSTAZIONI**: serve una microSD nel VRX.
+
+- **SALVA SULLA MICROSD**: tutti i modelli, la lingua, l'uscita HDMI, il canale e le chiavi di
+  abbinamento, nel file `Ichnusa/impostazioni-vrx.tar.gz`. La copia di prima resta accanto
+  (`impostazioni-vrx-precedente.tar.gz`). Le posizioni GPS dei voli **non** ci sono.
+- **RIPRISTINA DALLA MICROSD** (INVIO due volte): rimette tutto e riavvia l'interfaccia, circa
+  3 secondi senza video. Una copia rovinata o incompleta viene rifiutata senza toccare niente.
+- **ANNULLA RIPRISTINO**: torna a com'era prima.
+
+| Che cosa si è reinstallato | Che cosa fare |
+|---|---|
+| **VRX** | RIPRISTINA: tornano modelli, canale e chiavi, e il drone si ricollega senza rifare l'abbinamento |
+| **Unità aria** | dal PC, Ichnusa Installer VTX: le rimette la chiave del VRX. Le impostazioni gliele rimanda il VRX appena si collegano |
+| **Tutti e due** | prima il VRX, poi l'unità aria |
+
+- Se il drone è già collegato, chiavi e canale restano quelli in uso: si ripristina il resto.
+- Le modifiche fatte a mano nei file dell'unità aria non sono nella copia.
+- **La copia contiene le chiavi del collegamento: non va pubblicata né prestata.**
+
 ## Ultima posizione
 
 Per ritrovare il drone caduto o atterrato lontano: menu **ULTIMA POSIZIONE**. Serve un GPS sul
@@ -165,7 +186,7 @@ IMPOSTAZIONI
 ├── VRX          OSD (aspetto, elementi visibili, posizioni), allarmi, audio su HDMI,
 │                risoluzione HDMI (1080p / 720p)
 ├── ULTIMA POSIZIONE  dove si trovava il drone: distanza, direzione, codice Google Maps, QR
-├── SISTEMA      modelli, registrazione, lingua
+├── SISTEMA      modelli, lingua, abbinamento, copia delle impostazioni, riavvio
 └── ESCI
 ```
 

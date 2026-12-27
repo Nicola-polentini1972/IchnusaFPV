@@ -182,6 +182,9 @@ IMPOSTAZIONI
 │   ├── ABBINA UNITA ARIA  chiave wfb-ng nuova, solo vostra, per VRX e unità aria
 │   │                  (drone disarmato e collegato; secondo INVIO di conferma; se il
 │   │                  VRX non si risente con la chiave nuova tornano da soli alla vecchia)
+│   ├── COPIA IMPOSTAZIONI  salva modelli, canale e chiavi di abbinamento sulla microSD del
+│   │                  VRX, e li ripristina (secondo INVIO di conferma; ANNULLA RIPRISTINO
+│   │                  torna a com'era prima)
 │   └── RIAVVIA VRX    riavvia il VRX (secondo INVIO di conferma; le impostazioni si salvano prima)
 └── ESCI
 ```
@@ -411,7 +414,10 @@ Provato: video `_zero` e OSD durano uguale, 2029 fotogrammi tutti e due.
       con `/usr/local/bin/ichnusa-abbina` (`wfb_keygen`, manda `drone.key` all'unità aria con
       `PAIR` su `ichnusa-files`, porta 5612, poi conferma con `PAIROK`; senza conferma il VRX
       torna alla chiave vecchia in 40 s, l'unità aria in 60 s o all'accensione; stato in
-      `/run/ichnusa-abbina`, copie `*.prima-abbinamento`); REGISTRA SU (VRX)
+      `/run/ichnusa-abbina`, copie `*.prima-abbinamento`); COPIA IMPOSTAZIONI con
+      `/usr/local/bin/ichnusa-copia` (`Ichnusa/impostazioni-vrx.tar.gz` sulla microSD: modelli,
+      lingua, HDMI, canale, `gs.key` e `drone.key`; chiavi e canale si ripristinano solo se
+      l'unità aria non è collegata; stato in `/run/ichnusa-copia`); REGISTRA SU (VRX)
       con il DVR di PixelPilot (`--dvr-template`, SIGUSR1) nella cartella `Video` della microSD del VRX se all'avvio c'è (exFAT/FAT32, montata in `/mnt/sd-vrx`), altrimenti in `/home/radxa/Video`; la riga VRX del menu mostra dove e lo spazio libero; AUDIO SU HDMI
       con `--audio --audio-device rockchiphdmi0` (file `/etc/ichnusa/audio-hdmi`, riavvio
       dell'interfaccia quando cambia); RISOLUZIONE HDMI con `--screen-mode 1280x720@60` (file

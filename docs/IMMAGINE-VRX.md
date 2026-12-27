@@ -74,6 +74,9 @@ Al posto di `X.Y.Z` scrivere la versione del file scaricato. Deve rispondere `OK
 4. **Canale**: di serie 161, come l'unità aria installata con il manuale. Si cambia dal menu
    (UNITA ARIA → COLLEGAMENTO → CANALE), a terra.
 
+> **Se prima di reinstallare hai salvato le impostazioni sulla microSD** (SISTEMA → COPIA
+> IMPOSTAZIONI), i punti 1 e 4 non servono: RIPRISTINA DALLA MICROSD rimette chiavi e canale.
+
 Con l'immagine **completa** non serve nulla di tutto questo: tutto è come prima.
 
 ---

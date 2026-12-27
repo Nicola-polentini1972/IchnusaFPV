@@ -45,6 +45,32 @@ static void scan_status(char *b, int n)
     snprintf(b, (size_t)n, "%s", lv_tick_elaps(scan_t0) < 2700 ? "RUN" : scan_result);
 }
 
+/* COPIA IMPOSTAZIONI finta: dura 1 s. Per provare i casi:
+ * ICHNUSA_SIM_COPIA="NO - 0 0" (microSD e copia, vedi ui/menu.h) e
+ * ICHNUSA_SIM_COPIA_ERR="ROVINATA" (motivo dell'errore) */
+static char copy_op[16];
+static uint32_t copy_t0;
+static bool copy_start(const char *op)
+{
+    if (strcmp(op, "stato") == 0) return true;
+    snprintf(copy_op, sizeof(copy_op), "%s", strcmp(op, "salva") == 0 ? "SALVA" : strcmp(op, "annulla") == 0 ? "ANNULLA" : "RIPRISTINA");
+    copy_t0 = lv_tick_get();
+    return true;
+}
+static void copy_status(char *b, int n)
+{
+    const char *err = getenv("ICHNUSA_SIM_COPIA_ERR");
+    if (!copy_op[0]) b[0] = 0;
+    else if (lv_tick_elaps(copy_t0) < 1000) snprintf(b, (size_t)n, "RUN %s", copy_op);
+    else if (err) snprintf(b, (size_t)n, "ERR %s %s", copy_op, err);
+    else snprintf(b, (size_t)n, "OK %s", copy_op);
+}
+static void copy_info(char *b, int n)
+{
+    const char *i = getenv("ICHNUSA_SIM_COPIA");
+    snprintf(b, (size_t)n, "%s", i ? i : "OK 27/12/2026 2 1");
+}
+
 static void data_timer_cb(lv_timer_t *t)
 {
     (void)t;
@@ -160,6 +186,7 @@ int main(int argc, char **argv)
     lv_timer_create(data_timer_cb, DATA_PERIOD_MS, NULL);
     data_timer_cb(NULL);
     menu_set_scan_backend(scan_start, scan_status);
+    menu_set_copy_backend(copy_start, copy_status, copy_info);
     if (open_menu) menu_open();
     for (const char *k = keys; k && *k; k++) {
         static const char map[] = "UDLREB";

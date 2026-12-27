@@ -38,4 +38,13 @@ void menu_set_pair_backend(bool (*start)(void), void (*status)(char *buf, int n)
  * Senza, la voce dice SOLO SUL VRX. */
 void menu_set_scan_backend(bool (*start)(void), void (*status)(char *buf, int n));
 
+/* SISTEMA -> COPIA IMPOSTAZIONI (sul VRX: vrx/ichnusa-copia).
+ * start: "salva", "ripristina", "annulla" o "stato" (cerca microSD e copia); false se non parte.
+ * status: "" / "RUN <OP>" / "OK <OP>" / "ERR <OP> <motivo>", OP = SALVA, RIPRISTINA, ANNULLA.
+ * info: "<microSD: OK|NO|RO> <data della copia, - = nessuna, ? = non si legge> <modelli>
+ *        <1 = l'ultimo ripristino si può annullare>"; "" = non si sa ancora.
+ * Dopo RIPRISTINA e ANNULLA l'interfaccia riparte (3 s senza video). */
+void menu_set_copy_backend(bool (*start)(const char *op), void (*status)(char *buf, int n),
+                           void (*info)(char *buf, int n));
+
 #endif /* ICHNUSA_MENU_H */

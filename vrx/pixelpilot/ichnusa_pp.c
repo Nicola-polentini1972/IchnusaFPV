@@ -393,6 +393,39 @@ static void scan_status(char *buf, int n)
     fclose(f);
 }
 
+/* --- copia delle impostazioni (SISTEMA -> COPIA IMPOSTAZIONI) --------------
+ * La fa /usr/local/bin/ichnusa-copia, in sottofondo. Dopo un ripristino chiude
+ * lei PixelPilot: lo script di avvio lo rilancia con le impostazioni nuove. */
+#define COPY_CMD "/usr/local/bin/ichnusa-copia"
+#define COPY_STATUS "/run/ichnusa-copia"
+
+static bool copy_start(const char *op)
+{
+    char cmd[96];
+    if (access(COPY_CMD, X_OK) != 0) return false;
+    if (strcmp(op, "stato") != 0) {
+        /* subito "in corso": lo script ci mette un attimo a scriverlo */
+        FILE *f = fopen(COPY_STATUS, "w");
+        if (f) {
+            fprintf(f, "RUN %s\n", strcmp(op, "salva") == 0 ? "SALVA" : strcmp(op, "annulla") == 0 ? "ANNULLA" : "RIPRISTINA");
+            fclose(f);
+        }
+    }
+    snprintf(cmd, sizeof(cmd), "setsid " COPY_CMD " %s >/dev/null 2>&1 &", op);
+    return system(cmd) == 0;
+}
+
+static void read_line(const char *path, char *buf, int n)
+{
+    buf[0] = 0;
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    if (fgets(buf, n, f)) buf[strcspn(buf, "\r\n")] = 0;
+    fclose(f);
+}
+static void copy_status(char *buf, int n) { read_line(COPY_STATUS, buf, n); }
+static void copy_info(char *buf, int n) { read_line(COPY_STATUS ".info", buf, n); }
+
 /* --- audio del microfono sull'HDMI --------------------------------------
  * PixelPilot lo suona solo se è partito con --audio: lo script di avvio legge
  * /etc/ichnusa/audio-hdmi (1/0). Se nel menu cambia, si scrive il file e si
@@ -525,6 +558,7 @@ void ichnusa_pp_start(const char *config_path)
     media_set_air_request(air_source_files_request);   /* GESTIONE MULTIMEDIA */
     menu_set_pair_backend(pair_start, pair_status);    /* SISTEMA -> ABBINA UNITA ARIA */
     menu_set_scan_backend(scan_start, scan_status);    /* COLLEGAMENTO -> CERCA CANALE */
+    menu_set_copy_backend(copy_start, copy_status, copy_info);   /* SISTEMA -> COPIA IMPOSTAZIONI */
     player_set_backend(&pp_player);
 
     ui_init(config_path);

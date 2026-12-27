@@ -78,6 +78,9 @@ Replace `X.Y.Z` with the version of the downloaded file. It must answer `OK`. Th
 4. **Channel**: 161 by default, like the air unit installed with the guide. Change it from the
    menu (AIR UNIT → LINK → CHANNEL), on the ground.
 
+> **If you saved the settings to the microSD before reinstalling** (SYSTEM → SETTINGS BACKUP),
+> steps 1 and 4 are not needed: RESTORE FROM MICROSD puts keys and channel back.
+
 With the **full** image none of this is needed: everything is as before.
 
 ---

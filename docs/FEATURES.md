@@ -115,6 +115,27 @@ Below SIGNAL LOST you can read where the drone was, for example **340 m NORTH-EA
   live video). It does not start with the drone armed, and if the drone arms during playback
   the live video comes back at once. The air unit videos stay on its SD: watch them on the PC.
 
+## Settings backup
+
+Menu **SYSTEM → SETTINGS BACKUP**: it needs a microSD in the VRX.
+
+- **SAVE TO MICROSD**: all models, language, HDMI output, channel and pairing keys, in the file
+  `Ichnusa/impostazioni-vrx.tar.gz`. The previous backup is kept next to it
+  (`impostazioni-vrx-precedente.tar.gz`). The GPS positions of the flights are **not** included.
+- **RESTORE FROM MICROSD** (ENTER twice): puts everything back and restarts the interface, about
+  3 seconds without video. A damaged or incomplete backup is refused without touching anything.
+- **UNDO RESTORE**: goes back to how it was before.
+
+| What was reinstalled | What to do |
+|---|---|
+| **VRX** | RESTORE: models, channel and keys come back, and the drone reconnects without pairing again |
+| **Air unit** | from the PC, Ichnusa Installer VTX: it puts the VRX key back. The VRX sends the settings again as soon as they connect |
+| **Both** | the VRX first, then the air unit |
+
+- If the drone is already connected, keys and channel stay as they are: the rest is restored.
+- Changes made by hand in the air unit files are not in the backup.
+- **The backup contains the link keys: do not publish it or lend it.**
+
 ## Last position
 
 To find a drone that crashed or landed far away: menu **LAST POSITION**. The drone needs a GPS
@@ -167,7 +188,7 @@ SETTINGS
 ├── VRX        OSD (look, visible elements, positions), alarms, audio on HDMI,
 │              HDMI resolution (1080p / 720p)
 ├── LAST POSITION  where the drone was: distance, direction, Google Maps code, QR
-├── SYSTEM     models, recording, language
+├── SYSTEM     models, language, pairing, settings backup, restart
 └── EXIT
 ```
 
