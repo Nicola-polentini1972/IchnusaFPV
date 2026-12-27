@@ -419,7 +419,7 @@ scp /tmp/ichnusa.tgz radxa@192.168.1.18:/tmp/
 On the VRX:
 
 ```
-mkdir -p ~/ichnusa && tar xzf /tmp/ichnusa.tgz -C ~/ichnusa
+mkdir -p ~/ichnusa && tar xzmf /tmp/ichnusa.tgz -C ~/ichnusa
 python3 ~/ichnusa/vrx/pixelpilot/apply-ichnusa.py ~/PixelPilot_rk
 cd ~/PixelPilot_rk
 cmake -B build-ichnusa -DCMAKE_BUILD_TYPE=Release -DICHNUSA_DIR=$HOME/ichnusa -DICHNUSA_VERSION=1.6.0
@@ -429,6 +429,10 @@ sudo install -m 755 build-ichnusa/pixelpilot /usr/local/bin/pixelpilot-ichnusa
 
 Replace `1.6.0` with the version written in the project's `CMakeLists.txt`.
 Compiling takes several minutes. The first time, CMake downloads LVGL from GitHub.
+
+The `m` in `tar xzmf` matters for updates: it gives the files the current date, so they are all
+recompiled. Without it, `make` may skip some of them and the program mixes old and new parts
+(for example, the OSD shows `---` instead of the flight mode).
 
 To also have the original PixelPilot OSD (the `pixelpilot` choice in step 4.7), install the
 same PixelPilot compiled **without** Ichnusa as `/usr/local/bin/pixelpilot`.
