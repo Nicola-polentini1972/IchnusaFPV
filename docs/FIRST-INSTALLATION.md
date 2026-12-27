@@ -131,6 +131,12 @@ You get `ichnusa-vrx-X.Y.Z.img` (about 8 GB).
 
 1. Connect the screen (or goggles) to the VRX **HDMI**, the **USB–Ethernet adapter** with the
    cable to the router, then the **power**.
+
+   > **How to power the VRX.** For the RunCam WiFiLink-RX use the **round jack** (5.5 × 2.1 mm):
+   > **9–30 V**, that is a **3S to 6S** LiPo, with the supplied XT60 cable. The USB-C port is for
+   > data: **do not power it from a USB charger**. If your VRX is a different model, follow its
+   > own instructions: the wrong voltage destroys it.
+
 2. The first boot takes **one minute longer** than usual: the VRX sets itself up and creates
    its **link key** (needed in step 4).
 

@@ -129,6 +129,12 @@ Ottieni `ichnusa-vrx-X.Y.Z.img` (circa 8 GB).
 
 1. Collega lo schermo (o gli occhiali) all'**HDMI** del VRX, l'**adattatore USB–Ethernet** con il
    cavo verso il router, poi l'**alimentazione**.
+
+   > **Come alimentare il VRX.** Per il RunCam WiFiLink-RX usa lo **spinotto tondo** (5,5 × 2,1 mm):
+   > **9–30 V**, cioè una LiPo da **3S a 6S**, con il cavo XT60 in dotazione. La porta USB-C serve
+   > per i dati: **non alimentarlo da un caricatore USB**. Se il tuo VRX è un altro modello,
+   > segui le sue istruzioni: una tensione sbagliata lo rovina.
+
 2. Il primo avvio dura **un minuto in più** del solito: il VRX si sistema da solo e crea la sua
    **chiave di collegamento** (serve al passo 4).
 

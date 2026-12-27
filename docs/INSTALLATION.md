@@ -49,6 +49,11 @@ You also need:
 > use only up to **25 mW EIRP**. The menu allows up to 500 mW and marks it with a `!` next to
 > the value: the pilot is responsible for the chosen power.
 
+> **Warning – VRX power.** The RunCam WiFiLink-RX is powered from the round jack
+> (5.5 × 2.1 mm) with **9–30 V**, that is a 3S to 6S LiPo. The USB-C port is for data: do not
+> power it from a USB charger. Other VRX models may need a different voltage: follow their
+> own instructions.
+
 > **Warning – firmware.** Changing the air unit firmware can make it unusable if something
 > goes wrong (power loss, wrong file). **Always** make the flash backup (step 3.1) before
 > starting.

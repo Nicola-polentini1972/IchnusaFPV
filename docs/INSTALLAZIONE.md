@@ -44,6 +44,11 @@ Serve anche:
 > liberi solo fino a **25 mW EIRP**. Il menu permette fino a 500 mW e lo segnala con un `!`
 > accanto al valore: la responsabilità della potenza scelta è di chi vola.
 
+> **Attenzione – alimentazione del VRX.** Il RunCam WiFiLink-RX si alimenta dallo spinotto tondo
+> (5,5 × 2,1 mm) con **9–30 V**, cioè una LiPo da 3S a 6S. La USB-C serve per i dati: non
+> alimentarlo da un caricatore USB. Altri modelli di VRX possono volere un'altra tensione:
+> seguire le loro istruzioni.
+
 > **Attenzione – firmware.** Cambiare il firmware dell'unità aria può renderla inutilizzabile
 > se qualcosa va storto (corrente che manca, file sbagliato). Fare **sempre** la copia della
 > flash (punto 3.1) prima di cominciare.
