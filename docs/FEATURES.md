@@ -68,6 +68,15 @@ Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in 
 (SIGNAL LOST, WEAK SIGNAL, LOW BATTERY, A1 / A2 NOT RECEIVING if one of the two VRX radios stops, MAX ALTITUDE, air unit SD problems).
 Below SIGNAL LOST you can read where the drone was, for example **340 m NORTH-EAST OF TAKEOFF**.
 
+**VRX LOST** means the video still arrives but the drone can no longer hear the VRX: it lowers the picture
+quality by itself and does not receive commands from the menu. LQ can stay at 100%, because it only measures
+what the VRX receives. It is best to fly back. When the link returns, **VRX RESTORED** is shown in green for 3
+seconds. It only works with the adaptive link on.
+
+**Greyed-out data** (volts, current, flight mode, altitude, speed, satellites, home): the flight controller has
+not answered for more than 2 seconds and those are the **last values received**, not the current ones. The
+horizon disappears. The flight time keeps running, because the VRX counts it.
+
 **Customisable from the menu:**
 - **style**: panels on the screen edge or **two bars**, top and bottom, leaving the centre
   of the picture clear;

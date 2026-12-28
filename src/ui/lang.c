@@ -218,6 +218,8 @@ static const struct { const char *it, *en; } EN[] = {
     {"SD ARIA SOLA LETTURA", "AIR SD READ-ONLY"},
     {"SD ARIA PIENA", "AIR SD FULL"},
     {"SEGNALE PERSO", "SIGNAL LOST"},
+    {"VRX PERSA", "VRX LOST"},
+    {"VRX RIPRISTINATA", "VRX RESTORED"},
     {"A1 NON RICEVE", "A1 NOT RECEIVING"},
     {"A2 NON RICEVE", "A2 NOT RECEIVING"},
     {"ARIA", "AIR"},

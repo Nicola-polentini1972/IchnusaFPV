@@ -38,6 +38,7 @@ static lv_color_t text_col, dim_col;
 #define COL_WARN   lv_color_hex(0xFFC107)
 #define COL_BAD    lv_color_hex(0xFF4D4D)
 #define COL_PANEL  lv_color_black()
+#define COL_STALE  lv_color_hex(0x8A8A8A)   /* dato fermo, non più aggiornato */
 
 #define RSSI_MIN (-90)
 #define RSSI_MAX (-30)
@@ -1010,7 +1011,7 @@ static void apply_positions(void)
 
 static void update_horizon(const ichnusa_data_t *d)
 {
-    if (!cfg->show_horizon) {
+    if (!cfg->show_horizon || !d->fc_ok) {   /* fermo ingannerebbe: meglio niente */
         lv_obj_add_flag(horizon, LV_OBJ_FLAG_HIDDEN);
         return;
     }
@@ -1076,17 +1077,59 @@ static const char *radio_problem(const ichnusa_data_t *d)
     return NULL;
 }
 
+/* Il drone non sente più il VRX, ma il VRX riceve ancora il drone: LQ resta
+ * 100%, però i comandi non arrivano e i dati del FC (chiesti dal VRX) si
+ * fermano. Dopo 1 s senza notizie l'unità aria scende da sola a MCS 0
+ * (fallback_ms in /etc/alink.conf). Con segnale buono il link adattivo non
+ * sceglie mai MCS 0: se lo si vede, è quel ripiego. */
+#define UPLINK_DBM      (-70)
+#define UPLINK_LOST_MS  3000   /* dopo un calo vero l'MCS ci mette fino a 3 s a risalire */
+#define UPLINK_BACK_MS  3000   /* quanto resta VRX RIPRISTINATA */
+typedef enum { UPLINK_OK, UPLINK_LOST, UPLINK_BACK } uplink_t;
+
+static uplink_t uplink_state(const ichnusa_data_t *d)
+{
+    static uplink_t state;
+    static uint32_t since;      /* inizio di MCS 0, o del ritorno */
+    static bool low;
+    uint32_t now = lv_tick_get();
+
+    if (!d->link_ok || !cfg->adaptive_link) {   /* qui vale SEGNALE PERSO; MCS fisso: non si può sapere */
+        low = false;
+        return state = UPLINK_OK;
+    }
+    int best = -127;
+    for (int i = 0; i < ICHNUSA_ANTENNAS; i++) if (d->rssi_dbm[i] > best) best = d->rssi_dbm[i];
+
+    if (state == UPLINK_LOST) {
+        if (d->mcs > 0) { state = UPLINK_BACK; since = now; low = false; }
+        return state;
+    }
+    if (d->mcs == 0 && best >= UPLINK_DBM) {
+        if (!low) { low = true; since = now; state = UPLINK_OK; }
+        else if (now - since >= UPLINK_LOST_MS) state = UPLINK_LOST;
+    } else {
+        if (low) { low = false; state = UPLINK_OK; }
+        if (state == UPLINK_BACK && now - since >= UPLINK_BACK_MS) state = UPLINK_OK;
+    }
+    return state;
+}
+
 static void update_warning(const ichnusa_data_t *d, bool bat_low, bool too_high)
 {
     update_lost_position(d);
     const char *msg = NULL;
+    bool good = false;                       /* buona notizia: verde e fissa */
+    uplink_t uplink = uplink_state(d);
     /* in ordine di urgenza: il segnale che cala è più urgente della batteria */
     if (!d->link_ok) msg = T("SEGNALE PERSO");
     else if (cfg->warn_lq > 0 && d->link_quality < cfg->warn_lq) msg = T("SEGNALE DEBOLE");
+    else if (uplink == UPLINK_LOST) msg = T("VRX PERSA");
     else if (bat_low) msg = T("BATTERIA BASSA");
     else if (radio_problem(d)) msg = radio_problem(d);
     else if (too_high) msg = T("ALTEZZA MASSIMA");
     else if (d->air_temp_ok && d->air_temp_c >= AIR_TEMP_HOT_C) msg = T("UNITA ARIA CALDA");
+    else if (uplink == UPLINK_BACK) { msg = T("VRX RIPRISTINATA"); good = true; }
     /* la SD solo a terra: in volo il centro resta agli allarmi di volo
      * (il riquadro REC dice comunque NO SD) */
     else if (!d->armed) msg = air_sd_problem(d);
@@ -1096,9 +1139,10 @@ static void update_warning(const ichnusa_data_t *d, bool bat_low, bool too_high)
         return;
     }
     lv_label_set_text(warn_lbl, msg);
+    lv_obj_set_style_text_color(warn_lbl, good ? COL_GOOD : COL_BAD, 0);
     /* lampeggio: una volta al secondo, acceso più a lungo che spento (0,7 s
      * acceso, 0,3 s spento): si legge bene ed è meno frenetico */
-    bool on = lv_tick_get() % 1000 < 700;
+    bool on = good || lv_tick_get() % 1000 < 700;
     if (on) lv_obj_remove_flag(warn_lbl, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(warn_lbl, LV_OBJ_FLAG_HIDDEN);
 }
@@ -1149,6 +1193,26 @@ static void apply_lang(void)
     lv_label_set_text(link_title, T(LV_SYMBOL_WIFI "  SEGNALE"));
     lv_label_set_text(battery_title, T(LV_SYMBOL_BATTERY_FULL "  BATTERIA"));
     lv_label_set_text(home_title, T(LV_SYMBOL_HOME "  CASA"));
+}
+
+/* Il FC non risponde (video perso, o drone che non sente il VRX): restano gli
+ * ultimi valori ricevuti, ma in grigio, perché non sembrino di adesso. Il tempo
+ * di volo no: lo conta il VRX e continua ad andare avanti.
+ * Va dopo apply_text_color(), che ricolora le scritte quando cambia il colore. */
+static void mark_stale(bool stale)
+{
+    /* questi hanno il colore scelto e nessun altro lo rimette a ogni frame */
+    lv_obj_set_style_text_color(cell_lbl, stale ? COL_STALE : COL_DIM, 0);
+    lv_obj_t *const plain[] = {amp_lbl, spd_lbl, home_lbl};
+    for (size_t i = 0; i < sizeof(plain) / sizeof(plain[0]); i++)
+        lv_obj_set_style_text_color(plain[i], stale ? COL_STALE : COL_TEXT, 0);
+    if (!stale) return;
+    /* questi ricevono il loro colore di stato a ogni frame, in osd_update() */
+    lv_obj_t *const status[] = {armed_lbl, mode_lbl, volt_lbl, alt_lbl, gps_lbl};
+    for (size_t i = 0; i < sizeof(status) / sizeof(status[0]); i++)
+        lv_obj_set_style_text_color(status[i], COL_STALE, 0);
+    lv_obj_set_style_line_color(home_arrow_shaft, COL_STALE, 0);
+    lv_obj_set_style_line_color(home_arrow_head, COL_STALE, 0);
 }
 
 void osd_update(const ichnusa_data_t *d)
@@ -1250,6 +1314,7 @@ void osd_update(const ichnusa_data_t *d)
     apply_style();
     apply_transparency();
     apply_text_color();
+    mark_stale(!d->fc_ok);
     apply_osd_scale();
     apply_positions();
     lv_obj_update_layout(osd_parent);

@@ -66,6 +66,15 @@ Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti
 (SEGNALE PERSO, SEGNALE DEBOLE, BATTERIA BASSA, A1 / A2 NON RICEVE se una delle due radio del VRX si ferma, ALTEZZA MASSIMA, problemi della SD aria).
 Sotto SEGNALE PERSO si legge dov'era il drone, per esempio **340 m A NORD-EST DEL DECOLLO**.
 
+**VRX PERSA** vuol dire che il video arriva ancora, ma il drone non sente più il VRX: abbassa da solo la
+qualità dell'immagine e non riceve i comandi dal menu. LQ può restare al 100%, perché misura solo quello che
+riceve il VRX. Conviene rientrare. Quando il collegamento torna compare **VRX RIPRISTINATA**, in verde, per 3
+secondi. Funziona solo con il link adattivo acceso.
+
+**Dati in grigio** (volt, corrente, modo di volo, altitudine, velocità, satelliti, casa): il flight controller
+non risponde da più di 2 secondi e quelli sono gli **ultimi valori ricevuti**, non quelli di adesso. L'orizzonte
+sparisce. Il tempo di volo continua, perché lo conta il VRX.
+
 **Personalizzabile dal menu:**
 - **stile**: riquadri sul bordo dello schermo oppure **due barre**, in alto e in basso, con il
   centro dell'immagine libero;
