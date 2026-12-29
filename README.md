@@ -152,7 +152,7 @@ Struttura del menu:
 ```
 IMPOSTAZIONI
 ├── UNITA ARIA
-│   ├── VIDEO          risoluzione, formato (16:9 / 4:3), fps, esposizione max (automatica), stabilizzazione,
+│   ├── VIDEO          risoluzione, formato (16:9 / 4:3), fps, esposizione max (automatica),
 │   │                  ruota 180° (camera montata capovolta)
 │   ├── COLLEGAMENTO   canale (e CERCA CANALE), potenza in mW, modalità pit, link adattivo, MCS (solo con link
 │   │                  adattivo spento), bitrate video (massimo se adattivo)
@@ -204,9 +204,6 @@ Quando si registra (dall'armo al disarmo, oppure sempre se AVVIO = SEMPRE), comp
 insieme al tempo di volo: in quel caso non si impila ma gli si affianca a sinistra (a destra
 se il tempo di volo è sul bordo sinistro) e mostra solo "REC" e il tempo registrato (`REC 01:24`). Sul VRX
 il tempo avanza solo se il video entra davvero nella registrazione; se si ferma, REC lampeggia tutto.
-Alla destra del tempo di volo (o di REC, se REC è a destra) un piccolo riquadro dice se la
-stabilizzazione della camera è accesa: **STAB** verde, o **STAB OFF**. Segue il tempo di volo;
-se lì non c'è posto prova a sinistra, e se non c'è nemmeno lì non si mostra.
 Nello stesso riquadro di REC compare **MIC** (verde, fisso) quando anche l'audio viene registrato.
 Il microfono dell'unità aria si attiva **solo mentre si registra il video**: in AUDIO il valore
 "CON REC" diventa giallo se la registrazione è spenta (il microfono non partirebbe mai).
@@ -231,7 +228,7 @@ impostazioni (canale, MCS, OSD, allarmi, registrazione...).
 centro dell'immagine libero. Nelle barre ogni riquadro diventa una riga (valore grande e, accanto,
 i dati piccoli in colonna); le posizioni dicono in quale barra e in quale punto (sinistra, centro,
 destra) va ogni gruppo, e quelle a metà altezza vanno nella barra in alto. REC sta prima del tempo
-di volo, STAB dopo; il gruppo al centro, se non ci sta, si sposta nello spazio libero. Per farci
+di volo; il gruppo al centro, se non ci sta, si sposta nello spazio libero. Per farci
 stare tutto alcuni testi sono più corti (niente titoli SEGNALE e BATTERIA, canale senza MHz,
 potenza solo in mW, MIC solo con l'icona). Trasparenza e colore testo valgono anche per le barre.
 
@@ -396,7 +393,7 @@ Provato: video `_zero` e OSD durano uguale, 2029 fotogrammi tutti e due.
 
       | Voce | Sull'unità aria |
       |---|---|
-      | RISOLUZIONE, FPS, ESPOSIZIONE MAX, STABILIZZAZIONE | `majestic.yaml` (stabilizzazione = `isp.dis`) + riavvio completo della camera (~5 s senza video; al volo il sensore restava a ~25 fps). Se la camera non riparte si torna ai valori di prima |
+      | RISOLUZIONE, FPS, ESPOSIZIONE MAX | `majestic.yaml` + riavvio completo della camera (~5 s senza video; al volo il sensore restava a ~25 fps). Se la camera non riparte si torna ai valori di prima. La stabilizzazione digitale (`isp.dis`) si tiene sempre spenta: stringe l'immagine |
       | RUOTA 180° | `image.flip` + `image.mirror` di majestic, al volo; vale per il video trasmesso e per la SD |
       | FORMATO | 4:3 = `video0.crop` di majestic, al volo: la camera taglia i lati (1440x1080 o 960x720 al centro, in alto e in basso si vede come prima). Vale solo per il video trasmesso, quindi anche per la registrazione sul VRX; la SD aria resta 16:9 intera |
       | BITRATE VIDEO | fisso (`video0.bitrate`, al volo) o, con il link adattivo, massimo nei profili di alink (colonna 8 di `/etc/txprofiles.conf`, originale in `.ichnusa-orig`) |

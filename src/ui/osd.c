@@ -53,7 +53,7 @@ static int applied_format = -1;        /* ultimo FORMATO applicato */
 /* pannelli */
 static lv_obj_t *link_panel, *stats_panel;
 static lv_obj_t *el_panel[OSD_EL_COUNT]; /* riquadro di ogni elemento spostabile */
-#define MAX_PANELS 9
+#define MAX_PANELS OSD_EL_COUNT
 static lv_obj_t *panels[MAX_PANELS];   /* tutti i riquadri, per la trasparenza */
 static int panel_count;
 static int applied_transparency = -1;  /* ultimo valore applicato */
@@ -147,7 +147,6 @@ static lv_obj_t *time_lbl, *armed_lbl;
 static lv_obj_t *rec_row, *rec_dot, *rec_lbl;   /* indicatore "REC" */
 static lv_obj_t *mode_lbl;                       /* modalità di volo */
 static lv_obj_t *mic_lbl;                        /* microfono acceso (nel riquadro REC) */
-static lv_obj_t *stab_panel, *stab_lbl;          /* stabilizzazione, a destra del tempo volo */
 static lv_obj_t *link_title, *battery_title, *home_title;   /* titoli fissi dei riquadri */
 static int applied_lang = -1;                    /* lingua dei titoli fissi */
 
@@ -378,14 +377,6 @@ static void create_flight_panel(lv_obj_t *parent)
     armed_lbl = label_create(p, SZ_SMALL, ROLE_STATUS);
 }
 
-/* Stabilizzazione della camera: "STAB" verde se accesa, "STAB OFF" se spenta.
- * Non è un riquadro spostabile: segue il tempo volo, vedi place_stab_beside() */
-static void create_stab_panel(lv_obj_t *parent)
-{
-    stab_panel = panel_create(parent, -1);
-    stab_lbl = label_create(stab_panel, SZ_BODY, ROLE_STATUS);
-}
-
 /* Modalità di volo: una parola sola, colorata in base al pericolo */
 static void create_mode_panel(lv_obj_t *parent)
 {
@@ -611,7 +602,6 @@ void osd_create(lv_obj_t *parent, const ichnusa_settings_t *settings)
     create_home_panel(parent);
     create_rec_panel(parent);
     create_mode_panel(parent);
-    create_stab_panel(parent);
     osd_parent = parent;
     for (int b = 0; b < 2; b++) {
         bar[b] = lv_obj_create(parent);
@@ -804,28 +794,6 @@ static bool obj_collides(lv_obj_t *obj)
     return false;
 }
 
-/* STAB a destra del tempo volo (o a destra di REC, se REC è lì). Se a destra
- * non c'è posto (tempo volo sul bordo destro) prova a sinistra; se non c'è
- * posto da nessuna parte non si mostra, per non coprire altro. */
-static void place_stab_beside(void)
-{
-    lv_obj_t *flight = el_panel[OSD_EL_FLIGHT], *rec = el_panel[OSD_EL_REC];
-    if (lv_obj_has_flag(flight, LV_OBJ_FLAG_HIDDEN)) { set_visible(stab_panel, false); return; }
-    set_visible(stab_panel, true);
-    bool rec_here = rec_beside() && !lv_obj_has_flag(rec, LV_OBJ_FLAG_HIDDEN);
-    lv_area_t f, r;
-    lv_obj_get_coords(flight, &f);
-    if (rec_here) lv_obj_get_coords(rec, &r);
-    bool rec_right = rec_here && r.x1 > f.x1;
-    lv_obj_t *right_of = rec_right ? rec : flight;
-    lv_obj_t *left_of = (rec_here && !rec_right) ? rec : flight;
-    lv_obj_align_to(stab_panel, right_of, LV_ALIGN_OUT_RIGHT_MID, OSD_GAP, 0);
-    if (!obj_collides(stab_panel)) return;
-    lv_obj_align_to(stab_panel, left_of, LV_ALIGN_OUT_LEFT_MID, -OSD_GAP, 0);
-    if (!obj_collides(stab_panel)) return;
-    set_visible(stab_panel, false);
-}
-
 /* allinea il contenuto di un riquadro (e delle sue colonne) verso un bordo */
 static void set_cross(lv_obj_t *panel, lv_flex_align_t cross)
 {
@@ -886,24 +854,19 @@ static void bar_place(int pos, int *b, int *k)
 #define BAR_MARGIN scaled(40)   /* distanza delle barre dal bordo dello schermo */
 static int32_t bar_width(void) { return scr_w - 2 * BAR_MARGIN; }
 
-static bool stab_wanted;     /* STAB da mostrare nelle barre (c'è il tempo volo) */
 static bool bar_overlap;     /* il centro di una barra copre i lati anche con gli spazi stretti */
-static bool stab_no_room;    /* STAB tolto perché il centro della barra non ci stava */
 
 /* Il gruppo al centro di una barra tocca quelli ai lati? Allora si mette a
  * metà dello spazio libero tra i due (le misure cambiano con le cifre: si
  * ricontrolla a ogni aggiornamento). Se non ci sta proprio, invece di finire
- * sopra LQ o sopra i dati a destra: prima si toglie STAB, poi si stringono gli
- * spazi tra le sue scritte. */
+ * sopra LQ o sopra i dati a destra si stringono gli spazi tra le sue scritte. */
 static void center_bar_slots(void)
 {
     if (!bars_mode()) return;
     bar_overlap = false;
     for (int b = 0; b < 2; b++) {
         lv_obj_t *l = bar_slot[b][0], *c = bar_slot[b][1], *rr = bar_slot[b][2];
-        bool stab_here = stab_wanted && lv_obj_get_parent(stab_panel) == c;
         lv_obj_set_style_pad_column(c, scaled(22), 0);
-        if (stab_here) set_visible(stab_panel, true);
         lv_obj_update_layout(bar[b]);
         int32_t lw = lv_obj_get_width(l), cw = lv_obj_get_width(c), rw = lv_obj_get_width(rr);
         int32_t gap = scaled(24);
@@ -911,17 +874,7 @@ static void center_bar_slots(void)
         int32_t free_x1 = BAR_PAD_X + (lw > 0 ? lw + gap : 0);
         int32_t free_x2 = w - BAR_PAD_X - (rw > 0 ? rw + gap : 0);
         int32_t room = free_x2 - free_x1;
-        if (stab_here) {
-            /* un margine per tornare a mostrarlo: niente STAB che appare e
-             * sparisce quando cambia una cifra */
-            stab_no_room = cw > room - (stab_no_room ? scaled(30) : 0);
-            if (stab_no_room) {
-                set_visible(stab_panel, false);
-                lv_obj_update_layout(bar[b]);
-                cw = lv_obj_get_width(c);
-            }
-        }
-        if (cw > room) {                              /* ancora troppo largo */
+        if (cw > room) {                              /* troppo largo */
             lv_obj_set_style_pad_column(c, scaled(8), 0);
             lv_obj_update_layout(bar[b]);
             cw = lv_obj_get_width(c);
@@ -934,8 +887,8 @@ static void center_bar_slots(void)
 }
 
 /* Mette i riquadri nelle barre, in fila nell'ordine di osd_element_t.
- * REC sta subito prima del tempo di volo, STAB subito dopo. */
-static void apply_bar_positions(const bool *hidden)
+ * REC sta subito prima del tempo di volo. */
+static void apply_bar_positions(void)
 {
     int idx[2][3] = {{0}};
     for (int e = 0; e < OSD_EL_COUNT; e++) {
@@ -949,12 +902,6 @@ static void apply_bar_positions(const bool *hidden)
         }
         lv_obj_set_parent(el_panel[e], sl);
         lv_obj_move_to_index(el_panel[e], idx[b][k]++);
-        if (e == OSD_EL_FLIGHT) {
-            lv_obj_set_parent(stab_panel, sl);
-            lv_obj_move_to_index(stab_panel, idx[b][k]++);
-            stab_wanted = !hidden[OSD_EL_FLIGHT];
-            set_visible(stab_panel, stab_wanted);
-        }
     }
 
     lv_obj_update_layout(osd_parent);
@@ -998,7 +945,7 @@ static void apply_positions(void)
     if (layout_valid && memcmp(&key, &applied_layout, sizeof(key)) == 0) return;
     applied_layout = key;
     layout_valid = true;
-    if (bars_mode()) { apply_bar_positions(key.hidden); return; }
+    if (bars_mode()) { apply_bar_positions(); return; }
 
     /* le altezze servono aggiornate (es. dopo un cambio di DIMENSIONE OSD) */
     lv_obj_update_layout(lv_obj_get_parent(el_panel[0]));
@@ -1057,7 +1004,6 @@ static void arrange(void)
     lv_obj_update_layout(osd_parent);
     if (!bars_mode()) {
         place_rec_beside();
-        place_stab_beside();
         lv_obj_update_layout(osd_parent);
     } else center_bar_slots();
 }
@@ -1371,8 +1317,6 @@ void osd_update(const ichnusa_data_t *d)
     lv_label_set_text(armed_lbl, T(d->armed ? "ARMATO" : "DISARMATO"));
     lv_obj_set_style_text_color(armed_lbl, d->armed ? COL_BAD : COL_GOOD, 0);
     update_rec(d);
-    lv_label_set_text(stab_lbl, cfg->stabilization ? "STAB" : "STAB OFF");
-    lv_obj_set_style_text_color(stab_lbl, cfg->stabilization ? COL_GOOD : COL_DIM, 0);
 
     /* --- modalità di volo --- */
     char mode[sizeof(d->flight_mode) + 1];

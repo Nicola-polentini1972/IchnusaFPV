@@ -55,7 +55,6 @@ typedef struct {
     bool mic_enabled;      /* audio del microfono aria nelle registrazioni */
     int  mic_volume;       /* volume microfono, 0 ... 100 %       */
     bool audio_hdmi;       /* audio ricevuto anche sull'uscita HDMI del VRX */
-    bool stabilization;    /* stabilizzazione digitale della camera (isp.dis di majestic, ritaglia ~20%) */
     bool format_4_3;       /* immagine trasmessa in 4:3: la camera taglia i lati (video0.crop di majestic); la SD aria resta 16:9 */
     bool rotate180;        /* camera montata capovolta: immagine ruotata (image.flip + image.mirror di majestic) */
 } ichnusa_settings_t;

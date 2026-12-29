@@ -50,7 +50,6 @@ static ichnusa_settings_t settings = {
     .mic_enabled = false,
     .mic_volume = 70,
     .audio_hdmi = true,
-    .stabilization = true,
     .format_4_3 = false,
     .rotate180 = false,
 };
