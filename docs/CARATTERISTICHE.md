@@ -27,6 +27,12 @@ Installazione: [INSTALLAZIONE.md](INSTALLAZIONE.md). VRX pronto con RKDevTool:
 - **Ricezione con due schede**: per ogni pacchetto il VRX usa quello ricevuto meglio. Più
   portata e meno interruzioni.
 - **Risoluzione e fps**: 720p fino a 120 fps, 1080p fino a 90 fps (30, 60, 90, 120).
+- **Formato 16:9 o 4:3**: per schermi e occhiali 4:3 la camera taglia i lati e trasmette un
+  quarto di punti in meno. In alto e in basso si vede come in 16:9, non di più. La
+  registrazione sulla SD dell'unità aria resta in 16:9 intero. L'OSD sta tutto dentro
+  l'immagine 4:3 e, se con la scala scelta non ci sta, si rimpicciolisce da solo. Il formato
+  va scelto prima di registrare: se cambia durante la registrazione il VRX apre un secondo
+  file (`_part2`), e il file dell'OSD resta uno solo.
   L'esposizione massima si adatta da sola agli fps.
 - **Stabilizzazione digitale** della camera, accesa o spenta dal menu: toglie le piccole
   vibrazioni, al prezzo di un leggero zoom (circa 20% di campo visivo in meno).

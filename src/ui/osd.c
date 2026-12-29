@@ -44,7 +44,11 @@ static lv_color_t text_col, dim_col;
 #define RSSI_MAX (-30)
 
 static const ichnusa_settings_t *cfg;
-static int32_t scr_w, scr_h;
+/* area dell'OSD: tutto lo schermo, o con FORMATO 4:3 solo la parte centrale
+ * dove PixelPilot mostra l'immagine (ai lati ci sono le bande nere) */
+static lv_obj_t *osd_area;
+static int32_t scr_w, scr_h;           /* misure dell'area */
+static int applied_format = -1;        /* ultimo FORMATO applicato */
 
 /* pannelli */
 static lv_obj_t *link_panel, *stats_panel;
@@ -103,10 +107,11 @@ static const struct { int32_t px; const lv_font_t *font; } FONTS[] = {
  * diventano 1,5 volte più grandi. Così 100 % ha le stesse proporzioni a 720p e a
  * 1080p (RISOLUZIONE HDMI nel menu VRX). */
 #define OSD_BASE_H 720
+static int fit_scale = 100;   /* SCALA OSD usata davvero: quella scelta, o meno se in 4:3 non ci sta (fit_osd) */
 static int32_t scaled(int32_t v)
 {
     int32_t h = scr_h > 0 ? scr_h : OSD_BASE_H;
-    return (v * cfg->osd_scale * h + 50 * OSD_BASE_H) / (100 * OSD_BASE_H);
+    return (v * fit_scale * h + 50 * OSD_BASE_H) / (100 * OSD_BASE_H);
 }
 
 /* il font più vicino alla misura giusta per questa grandezza di scritta */
@@ -573,15 +578,29 @@ static void apply_warning_box(void)
 
 static void apply_osd_scale(void);
 
+static void measure_area(void)
+{
+    lv_display_t *disp = lv_obj_get_display(osd_area);
+    int32_t w = lv_display_get_horizontal_resolution(disp);
+    scr_h = lv_display_get_vertical_resolution(disp);
+    scr_w = cfg->format_4_3 && scr_h * 4 / 3 < w ? scr_h * 4 / 3 : w;
+    applied_format = cfg->format_4_3;
+    lv_obj_set_size(osd_area, scr_w, scr_h);
+    lv_obj_align(osd_area, LV_ALIGN_CENTER, 0, 0);
+}
+
 void osd_create(lv_obj_t *parent, const ichnusa_settings_t *settings)
 {
     cfg = settings;
     text_col = lv_color_hex(ICHNUSA_TEXT_COLORS[cfg->text_color_idx].rgb);
     dim_col = lv_color_mix(text_col, lv_color_black(), 180); /* ~70% di luminosità */
     applied_text_color = cfg->text_color_idx;
-    lv_display_t *disp = lv_obj_get_display(parent);
-    scr_w = lv_display_get_horizontal_resolution(disp);
-    scr_h = lv_display_get_vertical_resolution(disp);
+    fit_scale = cfg->osd_scale;
+    osd_area = lv_obj_create(parent);
+    lv_obj_remove_style_all(osd_area);
+    lv_obj_remove_flag(osd_area, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    parent = osd_area;
+    measure_area();
 
     create_center(parent); /* per primo: resta sotto i pannelli */
     create_link_panel(parent);
@@ -654,8 +673,8 @@ static void apply_text_color(void)
  * già da soli la misura del loro testo. */
 static void apply_osd_scale(void)
 {
-    if (cfg->osd_scale == applied_scale) return;
-    applied_scale = cfg->osd_scale;
+    if (fit_scale == applied_scale) return;
+    applied_scale = fit_scale;
     for (int i = 0; i < label_count; i++) {
         lv_obj_set_style_text_font(labels[i], font_for(label_sizes[i]), 0);
         lv_obj_refresh_ext_draw_size(labels[i]);
@@ -707,6 +726,13 @@ static bool layout_valid;
 /* REC nella stessa posizione del TEMPO VOLO: non si impila, sta al suo fianco
  * (a sinistra; a destra se il tempo volo è sul bordo sinistro dello schermo). */
 
+static bool outside_area(const lv_area_t *r)
+{
+    lv_area_t a;
+    lv_obj_get_coords(osd_area, &a);
+    return r->x1 < a.x1 || r->y1 < a.y1 || r->x2 > a.x2 || r->y2 > a.y2;
+}
+
 /* tiene REC attaccato al tempo volo (chiamata a ogni aggiornamento: la
  * larghezza del tempo volo cambia un poco con le cifre) */
 /* il riquadro REC esce dallo schermo o copre un altro riquadro visibile? */
@@ -716,7 +742,7 @@ static bool rec_collides(void)
     lv_obj_update_layout(rec);
     lv_area_t r;
     lv_obj_get_coords(rec, &r);
-    if (r.x1 < 0 || r.y1 < 0 || r.x2 >= scr_w || r.y2 >= scr_h) return true;
+    if (outside_area(&r)) return true;
     for (int e = 0; e < OSD_EL_COUNT; e++) {
         if (e == OSD_EL_REC || lv_obj_has_flag(el_panel[e], LV_OBJ_FLAG_HIDDEN)) continue;
         lv_area_t o;
@@ -768,7 +794,7 @@ static bool obj_collides(lv_obj_t *obj)
     lv_obj_update_layout(obj);
     lv_area_t r;
     lv_obj_get_coords(obj, &r);
-    if (r.x1 < 0 || r.y1 < 0 || r.x2 >= scr_w || r.y2 >= scr_h) return true;
+    if (outside_area(&r)) return true;
     for (int e = 0; e < OSD_EL_COUNT; e++) {
         if (el_panel[e] == obj || lv_obj_has_flag(el_panel[e], LV_OBJ_FLAG_HIDDEN)) continue;
         lv_area_t o;
@@ -806,6 +832,18 @@ static void set_cross(lv_obj_t *panel, lv_flex_align_t cross)
     lv_obj_set_style_flex_cross_place(panel, cross, 0);
     for (int i = 0; i < col_count; i++)
         if (lv_obj_get_parent(cols[i]) == panel) lv_obj_set_style_flex_cross_place(cols[i], cross, 0);
+}
+
+/* FORMATO: l'OSD sta dentro l'immagine. Si applica solo quando cambia. */
+static void apply_format(void)
+{
+    if (cfg->format_4_3 == applied_format) return;
+    measure_area();
+    lv_obj_set_size(horizon, scr_w, scr_h);
+    lv_obj_set_size(crosshair[0], scr_w, scr_h);
+    lv_obj_set_size(crosshair[1], scr_w, scr_h);
+    applied_scale = -1;      /* mirino da rimettere al centro */
+    layout_valid = false;    /* riquadri e barre da ridisporre */
 }
 
 /* STILE OSD: riquadri in colonna (sparsi sullo schermo) o in riga (dentro
@@ -849,6 +887,7 @@ static void bar_place(int pos, int *b, int *k)
 static int32_t bar_width(void) { return scr_w - 2 * BAR_MARGIN; }
 
 static bool stab_wanted;     /* STAB da mostrare nelle barre (c'è il tempo volo) */
+static bool bar_overlap;     /* il centro di una barra copre i lati anche con gli spazi stretti */
 static bool stab_no_room;    /* STAB tolto perché il centro della barra non ci stava */
 
 /* Il gruppo al centro di una barra tocca quelli ai lati? Allora si mette a
@@ -859,6 +898,7 @@ static bool stab_no_room;    /* STAB tolto perché il centro della barra non ci 
 static void center_bar_slots(void)
 {
     if (!bars_mode()) return;
+    bar_overlap = false;
     for (int b = 0; b < 2; b++) {
         lv_obj_t *l = bar_slot[b][0], *c = bar_slot[b][1], *rr = bar_slot[b][2];
         bool stab_here = stab_wanted && lv_obj_get_parent(stab_panel) == c;
@@ -886,6 +926,7 @@ static void center_bar_slots(void)
             lv_obj_update_layout(bar[b]);
             cw = lv_obj_get_width(c);
         }
+        if (cw > room) bar_overlap = true;
         int32_t x = (w - cw) / 2;                     /* al centro della barra */
         if (x < free_x1 || x + cw > free_x2) x = (free_x1 + free_x2 - cw) / 2;
         lv_obj_align(c, LV_ALIGN_LEFT_MID, x, 0);
@@ -950,7 +991,7 @@ static void apply_positions(void)
         key.pos[e] = cfg->osd_pos[e];
         key.hidden[e] = lv_obj_has_flag(el_panel[e], LV_OBJ_FLAG_HIDDEN);
     }
-    key.size = cfg->osd_scale;
+    key.size = fit_scale;
     key.style = cfg->osd_style;
     key.rec_parts[0] = !lv_obj_has_flag(rec_row, LV_OBJ_FLAG_HIDDEN);
     key.rec_parts[1] = !lv_obj_has_flag(mic_lbl, LV_OBJ_FLAG_HIDDEN);
@@ -1006,6 +1047,49 @@ static void apply_positions(void)
                 y += h + OSD_GAP;
             }
         }
+    }
+}
+
+static void arrange(void)
+{
+    apply_osd_scale();
+    apply_positions();
+    lv_obj_update_layout(osd_parent);
+    if (!bars_mode()) {
+        place_rec_beside();
+        place_stab_beside();
+        lv_obj_update_layout(osd_parent);
+    } else center_bar_slots();
+}
+
+/* due riquadri si coprono, o uno esce dall'immagine? */
+static bool osd_overlaps(void)
+{
+    if (bars_mode()) return bar_overlap;
+    for (int e = 0; e < OSD_EL_COUNT; e++)
+        if (!lv_obj_has_flag(el_panel[e], LV_OBJ_FLAG_HIDDEN) && obj_collides(el_panel[e])) return true;
+    return false;
+}
+
+/* In 4:3 lo spazio in larghezza è un quarto in meno: se con la SCALA OSD scelta
+ * le scritte si coprono, si rimpicciolisce quel tanto che basta. Si torna a
+ * provare la scala scelta solo quando cambia una scelta del menu: così la
+ * misura non va su e giù con le cifre durante il volo. */
+static void fit_osd(void)
+{
+    static struct { int scale, style, pos[OSD_EL_COUNT]; bool narrow, show[OSD_EL_COUNT]; } key, last;
+    memset(&key, 0, sizeof(key));
+    key.scale = cfg->osd_scale;
+    key.style = cfg->osd_style;
+    key.narrow = cfg->format_4_3;
+    for (int e = 0; e < OSD_EL_COUNT; e++) { key.pos[e] = cfg->osd_pos[e]; key.show[e] = cfg->show_el[e]; }
+    if (memcmp(&key, &last, sizeof(key)) != 0) { last = key; fit_scale = cfg->osd_scale; }
+
+    arrange();
+    while (cfg->format_4_3 && fit_scale > ICHNUSA_OSD_SCALE_MIN && osd_overlaps()) {
+        fit_scale -= ICHNUSA_OSD_SCALE_STEP;
+        if (fit_scale < ICHNUSA_OSD_SCALE_MIN) fit_scale = ICHNUSA_OSD_SCALE_MIN;
+        arrange();
     }
 }
 
@@ -1319,17 +1403,12 @@ void osd_update(const ichnusa_data_t *d)
     /* verde da 8 satelliti (fix buono per il ritorno a casa), giallo 6-7, rosso sotto */
     lv_obj_set_style_text_color(gps_lbl, d->gps_sats >= 8 ? COL_GOOD : d->gps_sats >= 6 ? COL_WARN : COL_BAD, 0);
 
+    apply_format();
     apply_style();
     apply_transparency();
     apply_text_color();
     mark_stale(!d->fc_ok);
-    apply_osd_scale();
-    apply_positions();
-    lv_obj_update_layout(osd_parent);
-    if (!bars_mode()) {
-        place_rec_beside();
-        place_stab_beside();
-    } else center_bar_slots();
+    fit_osd();
     update_horizon(d);
     update_warning(d, bat_low, too_high);
 }

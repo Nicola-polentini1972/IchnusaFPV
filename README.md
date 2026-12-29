@@ -152,7 +152,7 @@ Struttura del menu:
 ```
 IMPOSTAZIONI
 ├── UNITA ARIA
-│   ├── VIDEO          risoluzione, fps, esposizione max (automatica), stabilizzazione,
+│   ├── VIDEO          risoluzione, formato (16:9 / 4:3), fps, esposizione max (automatica), stabilizzazione,
 │   │                  ruota 180° (camera montata capovolta)
 │   ├── COLLEGAMENTO   canale (e CERCA CANALE), potenza in mW, modalità pit, link adattivo, MCS (solo con link
 │   │                  adattivo spento), bitrate video (massimo se adattivo)
@@ -398,6 +398,7 @@ Provato: video `_zero` e OSD durano uguale, 2029 fotogrammi tutti e due.
       |---|---|
       | RISOLUZIONE, FPS, ESPOSIZIONE MAX, STABILIZZAZIONE | `majestic.yaml` (stabilizzazione = `isp.dis`) + riavvio completo della camera (~5 s senza video; al volo il sensore restava a ~25 fps). Se la camera non riparte si torna ai valori di prima |
       | RUOTA 180° | `image.flip` + `image.mirror` di majestic, al volo; vale per il video trasmesso e per la SD |
+      | FORMATO | 4:3 = `video0.crop` di majestic, al volo: la camera taglia i lati (1440x1080 o 960x720 al centro, in alto e in basso si vede come prima). Vale solo per il video trasmesso, quindi anche per la registrazione sul VRX; la SD aria resta 16:9 intera |
       | BITRATE VIDEO | fisso (`video0.bitrate`, al volo) o, con il link adattivo, massimo nei profili di alink (colonna 8 di `/etc/txprofiles.conf`, originale in `.ichnusa-orig`) |
       | POTENZA | `iw set txpower fixed` in mBm (= 1000·log10 mW) e `wfb.yaml` (`txpower` = mBm/50) |
       | MODALITA PIT | 50 mBm (0,5 dBm) da disarmato, non salvata. Se il VRX tace 10 s o la connessione cade torna la potenza di volo |

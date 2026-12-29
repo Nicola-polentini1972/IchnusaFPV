@@ -28,6 +28,12 @@ RKDevTool: [VRX-IMAGE.md](VRX-IMAGE.md).
 - **Dual-adapter reception**: for every packet the VRX uses the best copy received. More
   range and fewer dropouts.
 - **Resolution and fps**: 720p up to 120 fps, 1080p up to 90 fps (30, 60, 90, 120).
+- **16:9 or 4:3 aspect ratio**: for 4:3 screens and goggles the camera cuts the sides and
+  sends a quarter fewer pixels. Top and bottom show the same as in 16:9, not more. The
+  recording on the air unit SD stays full 16:9. The whole OSD stays inside the 4:3 picture
+  and, if it does not fit at the chosen scale, it shrinks by itself. Choose the aspect ratio
+  before recording: if it changes while recording the VRX opens a second file (`_part2`),
+  while the OSD file stays a single one.
   Maximum exposure follows the fps automatically.
 - **Digital stabilization** of the camera, on or off from the menu: removes small
   vibrations, at the cost of a slight zoom (about 20% less field of view).

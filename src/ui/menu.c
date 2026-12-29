@@ -141,6 +141,8 @@ static void dis_change(int dir) { (void)dir; cfg->stabilization = !cfg->stabiliz
 static void dis_text(char *b, int n) { snprintf(b, n, "%s", cfg->stabilization ? T("SI") : "NO"); }
 
 /* camera montata capovolta: l'unità aria ruota l'immagine prima di comprimerla */
+static void fmt_change(int dir) { (void)dir; cfg->format_4_3 = !cfg->format_4_3; }
+static void fmt_text(char *b, int n) { snprintf(b, n, "%s", cfg->format_4_3 ? "4:3" : "16:9"); }
 static void rot_change(int dir) { (void)dir; cfg->rotate180 = !cfg->rotate180; }
 static void rot_text(char *b, int n) { snprintf(b, n, "%s", cfg->rotate180 ? T("SI") : "NO"); }
 
@@ -1312,6 +1314,7 @@ static const menu_item_t copy_items[] = {
 
 static const menu_item_t video_items[] = {
     {"RISOLUZIONE",     res_change, res_text, NULL, -1},
+    {"FORMATO",         fmt_change, fmt_text, NULL, -1},
     {"FPS",             fps_change, fps_text, NULL, -1},
     {"ESPOSIZIONE MAX", NULL,       exp_text, NULL, -1},
     {"STABILIZZAZIONE", dis_change, dis_text, NULL, -1},

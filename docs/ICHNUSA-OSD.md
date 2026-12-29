@@ -132,6 +132,11 @@ Gli originali non vengono mai modificati.
    secondo. Un buon riferimento è l'orizzonte dell'OSD che gira insieme
    all'immagine in virata.
 
+**Se hai registrato in 4:3** (FORMATO nel menu) lascia il progetto in **16:9**
+(1920x1080) e non allargare il video del VRX: resta al centro con una banda nera
+per lato, e l'OSD ci cade sopra giusto. Il video della SD dell'unità aria è
+sempre 16:9 intero: l'OSD sta nella parte centrale.
+
 Il `.mov` è grande (circa 14 MB al secondo, quasi 1 GB al minuto) perché contiene la trasparenza. Dopo
 il montaggio lo puoi cancellare: si ricrea quando vuoi dal `.osd.csv`.
 
