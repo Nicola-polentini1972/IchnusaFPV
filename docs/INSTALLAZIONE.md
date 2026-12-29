@@ -583,6 +583,7 @@ Negli occhiali o sul monitor HDMI:
 | VRX bloccato durante la compilazione | troppi processi | togliere la corrente, ricompilare con `-j1` |
 | `ssh`: "host key changed" | l'IP ora è di un altro dispositivo (DHCP) | ritrovare l'IP giusto nel router; non cancellare la chiave a caso |
 | Segnale debole già a 200 m, A2 sempre a −100 | il VRX riceve con una scheda sola | `WFB_NICS="wlan0 wlan1"` (4.4) |
+| Segnale debole prima del previsto | disturbi vicino al VRX, o VRX girato male | cavo HDMI e cavo di corrente lontani dalle antenne: sul RunCam WiFiLink-RX il cavo HDMI vicino ha più che raddoppiato i falsi allarmi delle radio (`Total False Alarm` in `/proc/net/rtl88x2eu/wlan0/trx_info_debug`, a drone spento). Faccia larga del VRX verso il drone |
 | Video perso per circa 10 s in volo | canale cambiato dal menu | unità aria e VRX riavviano la radio: cambiare canale solo a terra |
 | Companion fermo al 40% (unità aria) | l'unità ha già un OpenIPC recente (flash "split"): Companion non può aggiornarla | aggiornare da SSH, caso 2 all'inizio del punto 3 |
 | Sul telefono nessun video | tethering non attivo o servizio fermo | `tail /var/log/ichnusa-telefono.log`: deve dire "telefono collegato" (4.9) |

@@ -1,0 +1,96 @@
+#!/usr/bin/python3
+"""Ichnusa FPV - registro del segnale sul VRX, per capire la portata dopo un volo.
+
+L'OSD salva solo l'antenna migliore di ogni radio. Qui si scrivono tutte e
+quattro le antenne con la qualità del segnale (SNR), 5 volte al secondo:
+ - RSSI basso e SNR basso: ostacolo, antenna o distanza;
+ - RSSI buono e SNR basso: disturbo sul canale.
+
+Ascolta soltanto le statistiche JSON di wfb-ng (127.0.0.1:8103): non tocca né le
+radio né il video. Un file per ogni volta che il drone si fa sentire, in
+/home/radxa/segnale, con l'ora del VRX: la stessa dei nomi dei video. Restano
+gli ultimi 40. Si scrive su disco ogni 5 s, perché di solito si stacca la
+batteria. Lo avvia ichnusa-registro-segnale.service.
+"""
+import glob
+import json
+import os
+import socket
+import time
+
+PORT = int(os.environ.get("ICHNUSA_SEGNALE_PORTA", "8103"))
+DIR = os.environ.get("ICHNUSA_SEGNALE_DIR", "/home/radxa/segnale")
+KEEP = 40            # file da tenere
+SILENCE_S = 60       # senza drone per tanto: il file si chiude
+SYNC_S = 5
+ANTS = (0, 1, 256, 257)      # wfb-ng: (radio << 8) | antenna
+
+HEAD = "ora,mcs,fec,frammenti,frammenti_persi,riparati,persi,mbps," + ",".join(
+    "r%da%d_%s" % ((a >> 8) + 1, (a & 255) + 1, c)
+    for a in ANTS for c in ("rssi", "rssi_min", "snr", "snr_min", "pacchetti"))
+
+out = None
+last_heard = last_sync = 0.0
+
+
+def close():
+    global out
+    if out:
+        out.close()
+        out = None
+
+
+def start():
+    global out
+    os.makedirs(DIR, exist_ok=True)
+    for old in sorted(glob.glob(os.path.join(DIR, "segnale_*.csv")))[:-(KEEP - 1)]:
+        os.remove(old)
+    name = os.path.join(DIR, time.strftime("segnale_%Y-%m-%d_%H-%M-%S.csv"))
+    out = open(name, "a")
+    out.write(HEAD + "\n")
+
+
+def row(j):
+    p = j.get("packets") or {}
+    n = lambda k: (p.get(k) or [0])[0]
+    s = j.get("session") or {}
+    ants = {a.get("ant"): a for a in j.get("rx_ant_stats") or []}
+    mcs = next(iter(ants.values())).get("mcs", "") if ants else ""
+    v = ["%.2f" % time.time(), mcs, "%s/%s" % (s.get("fec_k", ""), s.get("fec_n", "")),
+         n("frags"), n("frags_lost"), n("fec_rec"), n("lost"), "%.2f" % (n("out_bytes") * 8 / 0.2 / 1e6)]
+    for a in ANTS:
+        d = ants.get(a) or {}
+        v += [d.get(k, "") for k in ("rssi_avg", "rssi_min", "snr_avg", "snr_min", "pkt_recv")]
+    return ",".join(map(str, v)), bool(ants)
+
+
+def listen():
+    global last_heard, last_sync
+    with socket.create_connection(("127.0.0.1", PORT), 5) as s:
+        s.settimeout(10)
+        for line in s.makefile():
+            j = json.loads(line)
+            if j.get("type") != "rx" or j.get("id") != "video rx":
+                continue
+            text, heard = row(j)
+            now = time.monotonic()      # l'ora può saltare quando arriva la rete
+            if heard:
+                last_heard = now
+                if not out:
+                    start()
+            elif out and now - last_heard > SILENCE_S:
+                close()
+            if out:
+                out.write(text + "\n")
+                if now - last_sync >= SYNC_S:
+                    out.flush()
+                    os.fdatasync(out.fileno())
+                    last_sync = now
+
+
+while True:
+    try:
+        listen()
+    except (OSError, ValueError) as e:      # wfb-ng riparte, disco pieno, riga tronca
+        print("ichnusa-registro-segnale:", e, flush=True)
+    time.sleep(2)

@@ -265,6 +265,15 @@ With the **propellers removed**, power the drone and the VRX and check in the go
 - [ ] when arming the drone: the power goes back to the flight value and, if you set it,
       recording starts (**REC**).
 
+**How to place the VRX before flying** (better reception without raising the power):
+
+- **HDMI cable away from the antennas:** let it hang straight down and hold it with a zip tie.
+  Close to the antennas it disturbs reception. Keep the power cable away too;
+- **wide face of the VRX towards the flying area**, not the narrow side: the short cap antennas
+  hear little in the direction of their tip;
+- VRX up high, for example on a tripod, with a clear view;
+- screen **connected and on**: without a screen the VRX does not record and the menu does not work.
+
 Done: have a good flight! 🎉
 
 ---
@@ -279,6 +288,7 @@ Done: have a good flight! 🎉
 | The installer does not find the air unit or the VRX | check they are on and connected to the router; type the address from the router page |
 | The black window asks for the password again or closes | wrong password: the installer asks whether to try again. Type slowly, remembering that nothing appears |
 | No video after step 4 | check the antennas; open the installer and press **Pair only**; restart the VRX and the air unit |
+| The signal drops early in flight | place the VRX as in step 6: HDMI cable away from the antennas and wide face towards the drone; check that the antennas are screwed on tightly (with everything off) |
 | The video disappears after a while on the bench | the air unit gets too hot without airflow: the OSD says **AIR UNIT HOT**. Switch it off for a few minutes and keep it ventilated |
 | Video but no battery/GPS | check the TX/RX wires (crossed) and MSP or MAVLink at 115200 (step 5) |
 | `Permission denied` in Git Bash | wrong password: try again slowly, remembering that nothing appears while you type |

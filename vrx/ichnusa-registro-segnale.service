@@ -1,0 +1,14 @@
+# Ichnusa FPV - registro del segnale delle quattro antenne (vedi ichnusa-registro-segnale).
+[Unit]
+Description=Registro del segnale radio (Ichnusa)
+After=network.target
+
+[Service]
+User=radxa
+Nice=10
+ExecStart=/usr/local/bin/ichnusa-registro-segnale
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

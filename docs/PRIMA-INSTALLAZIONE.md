@@ -261,6 +261,15 @@ Con le **eliche tolte**, accendi drone e VRX e controlla negli occhiali:
 - [ ] armando il drone: la potenza torna quella di volo e, se l'hai impostato, parte la
       registrazione (**REC**).
 
+**Come sistemare il VRX prima di volare** (per ricevere meglio, senza alzare la potenza):
+
+- **cavo HDMI lontano dalle antenne:** fallo scendere verso il basso e fermalo con una
+  fascetta. Vicino alle antenne disturba la ricezione. Tieni lontano anche il cavo di corrente;
+- **faccia larga del VRX verso la zona di volo**, non il fianco: le antenne corte a cappuccio
+  sentono poco dalla parte della punta;
+- VRX in alto, per esempio su un cavalletto, con la vista libera;
+- schermo **collegato e acceso**: senza schermo il VRX non registra e il menu non funziona.
+
 Fatto: buon volo! 🎉
 
 ---
@@ -275,6 +284,7 @@ Fatto: buon volo! 🎉
 | L'installer non trova unità aria o VRX | controlla che siano accesi e collegati al router; scrivi l'indirizzo preso dalla pagina del router |
 | La finestra nera richiede la password o si chiude | password sbagliata: l'installer chiede se riprovare. Scrivi piano, ricordando che non compare nulla |
 | Nessun video dopo il passo 4 | controlla le antenne; apri l'installer e premi **Solo abbina**; riavvia VRX e unità aria |
+| In volo il segnale cala presto | sistema il VRX come al passo 6: cavo HDMI lontano dalle antenne e faccia larga verso il drone; controlla che le antenne siano ben avvitate (ad apparecchi spenti) |
 | Il video sparisce dopo un po' sul banco | l'unità aria scalda troppo senza aria: l'OSD dice **UNITA ARIA CALDA**. Spegnila qualche minuto e tienila ventilata |
 | Video ma niente batteria/GPS | controlla i cavi TX/RX (incrociati) e MSP o MAVLink a 115200 (passo 5) |
 | `Permission denied` in Git Bash | password sbagliata: riprova piano, ricordando che mentre scrivi non compare nulla |
