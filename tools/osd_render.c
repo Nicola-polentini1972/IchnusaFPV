@@ -18,6 +18,8 @@
  *   --out FILE     file di uscita (predefinito: stesso nome, .osd.mov)
  *   --start S      salta i primi S secondi (per sincronizzare con il video
  *                  della SD dell'unità aria, se parte un po' dopo)
+ *   --lang it|en   lingua delle scritte dell'OSD (predefinito it)
+ *   --msg it|en    lingua dei messaggi (predefinito: come --lang)
  *
  * Il video OSD comincia nell'istante in cui è iniziata la registrazione: si
  * mette sulla traccia sopra al video, allineato all'inizio.
@@ -28,6 +30,7 @@
 
 #include "lvgl.h"
 #include "ui/ui.h"
+#include "ui/lang.h"
 #include "ui/osd_log.h"
 #include "ui/settings_store.h"
 
@@ -40,10 +43,18 @@ static void flush_cb(lv_display_t *d, const lv_area_t *a, uint8_t *px)
     lv_display_flush_ready(d);
 }
 
+/* messaggi del programma: le scritte dell'OSD le traduce lang.c */
+static int msg_lang = -1;                     /* --msg; -1 = come --lang */
+static const char *M(const char *it, const char *en)
+{
+    return (msg_lang < 0 ? ichnusa_lang : msg_lang) == LANG_EN ? en : it;
+}
+
 static void usage(void)
 {
     fprintf(stderr,
-            "uso: ichnusa-osd-render FILE.osd.csv [--fps 60] [--size 1920x1080] [--out FILE.mov] [--start S]\n");
+            "%s: ichnusa-osd-render FILE.osd.csv [--fps 60] [--size 1920x1080] [--out FILE.mov] [--start S] [--lang it|en] [--msg it|en]\n",
+            M("uso", "usage"));
     exit(2);
 }
 
@@ -59,6 +70,12 @@ int main(int argc, char **argv)
         }
         else if (!strcmp(argv[i], "--out") && i + 1 < argc) out_arg = argv[++i];
         else if (!strcmp(argv[i], "--start") && i + 1 < argc) start_s = atof(argv[++i]);
+        else if ((!strcmp(argv[i], "--lang") || !strcmp(argv[i], "--msg")) && i + 1 < argc) {
+            bool msg = argv[i][2] == 'm';
+            int l = ichnusa_lang_from_key(argv[++i]);
+            if (l < 0) usage();
+            if (msg) msg_lang = l; else ichnusa_lang = l;
+        }
         else if (argv[i][0] == '-') usage();
         else csv = argv[i];
     }
@@ -79,9 +96,9 @@ int main(int argc, char **argv)
 
     osd_log_reader_t r;
     FILE *test = fopen(csv, "r");
-    if (!test) { fprintf(stderr, "file non trovato: %s\n", csv); return 1; }
+    if (!test) { fprintf(stderr, "%s: %s\n", M("file non trovato", "file not found"), csv); return 1; }
     fclose(test);
-    if (!osd_log_open(&r, csv)) { fprintf(stderr, "non e' un file OSD Ichnusa: %s\n", csv); return 1; }
+    if (!osd_log_open(&r, csv)) { fprintf(stderr, "%s: %s\n", M("non e' un file OSD Ichnusa", "not an Ichnusa OSD file"), csv); return 1; }
     const int w = r.screen_w, h = r.screen_h;
 
     /* LVGL senza finestra: si disegna solo nelle istantanee */
@@ -96,7 +113,8 @@ int main(int argc, char **argv)
     /* impostazioni: quelle predefinite, poi quelle salvate con la registrazione */
     ichnusa_settings_t s = *ui_settings();
     if (!settings_load(&s, conf))
-        fprintf(stderr, "attenzione: %s non trovato, uso le impostazioni predefinite\n", conf);
+        fprintf(stderr, M("attenzione: %s non trovato, uso le impostazioni predefinite\n",
+                          "warning: %s not found, using the default settings\n"), conf);
     ui_init_playback(&s);
 
     /* ffmpeg riceve i fotogrammi grezzi (BGRA) e scrive ProRes 4444 con alfa.
@@ -112,7 +130,7 @@ int main(int argc, char **argv)
 #else
     FILE *ff = popen(cmd, "w");
 #endif
-    if (!ff) { fprintf(stderr, "ffmpeg non trovato: serve nel PATH\n"); return 1; }
+    if (!ff) { fprintf(stderr, "%s\n", M("ffmpeg non trovato: serve nel PATH", "ffmpeg not found: it must be in the PATH")); return 1; }
 
     ichnusa_data_t d;
     memset(&d, 0, sizeof(d));
@@ -145,14 +163,14 @@ int main(int argc, char **argv)
         if (dirty) {
             ui_update(&d);
             lv_draw_buf_t *img = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_ARGB8888);
-            if (!img) { fprintf(stderr, "memoria finita\n"); break; }
+            if (!img) { fprintf(stderr, "%s\n", M("memoria finita", "out of memory")); break; }
             for (int y = 0; y < h; y++)
                 memcpy(frame + (size_t)y * w * 4, img->data + (size_t)y * img->header.stride, (size_t)w * 4);
             lv_draw_buf_destroy(img);
             dirty = false;
         }
         if (fwrite(frame, 4, (size_t)w * h, ff) != (size_t)w * h) {
-            fprintf(stderr, "ffmpeg si e' fermato\n");
+            fprintf(stderr, "%s\n", M("ffmpeg si e' fermato", "ffmpeg stopped"));
             break;
         }
         frames++;
@@ -173,11 +191,12 @@ int main(int argc, char **argv)
     else {
         remove(out);                               /* su Windows rename non sostituisce */
         if (rename(tmp, out)) {
-            fprintf(stderr, "\nnon riesco a scrivere %s: e' aperto in un altro programma?\n", out);
+            fprintf(stderr, M("\nnon riesco a scrivere %s: e' aperto in un altro programma?\n",
+                              "\ncannot write %s: is it open in another program?\n"), out);
             return 1;
         }
     }
-    fprintf(stderr, "\r%ld fotogrammi (%.1f s) -> %s%s\n", frames, (double)frames / fps, out,
-            rc ? "  (ffmpeg ha dato un errore)" : "");
+    fprintf(stderr, "\r%ld %s (%.1f s) -> %s%s\n", frames, M("fotogrammi", "frames"), (double)frames / fps, out,
+            rc ? M("  (ffmpeg ha dato un errore)", "  (ffmpeg reported an error)") : "");
     return rc ? 1 : 0;
 }

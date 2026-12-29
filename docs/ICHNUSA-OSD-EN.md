@@ -42,7 +42,8 @@ don't need to uninstall first.
 **Uninstalling:** **Settings → Apps → Installed apps → Ichnusa OSD → Uninstall**.
 Your videos and `.osd.mov` files are not touched.
 
-The program window is in Italian. This guide explains every control.
+**Language:** the window is in Italian if Windows is in Italian, otherwise in English.
+Change it with the **Italiano / English** box at the top right; the choice is remembered.
 
 ---
 
@@ -55,8 +56,8 @@ Turn off the VRX, take out the **microSD** and put it in the PC. From the
 a folder, for example `D:\Flights\2026-12-14`.
 
 You can also choose the `Video` folder of the microSD directly: the program copies the
-files to the **Videos → Ichnusa OSD** folder of the PC by itself and creates the OSD
-there. It would not fit on the card, which often does not accept files over 4 GB, about
+files to the **Videos → Ichnusa OSD** folder of the PC (or to the one you choose in
+**Save to**) by itself and creates the OSD there. It would not fit on the card, which often does not accept files over 4 GB, about
 4 minutes of OSD.
 
 Without a microSD in the VRX, the files are in its internal memory, in
@@ -66,44 +67,52 @@ Without a microSD in the VRX, the files are in its internal memory, in
 
 Open **Ichnusa OSD** and choose the folder in one of these ways:
 - **drag** the folder into the window;
-- use the **Sfoglia…** (Browse) button;
-- type the path in **Cartella** (Folder) and press **Enter**.
+- use the **Browse…** button;
+- type the path in **Folder** and press **Enter**.
 
 The list of recordings found appears:
 
 | Column | Meaning |
 |---|---|
-| **Registrazione** (Recording) | recording name (date and time) |
-| **Durata** (Duration) | how long the OSD lasts |
-| **Video VRX** | **si** (yes) if the VRX `.mp4` video is next to it |
-| **OSD .mov** | `fatto: …` (done) if the OSD has already been created |
+| **Recording** | recording name (date and time) |
+| **Duration** | how long the OSD lasts |
+| **VRX video** | **yes** if the VRX `.mp4` video is next to it |
+| **OSD .mov** | `done: …` if the OSD has already been created |
 
-Recordings without an OSD are already ticked. **Seleziona tutto** (Select all)
-ticks them all.
+Recordings without an OSD are already ticked. **Select all** ticks
+them all.
 
-### Step 3 – Choose the options
+### Step 3 – Choose where to save and the options
 
-- **Allinea al video del VRX (tempo a zero)** (Align to the VRX video, time to zero):
+- **Save to**: the folder where the OSD goes. Usually there is no need to change it: it is
+  the same folder as the files, or **Videos → Ichnusa OSD** if the files are on a card. To
+  change it use **Browse…** next to it; the choice is remembered. To go back to automatic,
+  empty the box and press **Enter**. If the files are on the PC, only the OSD goes there
+  (and the `_zero` copy of the video, with "Align"); if they are on a card, the videos go
+  there too.
+- **OSD language**: **Italiano** or **English**, for example ARMATO or ARMED. It can differ
+  from the language of the window.
+- **Align to the VRX video (time to zero)**:
   leave it **on**. If the VRX video is there, it first makes a copy `…_zero.mp4`
   that starts at 0 seconds, then creates an OSD that is in time with that copy
   (see section 4).
-- **Fotogrammi al secondo** (Frames per second): the same as the video you put the
+- **Frames per second**: the same as the video you put the
   OSD on. **60** for VRX and air-unit SD videos recorded at 60 fps.
 
-### Step 4 – Crea OSD (Create OSD)
+### Step 4 – Create OSD
 
-Press **Crea OSD**. The green bar shows the progress, and the box below shows what
+Press **Create OSD**. The green bar shows the progress, and the box below shows what
 it is doing. It takes about as long as the flight at most: **don't minimise the window**,
 because Windows slows down hidden programs. When it finishes you see
-**Finito.** (Done), and the list shows **fatto: ….osd.mov**.
+**Done.**, and the list shows **done: ….osd.mov**.
 
-**Apri cartella** (Open folder) opens the folder in File Explorer.
+**Open folder** opens the folder with the OSDs in File Explorer.
 
-**Guida** (Guide) opens this guide.
+**Guide** opens this guide.
 
 ### Which files are created
 
-With "Allinea" on, for a recording that has the VRX video:
+With "Align" on, for a recording that has the VRX video:
 
 | File | What it is |
 |---|---|
@@ -111,7 +120,7 @@ With "Allinea" on, for a recording that has the VRX video:
 | `ichnusa_…_zero.osd.mov` | the transparent OSD, in time with the `_zero.mp4` |
 | `ichnusa_…_zero.osd.csv` / `.osd.conf` | the shifted data used to create it |
 
-Without the VRX video, or with "Allinea" off, only `ichnusa_….osd.mov` is created,
+Without the VRX video, or with "Align" off, only `ichnusa_….osd.mov` is created,
 in time with the start of the recording.
 
 The originals are never changed.
@@ -130,7 +139,7 @@ The originals are never changed.
    second. A good reference is the OSD horizon turning together with the picture
    in a bank.
 
-The `.mov` is large (about 16 MB per second, 1 GB per minute) because it carries transparency.
+The `.mov` is large (about 14 MB per second, almost 1 GB per minute) because it carries transparency.
 After editing you can delete it; you can recreate it any time from the `.osd.csv`.
 
 ---
@@ -140,14 +149,15 @@ After editing you can delete it; you can recreate it any time from the `.osd.csv
 | What happens | What to do |
 |---|---|
 | "Windows protected your PC" | **More info → Run anyway** |
-| "ffmpeg non trovato" (ffmpeg not found) | in PowerShell run `winget install Gyan.FFmpeg`, then reopen Ichnusa OSD |
-| `ERRORE (codice -1073741515)` | old version of the program with a missing library: run the new installer |
-| DaVinci Resolve: "Media Offline" | the file was added before it was finished: wait for **Finito.** (Done), remove the clip from the project and add the `.osd.mov` again. The `.osd.csv` does not open in the editor: it is only used to create it |
+| "ffmpeg not found" | in PowerShell run `winget install Gyan.FFmpeg`, then reopen Ichnusa OSD |
+| `ERRORE (codice -1073741515)` (error) | old version of the program with a missing library: run the new installer |
+| "Not enough space" or "FAT32 disk" | in **Save to**, choose a folder on another disk of the PC |
+| DaVinci Resolve: "Media Offline" | the file was added before it was finished: wait for **Done.**, remove the clip from the project and add the `.osd.mov` again. The `.osd.csv` does not open in the editor: it is only used to create it |
 | The list is empty | there are no `ichnusa_*.osd.csv` files in the folder: check that you copied the `.osd.csv` files and that **OSD FILES** was **YES** on the VRX |
-| "Video VRX: no" | the `.mp4` is missing or has a different name; the OSD is still created, without "Allinea" |
-| "attenzione: … .osd.conf non trovato" (.osd.conf not found) | the `.osd.conf` is missing: the OSD uses default colours and positions |
+| "VRX video: no" | the `.mp4` is missing or has a different name; the OSD is still created, without "Align" |
+| "warning: … .osd.conf not found" | the `.osd.conf` is missing: the OSD uses default colours and positions |
 | The OSD is out of time with the video | over the VRX video, use the `_zero.mp4` with the `_zero.osd.mov`; don't mix them with the originals |
-| In the editor the VRX video has empty minutes at the start | use the `_zero.mp4` created with "Allinea" |
+| In the editor the VRX video has empty minutes at the start | use the `_zero.mp4` created with "Align" |
 
 ---
 

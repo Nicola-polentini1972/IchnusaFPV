@@ -277,7 +277,7 @@ Opzioni: `--fps 60`, `--size 1920x1080`, `--out FILE.mov`, `--start S` (salta i
 primi S secondi). Nel montaggio (DaVinci Resolve, Premiere, Final Cut) il `.mov`
 va sulla traccia sopra il video, allineato all'inizio; con il video della SD
 aria può servire spostarlo di qualche frazione di secondo. Il `.mov` è grande
-(circa 13 MB al secondo): si può cancellare dopo il montaggio.
+(circa 14 MB al secondo): si può cancellare dopo il montaggio.
 
 ### Ichnusa OSD: finestra per creare l'OSD
 
@@ -288,7 +288,9 @@ Guida completa per l'uso e l'installazione: [docs/ICHNUSA-OSD.md](docs/ICHNUSA-O
 Senza comandi: doppio clic su **`tools\ichnusa-osd.cmd`** (o trascinarci sopra la
 cartella dei file). Nella finestra si sceglie o si trascina la cartella con i
 file copiati dalla microSD del VRX, si spuntano le registrazioni e si preme
-**Crea OSD**: per ognuna crea il `.osd.mov`. Con "Allinea al video del VRX" prima
+**Crea OSD**: per ognuna crea il `.osd.mov` nella cartella scritta in **Salva in**
+(automatica, oppure scelta). Finestra e scritte dell'OSD sono in italiano o in inglese
+(per il comando: `--lang en`). Con "Allinea al video del VRX" prima
 rimette il video a tempo zero (vedi sotto) e crea l'OSD del file `_zero`, che va
 a tempo con quel video. Servono ffmpeg e `build\ichnusa-osd-render.exe`.
 

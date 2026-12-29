@@ -35,6 +35,9 @@ montaggio se mostrarlo, spostarlo o toglierlo.
    rispondi tu.
 5. Alla fine trovi l'icona **Ichnusa OSD** nel **menu Start** e sul **desktop**.
 
+**Lingua:** la finestra è in italiano se Windows è in italiano, altrimenti in inglese.
+Si cambia dalla casella **Italiano / English** in alto a destra, e la scelta si ricorda.
+
 **Aggiornare:** lancia l'installatore della versione nuova. Sostituisce i file e
 non serve disinstallare prima.
 
@@ -52,8 +55,9 @@ per esempio `D:\Voli\2026-12-14`, i file `ichnusa_….mp4`, `.osd.csv` e
 `.osd.conf` della cartella **`Video`**.
 
 Puoi anche scegliere direttamente la cartella `Video` della microSD: il programma copia
-da solo i file nella cartella **Video → Ichnusa OSD** del PC e crea lì l'OSD. Sulla
-scheda non ci starebbe: spesso non accetta file oltre 4 GB, cioè circa 4 minuti di OSD.
+da solo i file nella cartella **Video → Ichnusa OSD** del PC (o in quella che scegli in
+**Salva in**) e crea lì l'OSD. Sulla scheda non ci starebbe: spesso non accetta file oltre
+4 GB, cioè circa 4 minuti di OSD.
 
 Senza microSD nel VRX i file sono nella memoria interna, in `/home/radxa/Video`:
 si copiano via rete.
@@ -76,8 +80,15 @@ Compare l'elenco delle registrazioni trovate:
 
 Le registrazioni senza OSD sono già spuntate. Con **Seleziona tutto** le spunti tutte.
 
-### Passo 3 – Scegli le opzioni
+### Passo 3 – Scegli dove salvare e le opzioni
 
+- **Salva in**: la cartella dove va l'OSD. Di solito non serve toccarla: è la stessa dei
+  file, oppure **Video → Ichnusa OSD** se i file sono su una scheda. Per cambiarla usa
+  **Sfoglia…** accanto; la scelta si ricorda. Per tornare all'automatica svuota la casella
+  e premi **Invio**. Se i file sono sul PC, lì va solo l'OSD (e la copia `_zero` del video,
+  con "Allinea"); se sono su una scheda ci vanno anche i video.
+- **Scritte dell'OSD**: **Italiano** o **English**, per esempio ARMATO oppure ARMED. Può
+  essere diversa dalla lingua della finestra.
 - **Allinea al video del VRX (tempo a zero)**: lascialo **acceso**. Se c'è il video
   del VRX, prima ne crea una copia `…_zero.mp4` che parte da 0 secondi, poi crea
   un OSD che va a tempo con quella copia (vedi il punto 4).
@@ -91,7 +102,7 @@ facendo. Ci vuole al massimo più o meno quanto dura il volo: **non ridurre la f
 icona**, perché Windows rallenta i programmi nascosti. Alla fine compare **Finito.**
 e nell'elenco **fatto: ….osd.mov**.
 
-Con **Apri cartella** apri la cartella in Esplora file.
+Con **Apri cartella** apri in Esplora file la cartella dove sono gli OSD.
 
 ### Quali file si creano
 
@@ -121,7 +132,7 @@ Gli originali non vengono mai modificati.
    secondo. Un buon riferimento è l'orizzonte dell'OSD che gira insieme
    all'immagine in virata.
 
-Il `.mov` è grande (circa 16 MB al secondo, 1 GB al minuto) perché contiene la trasparenza. Dopo
+Il `.mov` è grande (circa 14 MB al secondo, quasi 1 GB al minuto) perché contiene la trasparenza. Dopo
 il montaggio lo puoi cancellare: si ricrea quando vuoi dal `.osd.csv`.
 
 ---
@@ -133,6 +144,7 @@ il montaggio lo puoi cancellare: si ricrea quando vuoi dal `.osd.csv`.
 | "Windows ha protetto il PC" | **Ulteriori informazioni → Esegui comunque** |
 | "ffmpeg non trovato" | in PowerShell `winget install Gyan.FFmpeg`, poi riapri Ichnusa OSD |
 | `ERRORE (codice -1073741515)` | versione vecchia del programma, a cui manca una libreria: lancia l'installatore nuovo |
+| "Spazio insufficiente" o "disco FAT32" | scegli in **Salva in** una cartella su un altro disco del PC |
 | DaVinci Resolve: "Media Offline" | il file è stato aggiunto prima che fosse finito: aspetta **Finito.**, togli la clip dal progetto e aggiungi di nuovo il `.osd.mov`. Il `.osd.csv` non si apre nel montaggio: serve solo a crearlo |
 | L'elenco è vuoto | nella cartella non ci sono `ichnusa_*.osd.csv`: controlla di aver copiato i file `.osd.csv`, e che sul VRX **FILE OSD** fosse **SI** |
 | "Video VRX: no" | il `.mp4` non c'è o ha un nome diverso; l'OSD si crea lo stesso, senza "Allinea" |
