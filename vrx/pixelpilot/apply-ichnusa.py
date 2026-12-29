@@ -14,6 +14,12 @@ Modifiche (si possono riapplicare: se ci sono già, non fa niente):
  4. src/gstrtpreceiver.cpp: con la variabile d'ambiente ICHNUSA_AUDIO_GAIN
     (1 ... 10 volte) amplifica l'audio del microfono sull'HDMI, che arriva molto
     basso, con un limitatore perché motori e vento non lo facciano gracchiare.
+ 5. src/gstrtpreceiver.cpp: l'orologio delle registrazioni parte da zero, e non
+    dall'accensione del VRX: altrimenti sul PC la durata del video è sbagliata.
+ 6. src/gstrtpreceiver.cpp: le richieste di immagine completa arrivano al drone
+    (alink_drone), così una registrazione comincia subito e non dopo 2-10 s.
+ 7. src/gstrtpreceiver.cpp: conta i fotogrammi che entrano nella registrazione,
+    per il tempo accanto a REC nell'OSD.
 Senza ICHNUSA_UI PixelPilot si comporta esattamente come prima.
 """
 import re
@@ -96,7 +102,7 @@ def osd_drm(text):
 
 
 def audio_gain(text):
-    if MARK in text:
+    if "ichnusa_audio_gain" in text:
         return text
     anchor = '            " ! volume name=audio_volume"\n'
     if text.count(anchor) != 1:
@@ -122,6 +128,102 @@ def audio_gain(text):
     return text
 
 
+def dvr_zero(text):
+    if "ichnusa_dvr_from_zero" in text:
+        return text
+    func = "void GstRtpReceiver::dvr_add_record_bin() {\n"
+    anchor = "    m_dvr_tee_video_pad = dvr_request_tee_pad(tee);\n"
+    if text.count(func) != 1 or text.count(anchor) != 1:
+        sys.exit("gstrtpreceiver.cpp: dvr_add_record_bin non trovata")
+    text = text.replace(anchor, "    ichnusa_dvr_from_zero(m_gst_pipeline, bin);\n" + anchor)
+    return text.replace(func,
+        '// ICHNUSA: i tempi della registrazione partono da zero. Quelli della pipeline\n'
+        '// contano da quando PixelPilot si è acceso e mp4mux li mette anche nella durata\n'
+        '// totale: un video di 1 minuto diceva di durarne 42. Lo spostamento va dopo i\n'
+        '// depayloader, che ricalcolano il segmento e ignorerebbero uno messo prima, ed è\n'
+        '// uguale per video e audio, che così restano a tempo.\n'
+        'static void ichnusa_dvr_from_zero(GstElement* pipeline, GstElement* bin) {\n'
+        '    GstClock* clock = gst_element_get_clock(pipeline);\n'
+        '    if (!clock) return;\n'
+        '    const gint64 now = static_cast<gint64>(gst_clock_get_time(clock)) -\n'
+        '                       static_cast<gint64>(gst_element_get_base_time(pipeline));\n'
+        '    gst_object_unref(clock);\n'
+        '    if (now <= 0) return;\n'
+        '    for (const char* name : {"dvr_vdepay", "dvr_adepay"}) {\n'
+        '        GstElement* e = gst_bin_get_by_name(GST_BIN(bin), name);\n'
+        '        if (!e) continue;                 // senza microfono la traccia audio non c\'è\n'
+        '        if (GstPad* pad = gst_element_get_static_pad(e, "src")) {\n'
+        '            gst_pad_set_offset(pad, -now);\n'
+        '            gst_object_unref(pad);\n'
+        '        }\n'
+        '        gst_object_unref(e);\n'
+        '    }\n'
+        '}\n\n' + func)
+
+
+def idr_air(text):
+    if "ichnusa_idr_to_air" in text:
+        return text
+    func = "    static void send_idr_token_to_ip(const char* ip, const char token3[4]) {\n"
+    anchor = "        sockaddr_in dst{};\n        dst.sin_family = AF_INET;\n        dst.sin_port = htons(static_cast<uint16_t>(kIdrUdpPort));\n"
+    if text.count(func) != 1 or text.count(anchor) != 1:
+        sys.exit("gstrtpreceiver.cpp: send_idr_token_to_ip non trovata")
+    text = text.replace(anchor, "        ichnusa_idr_to_air(ip, token3);\n\n" + anchor)
+    return text.replace(func,
+        '    // ICHNUSA: con wfb-ng il video arriva da 127.0.0.1, e lì sulla porta 11223 non\n'
+        '    // ascolta nessuno: la richiesta si perdeva e il drone mandava un\'immagine\n'
+        '    // completa solo ogni 10 s. Si manda anche ad alink_drone, come fa alink_gs:\n'
+        '    // 4 byte di lunghezza e poi il testo. Il codice deve cambiare ogni volta.\n'
+        '    static void ichnusa_idr_to_air(const char* ip, const char token3[4]) {\n'
+        '        if (strcmp(ip, "127.0.0.1") != 0 || !getenv("ICHNUSA_UI")) return;\n'
+        '        sockaddr_in air{};\n'
+        '        air.sin_family = AF_INET;\n'
+        '        air.sin_port = htons(9999);\n'
+        '        inet_pton(AF_INET, "10.5.0.10", &air.sin_addr);   // come in /etc/alink_gs.conf\n'
+        '        char msg[64];\n'
+        '        const int n = snprintf(msg + 4, sizeof(msg) - 4, "special:request_keyframe:%si", token3);\n'
+        '        const uint32_t len = htonl(static_cast<uint32_t>(n));\n'
+        '        memcpy(msg, &len, 4);\n'
+        '        if (sendto(g_idr_sock, msg, static_cast<size_t>(n) + 4, 0,\n'
+        '                   reinterpret_cast<sockaddr*>(&air), sizeof(air)) < 0)\n'
+        '            spdlog::warn("[IDR] richiesta al drone non riuscita: {}", strerror(errno));\n'
+        '    }\n\n' + func)
+
+
+def dvr_frames(text):
+    if "ichnusa_dvr_frames" in text:
+        return text
+    func = "void GstRtpReceiver::dvr_add_record_bin() {\n"
+    anchor = "    m_dvr_tee_video_pad = dvr_request_tee_pad(tee);\n"
+    if text.count(func) != 1 or text.count(anchor) != 1:
+        sys.exit("gstrtpreceiver.cpp: dvr_add_record_bin non trovata")
+    text = text.replace(anchor, "    ichnusa_dvr_count(bin);\n" + anchor)
+    return text.replace(func,
+        '// ICHNUSA: fotogrammi entrati nella registrazione, per il tempo accanto a REC\n'
+        '// (ichnusa_pp.c). Quelli prima della prima immagine completa non contano:\n'
+        '// splitmuxsink li scarta.\n'
+        'extern "C" { unsigned ichnusa_dvr_frames = 0; }\n\n'
+        'static GstPadProbeReturn ichnusa_dvr_count_cb(GstPad*, GstPadProbeInfo* info, gpointer started) {\n'
+        '    GstBuffer* buf = GST_PAD_PROBE_INFO_BUFFER(info);\n'
+        '    bool* on = static_cast<bool*>(started);\n'
+        '    if (buf && !GST_BUFFER_FLAG_IS_SET(buf, GST_BUFFER_FLAG_DELTA_UNIT)) *on = true;\n'
+        '    if (*on) __atomic_add_fetch(&ichnusa_dvr_frames, 1u, __ATOMIC_RELAXED);\n'
+        '    return GST_PAD_PROBE_OK;\n'
+        '}\n\n'
+        'static void ichnusa_dvr_count(GstElement* bin) {\n'
+        '    GstElement* sms = gst_bin_get_by_name(GST_BIN(bin), "dvr_sms");\n'
+        '    if (!sms) return;\n'
+        '    if (GstPad* pad = gst_element_get_static_pad(sms, "video")) {\n'
+        '        gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, ichnusa_dvr_count_cb, new bool(false),\n'
+        '                          [](gpointer p) { delete static_cast<bool*>(p); });\n'
+        '        gst_object_unref(pad);\n'
+        '    } else {\n'
+        '        spdlog::warn("[DVR] ingresso video non trovato: il tempo di REC resta fermo");\n'
+        '    }\n'
+        '    gst_object_unref(sms);\n'
+        '}\n\n' + func)
+
+
 def lv_conf(text):
     text = text.replace('#define LV_USE_QRCODE 0', '#define LV_USE_QRCODE 1')
     def on(m):
@@ -135,6 +237,9 @@ def main():
     patch(root / "CMakeLists.txt", cmake)
     patch(root / "src" / "osd_drm.cpp", osd_drm)
     patch(root / "src" / "gstrtpreceiver.cpp", audio_gain)
+    patch(root / "src" / "gstrtpreceiver.cpp", dvr_zero)
+    patch(root / "src" / "gstrtpreceiver.cpp", idr_air)
+    patch(root / "src" / "gstrtpreceiver.cpp", dvr_frames)
     patch(root / "lv_conf.h", lv_conf)
 
 

@@ -228,6 +228,7 @@ static ichnusa_data_t data;
  * se è partito con --dvr-template: lo script di avvio lo passa e mette
  * ICHNUSA_DVR=1. Senza, SIGUSR1 chiuderebbe il programma: non si manda. */
 extern int dvr_enabled;    /* PixelPilot: 1 mentre registra */
+extern unsigned ichnusa_dvr_frames;   /* gstrtpreceiver.cpp: fotogrammi entrati nella registrazione */
 
 static void update_vrx_record(const ichnusa_settings_t *cfg)
 {
@@ -237,6 +238,20 @@ static void update_vrx_record(const ichnusa_settings_t *cfg)
     if (player_active()) return;      /* si sta riguardando un video: niente diretta da registrare */
     bool want = ichnusa_rec_vrx(cfg) && ichnusa_rec_active(cfg, data.armed);
     if (want != (dvr_enabled != 0)) raise(SIGUSR1);   /* il gestore cambia dvr_enabled subito */
+}
+
+/* Per il tempo accanto a REC: dvr_enabled dice solo che il comando è arrivato,
+ * i fotogrammi dicono che il video entra davvero nella registrazione. */
+static void update_rec_writing(const ichnusa_settings_t *cfg)
+{
+    static unsigned last;
+    static uint32_t t;
+    static bool seen;
+    unsigned n = __atomic_load_n(&ichnusa_dvr_frames, __ATOMIC_RELAXED);
+    if (n != last) { last = n; t = lv_tick_get(); seen = true; }
+    if (!dvr_enabled) seen = false;
+    rec_control_set_writing(!ichnusa_rec_vrx(cfg) ? REC_WRITING_UNKNOWN
+                            : seen && lv_tick_elaps(t) < 1000 ? REC_WRITING_YES : REC_WRITING_NO);
 }
 
 /* --- file OSD per la post produzione --------------------------------------
@@ -522,6 +537,7 @@ static void data_timer_cb(lv_timer_t *t)
     air_source_set_state(line);
 
     update_vrx_record(ui_settings());
+    update_rec_writing(ui_settings());
     update_osd_log(ui_settings());
     update_audio_hdmi(ui_settings(), menu_is_open());
     update_audio_mute(ui_settings(), data.armed);

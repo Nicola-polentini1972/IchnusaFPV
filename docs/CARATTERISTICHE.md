@@ -59,7 +59,7 @@ Tutto in riquadri, sopra il video:
 | **Batteria** | tensione, tensione per cella, corrente, mAh consumati |
 | **Navigazione** | altitudine, velocità, satelliti GPS |
 | **Casa** | distanza e freccia che indica dove si trova il punto di decollo |
-| **REC e MIC** | registrazione in corso e dove (ARIA, VRX, ARIA+VRX), microfono acceso |
+| **REC e MIC** | registrazione in corso, dove (ARIA, VRX, ARIA+VRX) e da quanto tempo, microfono acceso |
 | **Modo di volo** | ACRO, ANGLE, RTH, LOITER… con colore: bianco a mano, giallo assistito, rosso emergenza |
 
 Inoltre: **orizzonte artificiale**, **mirino** al centro e **avvisi lampeggianti** al centro

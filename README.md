@@ -202,7 +202,8 @@ Quando si registra (dall'armo al disarmo, oppure sempre se AVVIO = SEMPRE), comp
 **REC** rosso lampeggiante, che dice dove si sta registrando (ARIA, VRX, ARIA+VRX).
 È un elemento a sé: si sposta e si nasconde come gli altri. Di base sta in ALTO CENTRO
 insieme al tempo di volo: in quel caso non si impila ma gli si affianca a sinistra (a destra
-se il tempo di volo è sul bordo sinistro) e mostra solo "REC".
+se il tempo di volo è sul bordo sinistro) e mostra solo "REC" e il tempo registrato (`REC 01:24`). Sul VRX
+il tempo avanza solo se il video entra davvero nella registrazione; se si ferma, REC lampeggia tutto.
 Alla destra del tempo di volo (o di REC, se REC è a destra) un piccolo riquadro dice se la
 stabilizzazione della camera è accesa: **STAB** verde, o **STAB OFF**. Segue il tempo di volo;
 se lì non c'è posto prova a sinistra, e se non c'è nemmeno lì non si mostra.

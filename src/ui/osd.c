@@ -1153,8 +1153,10 @@ static void set_visible(lv_obj_t *obj, bool visible)
     else lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
 }
 
-/* Indicatore REC: acceso quando si registra (vedi ichnusa_rec_active).
- * Lampeggia una volta al secondo; si spegne con l'opacità (non nascondendo) così il riquadro non cambia misura a ogni lampeggio. */
+/* Indicatore REC con il tempo registrato: acceso quando si registra (vedi
+ * ichnusa_rec_active). Se tutto va bene lampeggia solo il pallino, così il tempo
+ * si legge sempre; se manca la SD o il video non entra nel file lampeggia tutto.
+ * Si spegne con l'opacità (non nascondendo) così il riquadro non cambia misura. */
 static void update_rec(const ichnusa_data_t *d)
 {
     bool recording = ichnusa_rec_active(cfg, d->armed);
@@ -1167,22 +1169,28 @@ static void update_rec(const ichnusa_data_t *d)
     lv_label_set_text(mic_lbl, bars_mode() ? LV_SYMBOL_AUDIO : LV_SYMBOL_AUDIO " MIC");
     lv_obj_set_style_opa(panel, LV_OPA_COVER, 0);
     lv_obj_set_style_opa(rec_row, LV_OPA_COVER, 0);
+    lv_obj_set_style_opa(rec_dot, LV_OPA_COVER, 0);
+    uint32_t sec = rec_control_seconds(recording, lv_tick_get());
     if (!recording) return;
 
     static const char *const where[REC_MODE_COUNT] = {"", "ARIA", "VRX", "ARIA+VRX"};
     /* accanto al tempo volo lo spazio è poco: solo "REC" */
     int w = ichnusa_rec_where(cfg);
     bool no_sd = (w == REC_AIR || w == REC_BOTH) && air_sd_unusable(d);
-    if (rec_beside() || bars_mode()) lv_label_set_text(rec_lbl, no_sd ? "NO SD" : "REC");
-    else if (no_sd && w == REC_AIR) lv_label_set_text(rec_lbl, T("NO SD ARIA"));
-    else if (no_sd) lv_label_set_text(rec_lbl, T("REC VRX  NO SD ARIA"));
-    else label_printf(rec_lbl, "REC %s", T(where[w]));
+    bool narrow = rec_beside() || bars_mode();
+    char t[16];
+    snprintf(t, sizeof(t), "%02u:%02u", (unsigned)(sec / 60), (unsigned)(sec % 60));
+    if (no_sd && w == REC_AIR) lv_label_set_text(rec_lbl, narrow ? "NO SD" : T("NO SD ARIA"));
+    else if (narrow) label_printf(rec_lbl, "%s %s", no_sd ? "NO SD" : "REC", t);
+    else if (no_sd) label_printf(rec_lbl, "%s  %s", T("REC VRX  NO SD ARIA"), t);
+    else label_printf(rec_lbl, "REC %s  %s", T(where[w]), t);
     int32_t dot = lv_font_get_line_height(lv_obj_get_style_text_font(rec_lbl, 0)) / 2;
     lv_obj_set_size(rec_dot, dot, dot);
     bool on = (lv_tick_get() / 500) % 2 == 0;
-    /* lampeggia solo il REC; se nel riquadro c'è anche MIC il riquadro resta,
+    /* quando lampeggia tutto: se nel riquadro c'è anche MIC il riquadro resta,
      * altrimenti lampeggia il riquadro intero (niente scatola vuota) */
-    lv_obj_set_style_opa(mic ? rec_row : panel, on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    bool trouble = no_sd || rec_control_writing() == REC_WRITING_NO;
+    lv_obj_set_style_opa(!trouble ? rec_dot : mic ? rec_row : panel, on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
 }
 
 /* titoli fissi nella lingua scelta (cambia dal menu) */

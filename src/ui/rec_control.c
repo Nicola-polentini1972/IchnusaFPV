@@ -30,3 +30,19 @@ bool rec_control_forced_on(void)
 {
     return manual == MAN_ON;
 }
+
+static rec_writing_t writing = REC_WRITING_UNKNOWN;
+
+void rec_control_set_writing(rec_writing_t w) { writing = w; }
+rec_writing_t rec_control_writing(void) { return writing; }
+
+uint32_t rec_control_seconds(bool recording, uint32_t now_ms)
+{
+    static bool was;
+    static uint32_t last_ms, total_ms;
+    if (!recording) { was = false; return 0; }
+    if (!was) { was = true; total_ms = 0; last_ms = now_ms; }
+    if (writing != REC_WRITING_NO) total_ms += now_ms - last_ms;
+    last_ms = now_ms;
+    return total_ms / 1000;
+}

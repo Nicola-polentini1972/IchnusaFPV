@@ -61,7 +61,7 @@ Everything in panels, over the video:
 | **Battery** | voltage, voltage per cell, current, mAh used |
 | **Navigation** | altitude, speed, GPS satellites |
 | **Home** | distance and an arrow pointing to the take-off point |
-| **REC & MIC** | recording in progress and where (AIR, VRX, AIR+VRX), microphone on |
+| **REC & MIC** | recording in progress, where (AIR, VRX, AIR+VRX) and for how long, microphone on |
 | **Flight mode** | ACRO, ANGLE, RTH, LOITER… colour-coded: white manual, yellow assisted, red emergency |
 
 Also: **artificial horizon**, centre **crosshair** and **flashing warnings** in the centre
