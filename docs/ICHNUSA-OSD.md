@@ -51,6 +51,10 @@ Spegni il VRX, togli la **microSD** e inseriscila nel PC. Copia in una cartella,
 per esempio `D:\Voli\2026-12-14`, i file `ichnusa_….mp4`, `.osd.csv` e
 `.osd.conf` della cartella **`Video`**.
 
+Puoi anche scegliere direttamente la cartella `Video` della microSD: il programma copia
+da solo i file nella cartella **Video → Ichnusa OSD** del PC e crea lì l'OSD. Sulla
+scheda non ci starebbe: spesso non accetta file oltre 4 GB, cioè circa 4 minuti di OSD.
+
 Senza microSD nel VRX i file sono nella memoria interna, in `/home/radxa/Video`:
 si copiano via rete.
 
@@ -83,7 +87,8 @@ Le registrazioni senza OSD sono già spuntate. Con **Seleziona tutto** le spunti
 ### Passo 4 – Crea OSD
 
 Premi **Crea OSD**. La barra verde mostra l'avanzamento e sotto compare cosa sta
-facendo. Ci vuole più o meno quanto dura il volo. Alla fine compare **Finito.**
+facendo. Ci vuole al massimo più o meno quanto dura il volo: **non ridurre la finestra a
+icona**, perché Windows rallenta i programmi nascosti. Alla fine compare **Finito.**
 e nell'elenco **fatto: ….osd.mov**.
 
 Con **Apri cartella** apri la cartella in Esplora file.
@@ -116,7 +121,7 @@ Gli originali non vengono mai modificati.
    secondo. Un buon riferimento è l'orizzonte dell'OSD che gira insieme
    all'immagine in virata.
 
-Il `.mov` è grande (circa 13 MB al secondo) perché contiene la trasparenza. Dopo
+Il `.mov` è grande (circa 16 MB al secondo, 1 GB al minuto) perché contiene la trasparenza. Dopo
 il montaggio lo puoi cancellare: si ricrea quando vuoi dal `.osd.csv`.
 
 ---
@@ -127,6 +132,8 @@ il montaggio lo puoi cancellare: si ricrea quando vuoi dal `.osd.csv`.
 |---|---|
 | "Windows ha protetto il PC" | **Ulteriori informazioni → Esegui comunque** |
 | "ffmpeg non trovato" | in PowerShell `winget install Gyan.FFmpeg`, poi riapri Ichnusa OSD |
+| `ERRORE (codice -1073741515)` | versione vecchia del programma, a cui manca una libreria: lancia l'installatore nuovo |
+| DaVinci Resolve: "Media Offline" | il file è stato aggiunto prima che fosse finito: aspetta **Finito.**, togli la clip dal progetto e aggiungi di nuovo il `.osd.mov`. Il `.osd.csv` non si apre nel montaggio: serve solo a crearlo |
 | L'elenco è vuoto | nella cartella non ci sono `ichnusa_*.osd.csv`: controlla di aver copiato i file `.osd.csv`, e che sul VRX **FILE OSD** fosse **SI** |
 | "Video VRX: no" | il `.mp4` non c'è o ha un nome diverso; l'OSD si crea lo stesso, senza "Allinea" |
 | "attenzione: … .osd.conf non trovato" | manca il `.osd.conf`: l'OSD usa colori e posizioni predefiniti |

@@ -62,6 +62,10 @@ endif()
 # ridisegna l'OSD di una registrazione come video trasparente (serve ffmpeg)
 add_executable(ichnusa-osd-render tools/osd_render.c)
 target_link_libraries(ichnusa-osd-render PRIVATE ichnusa_ui)
+if(MINGW)
+    # librerie di MinGW dentro l'exe: sul PC di chi lo installa le DLL non ci sono
+    target_link_options(ichnusa-osd-render PRIVATE -static)
+endif()
 
 # --- Video dimostrativo ------------------------------------------------------
 # una scena alla volta: la usa tools/crea-demo.py (serve ffmpeg)
@@ -74,6 +78,9 @@ add_executable(ichnusa-sim sim/main.c)
 target_link_libraries(ichnusa-sim PRIVATE ichnusa_ui)
 # Niente SDL2main: sim/main.c usa SDL_MAIN_HANDLED e un main() normale.
 if(WIN32)
+    if(MINGW)
+        target_link_options(ichnusa-sim PRIVATE -static)
+    endif()
     # copia SDL2.dll accanto all'eseguibile, così parte anche fuori da MSYS2
     add_custom_command(TARGET ichnusa-sim POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different

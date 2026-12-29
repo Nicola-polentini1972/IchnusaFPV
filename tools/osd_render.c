@@ -65,13 +65,17 @@ int main(int argc, char **argv)
     if (!csv || fps <= 0 || fps > 240 || out_w <= 0 || out_h <= 0) usage();
 
     /* nomi dei file: xxx.osd.csv -> xxx.osd.conf, xxx.osd.mov */
-    char base[1024], conf[1100], out[1100];
+    char base[1024], conf[1100], out[1100], tmp[1120];
     snprintf(base, sizeof(base), "%s", csv);
     char *dot = strrchr(base, '.');
     if (dot && !strcmp(dot, ".csv")) *dot = 0;
     snprintf(conf, sizeof(conf), "%s.conf", base);
     snprintf(out, sizeof(out), "%s", out_arg ? out_arg : "");
     if (!out_arg) snprintf(out, sizeof(out), "%s.mov", base);
+
+    /* finché non è finito ha un altro nome: un .mov a metà non si apre, e il
+     * programma di montaggio direbbe che il file è rovinato */
+    snprintf(tmp, sizeof(tmp), "%s.in-corso", out);
 
     osd_log_reader_t r;
     FILE *test = fopen(csv, "r");
@@ -95,13 +99,14 @@ int main(int argc, char **argv)
         fprintf(stderr, "attenzione: %s non trovato, uso le impostazioni predefinite\n", conf);
     ui_init_playback(&s);
 
-    /* ffmpeg riceve i fotogrammi grezzi (BGRA) e scrive ProRes 4444 con alfa */
+    /* ffmpeg riceve i fotogrammi grezzi (BGRA) e scrive ProRes 4444 con alfa.
+     * prores_aw: stesso formato di prores_ks, a occhio identico, 3-4 volte più veloce */
     char cmd[2600];
     snprintf(cmd, sizeof(cmd),
              "ffmpeg -y -loglevel error -f rawvideo -pix_fmt bgra -s %dx%d -r %d -i - "
-             "-vf scale=%d:%d:flags=lanczos -c:v prores_ks -profile:v 4444 "
-             "-pix_fmt yuva444p10le -vendor apl0 \"%s\"",
-             w, h, fps, out_w, out_h, out);
+             "-vf scale=%d:%d:flags=lanczos -c:v prores_aw -profile:v 4 "
+             "-pix_fmt yuva444p10le -vendor apl0 -f mov \"%s\"",
+             w, h, fps, out_w, out_h, tmp);
 #ifdef _WIN32
     FILE *ff = _popen(cmd, "wb");
 #else
@@ -164,6 +169,14 @@ int main(int argc, char **argv)
 #endif
     osd_log_close(&r);
     free(frame);
+    if (rc) remove(tmp);
+    else {
+        remove(out);                               /* su Windows rename non sostituisce */
+        if (rename(tmp, out)) {
+            fprintf(stderr, "\nnon riesco a scrivere %s: e' aperto in un altro programma?\n", out);
+            return 1;
+        }
+    }
     fprintf(stderr, "\r%ld fotogrammi (%.1f s) -> %s%s\n", frames, (double)frames / fps, out,
             rc ? "  (ffmpeg ha dato un errore)" : "");
     return rc ? 1 : 0;

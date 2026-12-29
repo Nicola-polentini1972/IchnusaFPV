@@ -169,6 +169,14 @@ function Get-CsvSeconds([string]$csv) {
     return 0
 }
 
+# Schede e chiavette: si lavora su una copia nella cartella Video del PC. L'OSD è
+# grande (1 GB al minuto) e FAT32, cioè le microSD fino a 32 GB, si ferma a 4 GB.
+function Get-WorkFolder([string]$dir) {
+    try { $d = New-Object System.IO.DriveInfo ([IO.Path]::GetPathRoot($dir)); $fmt = $d.DriveFormat } catch { return $dir }
+    if ($d.DriveType -ne 'Removable' -and $fmt -notlike 'FAT*') { return $dir }
+    return Join-Path ([Environment]::GetFolderPath('MyVideos')) 'Ichnusa OSD'
+}
+
 function Update-List {
     $list.Items.Clear()
     $dir = $txtDir.Text.Trim().Trim('"')
@@ -233,7 +241,8 @@ function Start-NextJob {
     if ($script:jobs.Count -eq 0) {
         $btnGo.Enabled = $true; $bar.Value = 0
         Write-Log 'Finito.'
-        Update-List
+        if ($script:workDir -ne $txtDir.Text) { Write-Log "I file sono in $($script:workDir)"; Set-Folder $script:workDir }
+        else { Update-List }
         return
     }
     $script:job = $script:jobs.Dequeue()
@@ -242,7 +251,12 @@ function Start-NextJob {
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
     $psi.WorkingDirectory = $script:job.Dir
-    if ($script:job.Kind -eq 'zero') {
+    if ($script:job.Kind -eq 'copia') {
+        Write-Log "$($script:job.Base): copio i file sul PC..."
+        $psi.FileName = 'robocopy.exe'
+        # il punto finale evita che "D:\" chiuda male le virgolette
+        $psi.Arguments = "`"$($script:job.From.TrimEnd('\'))\.`" `"$($script:job.Dir)`" $($script:job.Files) /R:1 /W:1 /NP /NJH /NJS /NFL /NDL"
+    } elseif ($script:job.Kind -eq 'zero') {
         Write-Log "$($script:job.Base): video a tempo zero..."
         $psi.FileName = 'powershell.exe'
         $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$zero`" `"$($script:job.Dir)`" -Nome `"$($script:job.Base)`""
@@ -296,7 +310,9 @@ $timer.Add_Tick({
     $msg = (($script:errBuf.ToString() -split "[`r`n]") + ($out -split "`n") |
             ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^\d+ s$' })
     foreach ($m in $msg) { Write-Log "    $m" }
-    if ($script:proc.ExitCode -ne 0) { Write-Log "    ERRORE (codice $($script:proc.ExitCode))" }
+    $ok = $script:proc.ExitCode -eq 0
+    if ($script:job.Kind -eq 'copia') { $ok = $script:proc.ExitCode -lt 8 }   # robocopy: da 8 in su è un errore
+    if (-not $ok) { Write-Log "    ERRORE (codice $($script:proc.ExitCode))" }
     $bar.Value = 100
     $script:proc = $null
     Start-NextJob
@@ -314,19 +330,30 @@ $btnGo.Add_Click({
     $sel = @($list.CheckedItems)
     if ($sel.Count -eq 0) { Write-Log 'Spunta almeno una registrazione.'; return }
     $fps = $cmbFps.SelectedItem
+    $work = Get-WorkFolder $dir
+    $script:workDir = $work
+    $log.Clear()
+    if ($work -ne $dir) {
+        New-Item -ItemType Directory -Force -Path $work | Out-Null
+        Write-Log "I file sono su una scheda: li copio sul PC, in $work"
+    }
     foreach ($it in $sel) {
         $base = $it.Tag
         $csv = "$base.osd.csv"
+        $files = "`"$base.mp4`" `"$base.osd.csv`" `"$base.osd.conf`""
+        $zeroJob = $null
         if ($chkAlign.Checked -and (Test-Path -LiteralPath (Join-Path $dir "$base.mp4"))) {
+            $files += " `"${base}_zero.mp4`" `"${base}_zero.osd.csv`" `"${base}_zero.osd.conf`""
             if (-not (Test-Path -LiteralPath (Join-Path $dir "${base}_zero.osd.csv"))) {
-                $script:jobs.Enqueue(@{ Kind = 'zero'; Dir = $dir; Base = $base })
+                $zeroJob = @{ Kind = 'zero'; Dir = $work; Base = $base }
             }
             $csv = "${base}_zero.osd.csv"
         }
-        $script:jobs.Enqueue(@{ Kind = 'render'; Dir = $dir; Base = $base; Csv = $csv; Fps = $fps; Seconds = 0 })
+        if ($work -ne $dir) { $script:jobs.Enqueue(@{ Kind = 'copia'; From = $dir; Dir = $work; Base = $base; Files = $files }) }
+        if ($zeroJob) { $script:jobs.Enqueue($zeroJob) }
+        $script:jobs.Enqueue(@{ Kind = 'render'; Dir = $work; Base = $base; Csv = $csv; Fps = $fps; Seconds = 0 })
     }
     $btnGo.Enabled = $false
-    $log.Clear()
     Start-NextJob
 })
 

@@ -12,6 +12,14 @@ $root = Split-Path -Parent $PSScriptRoot
 $render = Join-Path $root 'build\ichnusa-osd-render.exe'
 if (-not (Test-Path $render)) { throw "Manca $render : compila prima (tools\build-sim.cmd -NoRun)" }
 
+# Deve partire anche dove le DLL di MSYS2 non ci sono: senza argomenti, con il
+# solo Windows nel PATH, scrive come si usa ed esce con 2.
+$pathPrima = $env:Path
+$env:Path = "$env:SystemRoot\System32"
+$prova = Start-Process -FilePath $render -Wait -PassThru -WindowStyle Hidden
+$env:Path = $pathPrima
+if ($prova.ExitCode -ne 2) { throw "$render non parte da solo (codice $($prova.ExitCode)): manca una DLL?" }
+
 $m = Select-String -Path (Join-Path $root 'CMakeLists.txt') -Pattern 'project\(\S+ VERSION ([0-9.]+)' | Select-Object -First 1
 $versione = $m.Matches[0].Groups[1].Value
 

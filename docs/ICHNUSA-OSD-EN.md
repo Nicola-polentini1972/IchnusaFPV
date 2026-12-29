@@ -54,6 +54,11 @@ Turn off the VRX, take out the **microSD** and put it in the PC. From the
 **`Video`** folder, copy the `ichnusa_….mp4`, `.osd.csv` and `.osd.conf` files to
 a folder, for example `D:\Flights\2026-12-14`.
 
+You can also choose the `Video` folder of the microSD directly: the program copies the
+files to the **Videos → Ichnusa OSD** folder of the PC by itself and creates the OSD
+there. It would not fit on the card, which often does not accept files over 4 GB, about
+4 minutes of OSD.
+
 Without a microSD in the VRX, the files are in its internal memory, in
 `/home/radxa/Video`, and are copied over the network.
 
@@ -88,7 +93,8 @@ ticks them all.
 ### Step 4 – Crea OSD (Create OSD)
 
 Press **Crea OSD**. The green bar shows the progress, and the box below shows what
-it is doing. It takes about as long as the flight. When it finishes you see
+it is doing. It takes about as long as the flight at most: **don't minimise the window**,
+because Windows slows down hidden programs. When it finishes you see
 **Finito.** (Done), and the list shows **fatto: ….osd.mov**.
 
 **Apri cartella** (Open folder) opens the folder in File Explorer.
@@ -124,7 +130,7 @@ The originals are never changed.
    second. A good reference is the OSD horizon turning together with the picture
    in a bank.
 
-The `.mov` is large (about 13 MB per second) because it carries transparency.
+The `.mov` is large (about 16 MB per second, 1 GB per minute) because it carries transparency.
 After editing you can delete it; you can recreate it any time from the `.osd.csv`.
 
 ---
@@ -135,6 +141,8 @@ After editing you can delete it; you can recreate it any time from the `.osd.csv
 |---|---|
 | "Windows protected your PC" | **More info → Run anyway** |
 | "ffmpeg non trovato" (ffmpeg not found) | in PowerShell run `winget install Gyan.FFmpeg`, then reopen Ichnusa OSD |
+| `ERRORE (codice -1073741515)` | old version of the program with a missing library: run the new installer |
+| DaVinci Resolve: "Media Offline" | the file was added before it was finished: wait for **Finito.** (Done), remove the clip from the project and add the `.osd.mov` again. The `.osd.csv` does not open in the editor: it is only used to create it |
 | The list is empty | there are no `ichnusa_*.osd.csv` files in the folder: check that you copied the `.osd.csv` files and that **OSD FILES** was **YES** on the VRX |
 | "Video VRX: no" | the `.mp4` is missing or has a different name; the OSD is still created, without "Allinea" |
 | "attenzione: … .osd.conf non trovato" (.osd.conf not found) | the `.osd.conf` is missing: the OSD uses default colours and positions |
