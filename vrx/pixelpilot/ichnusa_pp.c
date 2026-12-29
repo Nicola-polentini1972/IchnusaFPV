@@ -228,6 +228,8 @@ static ichnusa_data_t data;
  * se è partito con --dvr-template: lo script di avvio lo passa e mette
  * ICHNUSA_DVR=1. Senza, SIGUSR1 chiuderebbe il programma: non si manda. */
 extern int dvr_enabled;    /* PixelPilot: 1 mentre registra */
+extern unsigned ichnusa_dvr_restarts; /* gstrtpreceiver.cpp: volte che la registrazione è ricominciata (cambio di misura) */
+extern char ichnusa_dvr_base[];       /* gstrtpreceiver.cpp: il file nuovo, senza .mp4 */
 extern unsigned ichnusa_dvr_frames;   /* gstrtpreceiver.cpp: fotogrammi entrati nella registrazione */
 
 static void update_vrx_record(const ichnusa_settings_t *cfg)
@@ -260,6 +262,19 @@ static void update_rec_writing(const ichnusa_settings_t *cfg)
  * trasparente. Cartella: ICHNUSA_OSD_DIR, altrimenti /home/radxa/Video. */
 static void update_osd_log(const ichnusa_settings_t *cfg)
 {
+    /* registrazione ricominciata (FORMATO o RISOLUZIONE cambiati): file OSD nuovo,
+     * con le impostazioni nuove. Lo dice il registratore; se registra solo la SD
+     * dell'unità aria, che fa lo stesso, conta la scelta confermata nel menu */
+    static unsigned restarts;
+    static int video = -1;
+    unsigned n = __atomic_load_n(&ichnusa_dvr_restarts, __ATOMIC_ACQUIRE);
+    if (n != restarts) { restarts = n; osd_log_restart(ichnusa_dvr_base); }
+    int v = cfg->resolution_idx * 100 + cfg->fps_idx * 10 + cfg->format_4_3;
+    if (!menu_is_open() && v != video) {
+        if (video >= 0 && !ichnusa_rec_vrx(cfg)) osd_log_restart(NULL);
+        video = v;
+    }
+
     static const char *dir;
     if (!dir) {
         dir = getenv("ICHNUSA_OSD_DIR");

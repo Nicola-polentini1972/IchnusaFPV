@@ -91,14 +91,17 @@ static void read_field(const field_t *fl, ichnusa_data_t *d, const char *v)
 
 static FILE    *out;
 static uint32_t start_ms;
+static char     next_name[64];   /* nome chiesto da osd_log_restart, vuoto = dall'ora */
 
 static void start_log(const ichnusa_settings_t *cfg, uint32_t now_ms, const char *dir,
                       int screen_w, int screen_h)
 {
     /* stesso nome del video del VRX (PixelPilot: ichnusa_%Y-%m-%d_%H-%M-%S.mp4) */
-    char stamp[48];
+    char stamp[64];
     time_t t = time(NULL);
-    strftime(stamp, sizeof(stamp), "ichnusa_%Y-%m-%d_%H-%M-%S", localtime(&t));
+    if (next_name[0]) snprintf(stamp, sizeof(stamp), "%s", next_name);
+    else strftime(stamp, sizeof(stamp), "ichnusa_%Y-%m-%d_%H-%M-%S", localtime(&t));
+    next_name[0] = '\0';
 
     char path[512];
     snprintf(path, sizeof(path), "%s/%s.osd.conf", dir, stamp);
@@ -112,6 +115,15 @@ static void start_log(const ichnusa_settings_t *cfg, uint32_t now_ms, const char
     fputc('\n', out);
     start_ms = now_ms;
     printf("ichnusa: file OSD %s\n", path);
+}
+
+void osd_log_restart(const char *video)
+{
+    if (!out) return;
+    fclose(out);
+    out = NULL;
+    const char *slash = video ? strrchr(video, '/') : NULL;
+    if (video) snprintf(next_name, sizeof(next_name), "%s", slash ? slash + 1 : video);
 }
 
 void osd_log_update(const ichnusa_settings_t *cfg, const ichnusa_data_t *d, bool recording,

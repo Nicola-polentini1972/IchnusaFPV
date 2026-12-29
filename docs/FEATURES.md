@@ -30,11 +30,12 @@ RKDevTool: [VRX-IMAGE.md](VRX-IMAGE.md).
 - **Resolution and fps**: 720p up to 120 fps, 1080p up to 90 fps (30, 60, 90, 120).
   Maximum exposure follows the fps automatically.
 - **16:9 or 4:3 aspect ratio**: for 4:3 screens and goggles the camera cuts the sides and
-  sends a quarter fewer pixels. Top and bottom show the same as in 16:9, not more. The
-  recording on the air unit SD stays full 16:9. The whole OSD stays inside the 4:3 picture
-  and, if it does not fit at the chosen scale, it shrinks by itself. Choose the aspect ratio
-  before recording: if it changes while recording the VRX opens a second file (`_part2`),
-  while the OSD file stays a single one.
+  sends a quarter fewer pixels. Top and bottom show the same as in 16:9, not more. It
+  applies to the recordings too, on the VRX and on the air unit SD: the sides cut off
+  cannot be recovered when editing. The whole OSD stays inside the 4:3 picture
+  and, if it does not fit at the chosen scale, it shrinks by itself. If you change it
+  while recording, the recording is closed and a new one starts right away, with its own OSD
+  file: about one second is lost. The same goes for resolution and fps.
 - **Image rotated by 180°** from the menu, for cameras mounted upside down: recordings are
   rotated too.
 - **OpenIPC adaptive link**: bitrate and radio speed (MCS) change on their own with the

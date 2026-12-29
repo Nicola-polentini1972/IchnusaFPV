@@ -31,6 +31,11 @@
 void osd_log_update(const ichnusa_settings_t *cfg, const ichnusa_data_t *d, bool recording,
                     uint32_t now_ms, const char *dir, int screen_w, int screen_h);
 
+/* La registrazione è ricominciata in un file nuovo: chiude i file OSD aperti; il
+ * prossimo osd_log_update ne apre altri. video: nome del file nuovo senza .mp4 (con
+ * o senza cartella), o NULL per usare l'ora. */
+void osd_log_restart(const char *video);
+
 /* --- lettura (programma di montaggio sul PC) --- */
 
 typedef struct {

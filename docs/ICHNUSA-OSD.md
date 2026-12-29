@@ -133,9 +133,9 @@ Gli originali non vengono mai modificati.
    all'immagine in virata.
 
 **Se hai registrato in 4:3** (FORMATO nel menu) lascia il progetto in **16:9**
-(1920x1080) e non allargare il video del VRX: resta al centro con una banda nera
-per lato, e l'OSD ci cade sopra giusto. Il video della SD dell'unità aria è
-sempre 16:9 intero: l'OSD sta nella parte centrale.
+(1920x1080) e non allargare il video: resta al centro con una banda nera per
+lato, e l'OSD ci cade sopra giusto. Vale per il video del VRX e per quello della
+SD dell'unità aria.
 
 Il `.mov` è grande (circa 14 MB al secondo, quasi 1 GB al minuto) perché contiene la trasparenza. Dopo
 il montaggio lo puoi cancellare: si ricrea quando vuoi dal `.osd.csv`.

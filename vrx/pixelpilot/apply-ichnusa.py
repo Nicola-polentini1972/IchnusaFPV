@@ -224,6 +224,167 @@ def dvr_frames(text):
         '}\n\n' + func)
 
 
+def dvr_cut(text):
+    if "ichnusa_dvr_cut" in text:
+        return text
+    func = "void GstRtpReceiver::dvr_add_record_bin() {\n"
+    base = "    const bool h265 = (m_video_codec == VideoCodec::H265);\n    // Only mux an audio track"
+    count = "    ichnusa_dvr_count(bin);\n"
+    done = "    m_dvr_rec_bin = bin;\n    m_dvr_active.store(true, std::memory_order_relaxed);\n"
+    tick = ("    const bool active = (m_dvr_rec_bin != nullptr);\n"
+            "    if (want && !active) {\n"
+            "        dvr_add_record_bin();\n"
+            "    } else if (!want && active) {\n")
+    for a in (func, base, count, done, tick):
+        if text.count(a) != 1:
+            sys.exit("gstrtpreceiver.cpp: registrazione non riconosciuta (cambio di formato)")
+    text = text.replace(count, count + "    ichnusa_dvr_watch(bin);\n")
+    text = text.replace(done, done + "    ichnusa_dvr_started(base);\n")
+    where = "void GstRtpReceiver::dvr_tick() {\n"
+    if text.count(where) != 1:
+        sys.exit("gstrtpreceiver.cpp: dvr_tick non trovata")
+    text = text.replace(where,
+        '// ICHNUSA: se cambia la misura del video (FORMATO, RISOLUZIONE, FPS) la\n'
+        '// registrazione si chiude e ne comincia una nuova. splitmuxsink aprirebbe da solo\n'
+        '// un file _part2, ma con i tempi che continuano dal primo (15 s di video che\n'
+        '// dicevano di durarne 39) e senza il suo file OSD. Dal cambio in poi al file\n'
+        '// vecchio non arriva più niente; dvr_tick lo chiude e riparte.\n'
+        '// La divisione a 4 GB resta a splitmuxsink: chiudere e riaprire fermerebbe per un\n'
+        '// attimo il video dal vivo, e quella può capitare in volo.\n'
+        'static std::atomic<bool> ichnusa_dvr_cut{false};\n'
+        'static bool ichnusa_dvr_after_cut = false;       // solo nel thread di dvr_tick\n'
+        '// per ichnusa_pp.c: quante volte è ricominciata, e il nome del file nuovo\n'
+        'extern "C" { unsigned ichnusa_dvr_restarts = 0; char ichnusa_dvr_base[512] = ""; }\n\n' + where)
+    text = text.replace(tick,
+        "    const bool active = (m_dvr_rec_bin != nullptr);\n"
+        "    const bool cut = ichnusa_dvr_cut.exchange(false);   // ICHNUSA: cambiata la misura del video\n"
+        "    if (!want) ichnusa_dvr_after_cut = false;\n"
+        "    if (want && !active) {\n"
+        "        dvr_add_record_bin();\n"
+        "    } else if (active && (!want || cut)) {              // dopo cut ricomincia al giro dopo\n"
+        "        ichnusa_dvr_after_cut = want;\n")
+    return text.replace(func,
+        'struct IchnusaDvrSize { int w = 0, h = 0, fn = 0, fd = 0; bool data = false, cut = false; };\n\n'
+        'static GstPadProbeReturn ichnusa_dvr_watch_cb(GstPad*, GstPadProbeInfo* info, gpointer p) {\n'
+        '    auto* s = static_cast<IchnusaDvrSize*>(p);\n'
+        '    if (GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER) {\n'
+        '        s->data = true;\n'
+        '        return s->cut ? GST_PAD_PROBE_DROP : GST_PAD_PROBE_OK;\n'
+        '    }\n'
+        '    GstEvent* ev = GST_PAD_PROBE_INFO_EVENT(info);\n'
+        '    if (!ev || GST_EVENT_TYPE(ev) != GST_EVENT_CAPS) return GST_PAD_PROBE_OK;\n'
+        '    if (s->cut) return GST_PAD_PROBE_DROP;\n'
+        '    GstCaps* caps = nullptr;\n'
+        '    gst_event_parse_caps(ev, &caps);\n'
+        '    const GstStructure* st = caps ? gst_caps_get_structure(caps, 0) : nullptr;\n'
+        '    IchnusaDvrSize n;\n'
+        '    if (!st || !gst_structure_get_int(st, "width", &n.w) || !gst_structure_get_int(st, "height", &n.h))\n'
+        '        return GST_PAD_PROBE_OK;\n'
+        '    gst_structure_get_fraction(st, "framerate", &n.fn, &n.fd);\n'
+        '    if (s->data && s->w && (n.w != s->w || n.h != s->h || n.fn != s->fn || n.fd != s->fd)) {\n'
+        '        spdlog::info("[DVR] video da {}x{} a {}x{}: registrazione nuova", s->w, s->h, n.w, n.h);\n'
+        '        s->cut = true;\n'
+        '        ichnusa_dvr_cut.store(true);\n'
+        '        return GST_PAD_PROBE_DROP;\n'
+        '    }\n'
+        '    s->w = n.w; s->h = n.h; s->fn = n.fn; s->fd = n.fd;\n'
+        '    return GST_PAD_PROBE_OK;\n'
+        '}\n\n'
+        'static void ichnusa_dvr_watch(GstElement* bin) {\n'
+        '    GstElement* sms = gst_bin_get_by_name(GST_BIN(bin), "dvr_sms");\n'
+        '    if (!sms) return;\n'
+        '    if (GstPad* pad = gst_element_get_static_pad(sms, "video")) {\n'
+        '        gst_pad_add_probe(pad, static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER |\n'
+        '                                                            GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM),\n'
+        '                          ichnusa_dvr_watch_cb, new IchnusaDvrSize,\n'
+        '                          [](gpointer p) { delete static_cast<IchnusaDvrSize*>(p); });\n'
+        '        gst_object_unref(pad);\n'
+        '    }\n'
+        '    gst_object_unref(sms);\n'
+        '}\n\n'
+        'static void ichnusa_dvr_started(const std::string& base) {\n'
+        '    if (!ichnusa_dvr_after_cut) return;\n'
+        '    ichnusa_dvr_after_cut = false;\n'
+        '    snprintf(ichnusa_dvr_base, sizeof(ichnusa_dvr_base), "%s", base.c_str());\n'
+        '    __atomic_add_fetch(&ichnusa_dvr_restarts, 1u, __ATOMIC_RELEASE);\n'
+        '}\n\n' + func)
+
+
+def dvr_parts(text):
+    if "ichnusa_dvr_part_cb" in text:
+        return text
+    func = "void GstRtpReceiver::dvr_add_record_bin() {\n"
+    anchor = '        g_signal_connect(sms, "format-location", G_CALLBACK(&GstRtpReceiver::dvr_format_location), nullptr);\n'
+    if text.count(func) != 1:
+        sys.exit("gstrtpreceiver.cpp: dvr_add_record_bin non trovata")
+    # la riga c'è due volte: solo quella di questa funzione, non della ricodifica
+    head, body = text.split(func)
+    body, tail = body.split("\n}\n", 1)
+    if body.count(anchor) != 1:
+        sys.exit("gstrtpreceiver.cpp: format-location non trovato")
+    body = body.replace(anchor, anchor +
+        '        g_signal_connect(sms, "format-location-full", G_CALLBACK(ichnusa_dvr_part_cb), nullptr);\n')
+    text = head + func + body + "\n}\n" + tail
+    return text.replace(func,
+        '// ICHNUSA: le registrazioni lunghe si dividono a 4 GB senza fermarsi, ma i tempi\n'
+        '// dei file _partN continuavano da quello prima. splitmuxsink chiede il nome subito\n'
+        '// prima di mandare al file nuovo il suo primo fotogramma: è il momento di spostare\n'
+        '// a zero gli ingressi del muxer, tutti dello stesso tempo. Il primo file non si\n'
+        '// tocca: il suo zero è l\'inizio della registrazione, come nel file OSD.\n'
+        'static gchar* ichnusa_dvr_part_cb(GstElement* sms, guint id, GstSample* first, gpointer) {\n'
+        '    GstBuffer* buf = first ? gst_sample_get_buffer(first) : nullptr;\n'
+        '    GstSegment* seg = first ? gst_sample_get_segment(first) : nullptr;\n'
+        '    if (id == 0 || !buf || !seg) return nullptr;      // nullptr: il nome lo dà format-location\n'
+        '    const GstClockTime t = gst_segment_to_running_time(seg, GST_FORMAT_TIME, GST_BUFFER_DTS_OR_PTS(buf));\n'
+        '    GstElement* mux = nullptr;\n'
+        '    g_object_get(sms, "muxer", &mux, nullptr);\n'
+        '    if (mux && GST_CLOCK_TIME_IS_VALID(t)) {\n'
+        '        GST_OBJECT_LOCK(mux);\n'
+        '        GList* pads = g_list_copy_deep(mux->sinkpads, reinterpret_cast<GCopyFunc>(gst_object_ref), nullptr);\n'
+        '        GST_OBJECT_UNLOCK(mux);\n'
+        '        for (GList* l = pads; l; l = l->next)         // sugli ingressi: splitmuxsink fa i conti a monte\n'
+        '            gst_pad_set_offset(GST_PAD(l->data), -static_cast<gint64>(t));\n'
+        '        g_list_free_full(pads, gst_object_unref);\n'
+        '    }\n'
+        '    if (mux) gst_object_unref(mux);\n'
+        '    return nullptr;\n'
+        '}\n\n' + func)
+
+
+def dvr_last_part(text):
+    if "ichnusa_dvr_more" in text:
+        return text
+    func = "static std::string dvr_wait_fragment_closed(GstBus* bus) {\n"
+    anchor = ("            closed = true;\n"
+              "            const gchar* loc = gst_structure_get_string(gst_message_get_structure(msg), \"location\");\n"
+              "            if (loc) location = loc;\n")
+    if text.count(func) != 1 or text.count(anchor) != 1:
+        sys.exit("gstrtpreceiver.cpp: dvr_wait_fragment_closed non riconosciuta")
+    text = text.replace(anchor, anchor.replace("            closed = true;\n", "") +
+        "            closed = !ichnusa_dvr_more(bus, msg, location);\n")
+    return text.replace(func,
+        '// ICHNUSA: fermando la registrazione mentre il file arriva al limite dei 4 GB,\n'
+        '// splitmuxsink chiude quel file e mette gli ultimi secondi in uno nuovo. Alla prima\n'
+        '// chiusura si smontava tutto e il pezzo nuovo restava illeggibile. Vicino al limite\n'
+        '// si guarda se ne apre un altro, e si aspetta anche la sua chiusura.\n'
+        'static bool ichnusa_dvr_more(GstBus* bus, GstMessage* closed, const std::string& path) {\n'
+        '    guint64 max = 0;\n'
+        '    g_object_get(GST_MESSAGE_SRC(closed), "max-size-bytes", &max, nullptr);\n'
+        '    const int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);\n'
+        '    const off_t size = fd >= 0 ? lseek(fd, 0, SEEK_END) : 0;\n'
+        '    if (fd >= 0) close(fd);\n'
+        '    if (!max || static_cast<guint64>(size) + 64000000 < max) return false;   // 64 MB: più di 10 s di video\n'
+        '    const gint64 until = g_get_monotonic_time() + G_TIME_SPAN_SECOND / 2;\n'
+        '    while (g_get_monotonic_time() < until) {\n'
+        '        GstMessage* m = gst_bus_timed_pop_filtered(bus, 50 * GST_MSECOND, GST_MESSAGE_ELEMENT);\n'
+        '        const bool opened = m && gst_message_has_name(m, "splitmuxsink-fragment-opened");\n'
+        '        if (m) gst_message_unref(m);\n'
+        '        if (opened) return true;\n'
+        '    }\n'
+        '    return false;\n'
+        '}\n\n' + func)
+
+
 def lv_conf(text):
     text = text.replace('#define LV_USE_QRCODE 0', '#define LV_USE_QRCODE 1')
     def on(m):
@@ -240,6 +401,9 @@ def main():
     patch(root / "src" / "gstrtpreceiver.cpp", dvr_zero)
     patch(root / "src" / "gstrtpreceiver.cpp", idr_air)
     patch(root / "src" / "gstrtpreceiver.cpp", dvr_frames)
+    patch(root / "src" / "gstrtpreceiver.cpp", dvr_cut)
+    patch(root / "src" / "gstrtpreceiver.cpp", dvr_parts)
+    patch(root / "src" / "gstrtpreceiver.cpp", dvr_last_part)
     patch(root / "lv_conf.h", lv_conf)
 
 

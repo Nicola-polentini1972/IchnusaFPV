@@ -140,9 +140,9 @@ The originals are never changed.
    in a bank.
 
 **If you recorded in 4:3** (ASPECT RATIO in the menu) keep the project in **16:9**
-(1920x1080) and do not stretch the VRX video: it stays centred with a black band on
-each side, and the OSD falls exactly on it. The air-unit SD video is always full
-16:9: the OSD stays in its central part.
+(1920x1080) and do not stretch the video: it stays centred with a black band on
+each side, and the OSD falls exactly on it. This applies to both the VRX video and
+the air-unit SD video.
 
 The `.mov` is large (about 14 MB per second, almost 1 GB per minute) because it carries transparency.
 After editing you can delete it; you can recreate it any time from the `.osd.csv`.

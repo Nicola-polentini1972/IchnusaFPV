@@ -48,8 +48,13 @@ read_rot() {
     esac
 }
 
-# formato del video trasmesso: 43 = la camera ritaglia, 169 = immagine intera
-read_fmt() { [ -n "$(cli -g .video0.crop 2>/dev/null)" ] && echo 43 || echo 169; }
+# formato che la camera ha adesso: 43 = ritaglia, 169 = immagine intera, vuoto =
+# solo uno dei due flussi (script vecchi: la SD restava 16:9): si sistema alla prima riga
+read_fmt() {
+    a=$(cli -g .video0.crop 2>/dev/null); b=$(cli -g .video1.crop 2>/dev/null)
+    if [ -n "$a" ] && [ -n "$b" ]; then echo 43
+    elif [ -z "$a$b" ]; then echo 169; fi
+}
 
 # valori di partenza = quelli che l'unità aria usa già (solo la prima volta dopo l'accensione)
 init_state() {
@@ -158,7 +163,7 @@ apply_video() {
     /etc/init.d/S95majestic stop >/dev/null 2>&1
     cli -s .video0.size "$size"; cli -s .video0.fps "$fps"; cli -s .isp.exposure "$exp"
     # il ritaglio 4:3 è in punti della risoluzione vecchia: si toglie, lo rimette apply_fmt
-    [ "$O_fmt" = 169 ] || { cli -d .video0.crop; mark fmt 169; }
+    [ "$O_fmt" = 169 ] || { cli -d .video0.crop; cli -d .video1.crop; mark fmt 169; }
     [ "$dis" = 1 ] && cli -s .isp.dis true || cli -s .isp.dis false   # stabilizzazione
     set_video1 "$recair"
     /etc/init.d/S95majestic start >/dev/null 2>&1
@@ -204,23 +209,33 @@ apply_rot() {
     log "immagine ruotata di 180 gradi: $rot"
 }
 
-# --- formato 16:9 o 4:3 del video trasmesso ---
+# --- formato 16:9 o 4:3, del video trasmesso e della SD ---
 # Il sensore è 16:9: per il 4:3 la camera taglia i lati (1440x1080 o 960x720 al
-# centro). Al volo, senza riavvio. Il flusso della SD (video1) resta 16:9 intero.
+# centro). Al volo, senza riavvio. Un video non può cambiare misura a metà: se
+# si sta registrando si chiude il file, e apply_record ne apre uno nuovo.
 # Togliere il ritaglio da solo non ha effetto fino al riavvio: prima si chiede
 # l'immagine intera, poi si toglie la voce da majestic.yaml.
-crop() { curl -s -f -m5 "http://localhost/api/v1/set?video0.crop=$1" >/dev/null; }
+crop() { curl -s -f -m5 "http://localhost/api/v1/set?video0.crop=$1&video1.crop=$1" >/dev/null; }
 apply_fmt() {
     [ "$fmt" != "$O_fmt" ] || return
+    # se la camera non accetta si riprova ogni 30 s, non a ogni riga: ogni volta
+    # si interrompe la registrazione
+    now=$(cut -d. -f1 /proc/uptime)
+    [ -z "$FMT_AT" ] || [ $((now - FMT_AT)) -ge 30 ] || return
+    FMT_AT=$now
     w=${size%x*}; h=${size#*x}
+    if [ "$recair" = 1 ]; then
+        [ "$O_rec" = 1 ] && curl -s -m5 -X POST http://localhost/api/v1/records/standdown >/dev/null
+        mark rec ""      # apply_record riprende a registrare, o rimette in pausa
+    fi
     if [ "$fmt" = 43 ]; then
         w43=$((h * 4 / 3))
-        crop "$(((w - w43) / 2))x0x${w43}x$h" || return     # si riprova alla prossima riga
+        crop "$(((w - w43) / 2))x0x${w43}x$h" || return
     else
         crop "0x0x${w}x$h" && crop "" || return
     fi
-    mark fmt "$fmt"
-    log "formato del video trasmesso: $fmt"
+    mark fmt "$fmt"; FMT_AT=
+    log "formato: $fmt"
 }
 
 # --- bitrate: con il link adattivo è il massimo (colonna 8 di txprofiles: bitrate) ---
