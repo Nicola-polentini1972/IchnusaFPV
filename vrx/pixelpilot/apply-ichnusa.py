@@ -20,6 +20,8 @@ Modifiche (si possono riapplicare: se ci sono già, non fa niente):
     (alink_drone), così una registrazione comincia subito e non dopo 2-10 s.
  7. src/gstrtpreceiver.cpp: conta i fotogrammi che entrano nella registrazione,
     per il tempo accanto a REC nell'OSD.
+ 8. src/main.cpp: quando il video cambia misura non chiude due volte le memorie
+    delle immagini (video a quadrettoni e a scatti fino al riavvio del VRX).
 Senza ICHNUSA_UI PixelPilot si comporta esattamente come prima.
 """
 import re
@@ -385,6 +387,25 @@ def dvr_last_part(text):
         '}\n\n' + func)
 
 
+def frame_fds(text):
+    """Al cambio di misura del video init_buffer butta le memorie delle immagini e
+    ne crea di nuove. prime_fd è il descrittore di MPP, che lo chiude da solo: se
+    lo chiudiamo anche noi e il decodificatore sta ancora usando quella memoria,
+    MPP chiude più tardi lo stesso numero, ormai passato a una memoria nuova.
+    Da lì in poi ogni immagine che ci finisce si rompe: quadrettoni e scatti
+    fino al riavvio ("dma_buf_get fd N failed" nel dmesg)."""
+    if "ichnusa: prime_fd" in text:
+        return text
+    old = ("\t\t\tif (mpi.frame_to_drm[i].prime_fd >= 0) {\n"
+           "\t\t\t\tclose(mpi.frame_to_drm[i].prime_fd);\n"
+           "\t\t\t\tmpi.frame_to_drm[i].prime_fd = -1;\n"
+           "\t\t\t}\n")
+    if text.count(old) != 1:
+        sys.exit("main.cpp: chiusura delle memorie video non trovata")
+    return text.replace(old, "\t\t\t// ichnusa: prime_fd è di MPP, lo chiude lui con la memoria\n"
+                             "\t\t\tmpi.frame_to_drm[i].prime_fd = -1;\n")
+
+
 def lv_conf(text):
     text = text.replace('#define LV_USE_QRCODE 0', '#define LV_USE_QRCODE 1')
     def on(m):
@@ -404,6 +425,7 @@ def main():
     patch(root / "src" / "gstrtpreceiver.cpp", dvr_cut)
     patch(root / "src" / "gstrtpreceiver.cpp", dvr_parts)
     patch(root / "src" / "gstrtpreceiver.cpp", dvr_last_part)
+    patch(root / "src" / "main.cpp", frame_fds)
     patch(root / "lv_conf.h", lv_conf)
 
 
