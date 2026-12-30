@@ -60,6 +60,8 @@ static const struct { const char *it, *en; } EN[] = {
     {"REGISTRA SU", "RECORD TO"},
     {"AVVIO", "START"},
     {"SD UNITA ARIA", "AIR UNIT SD"},
+    {"RISOLUZIONE SD", "SD RESOLUTION"},
+    {"COME VIDEO", "SAME AS VIDEO"},
     {"BITRATE SD ARIA", "AIR SD BITRATE"},
     {"DIVIDI FILE SD", "SPLIT SD FILES"},
     {"FILE OSD", "OSD FILES"},

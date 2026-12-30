@@ -39,6 +39,7 @@ static ichnusa_settings_t settings = {
     .warn_lq = 30,
     .warn_alt_idx = ICHNUSA_ALT_LIMIT_DEFAULT,
     .rec_mode = REC_OFF,
+    .rec_res = 0,              /* come il video trasmesso */
     .rec_bitrate_idx = 2,      /* 20 Mbps */
     .rec_split = REC_SPLIT_1GB,
     .rec_osd_file = true,

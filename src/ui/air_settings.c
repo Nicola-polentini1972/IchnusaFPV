@@ -21,6 +21,7 @@ void air_settings_line(char *buf, int n, const ichnusa_settings_t *cfg,
     bool pit;
     link_power_target_mw(&sent, d, &pit);
     const ichnusa_resolution_t *r = &ICHNUSA_RESOLUTIONS[sent.resolution_idx];
+    const ichnusa_resolution_t *rr = &ICHNUSA_RESOLUTIONS[ichnusa_rec_resolution_idx(&sent)];
     int exp_ms = ichnusa_max_exposure_us(&sent) / 1000;   /* majestic: millisecondi interi */
     bool rec_air = ichnusa_rec_air(&sent);
 
@@ -28,7 +29,7 @@ void air_settings_line(char *buf, int n, const ichnusa_settings_t *cfg,
      * lo stesso, così si spegne dove era rimasta accesa */
     snprintf(buf, (size_t)n,
              "S size=%dx%d fps=%d exp=%d bitrate=%d txmbm=%d pit=%d mcs=%d alink=%d "
-             "recair=%d rec=%d recbr=%d split=%d mic=%d vol=%d ch=%d dis=0 rot=%d fmt=%d",
+             "recair=%d rec=%d recbr=%d split=%d mic=%d vol=%d ch=%d dis=0 rot=%d fmt=%d recsize=%dx%d",
              r->width, r->height, ICHNUSA_FPS[sent.fps_idx], exp_ms,
              ICHNUSA_BITRATES[sent.bitrate_idx] * 1000,
              air_mw_to_mbm(ICHNUSA_TXPOWERS_MW[sent.txpower_idx]), pit ? 1 : 0,
@@ -37,5 +38,5 @@ void air_settings_line(char *buf, int n, const ichnusa_settings_t *cfg,
              ICHNUSA_REC_BITRATES[sent.rec_bitrate_idx] * 1000,
              ichnusa_rec_split_min(sent.rec_split, ICHNUSA_REC_BITRATES[sent.rec_bitrate_idx]),
              sent.mic_enabled ? 1 : 0, sent.mic_volume, channel,
-             sent.rotate180 ? 1 : 0, sent.format_4_3 ? 43 : 169);
+             sent.rotate180 ? 1 : 0, sent.format_4_3 ? 43 : 169, rr->width, rr->height);
 }

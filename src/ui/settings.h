@@ -45,6 +45,7 @@ typedef struct {
     int  warn_lq;          /* allarme segnale debole: LQ in %, 0 = spento */
     int  rec_mode;         /* dove registrare, vedi rec_mode_t    */
     int  rec_start;        /* quando registrare, vedi rec_start_t */
+    int  rec_res;          /* RISOLUZIONE SD ARIA: 0 = come il video trasmesso, altrimenti indice in ICHNUSA_RESOLUTIONS + 1 */
     int  rec_bitrate_idx;  /* bitrate della registrazione sulla SD aria, indice in ICHNUSA_REC_BITRATES */
     int  rec_split;        /* DIVIDI FILE SD: ogni quanto majestic apre un file nuovo, vedi rec_split_t */
     bool rec_osd_file;     /* FILE OSD: mentre si registra il VRX salva .osd.csv/.osd.conf per il montaggio */
@@ -122,6 +123,18 @@ static const ichnusa_resolution_t ICHNUSA_RESOLUTIONS[] = {
 
 static const int ICHNUSA_FPS[] = {30, 60, 90, 120};
 #define ICHNUSA_FPS_COUNT ((int)(sizeof(ICHNUSA_FPS) / sizeof(ICHNUSA_FPS[0])))
+
+/* Risoluzione della registrazione sulla SD aria (indice in ICHNUSA_RESOLUTIONS).
+ * Fps e formato sono quelli del video trasmesso: la camera è una sola. Se agli
+ * fps scelti la risoluzione della SD non si può avere (1080p a 120 fps) si usa
+ * quella del video, senza perdere la scelta. */
+static inline int ichnusa_rec_resolution_idx(const ichnusa_settings_t *s)
+{
+    int r = s->rec_res - 1;
+    if (r < 0 || r >= ICHNUSA_RESOLUTION_COUNT || ICHNUSA_FPS[s->fps_idx] > ICHNUSA_RESOLUTIONS[r].max_fps)
+        return s->resolution_idx;
+    return r;
+}
 
 /* Esposizione massima automatica = durata di un fotogramma (1/fps).
  * Così con poca luce la camera usa tutto il tempo disponibile senza perdere

@@ -269,7 +269,7 @@ static void update_osd_log(const ichnusa_settings_t *cfg)
     static int video = -1;
     unsigned n = __atomic_load_n(&ichnusa_dvr_restarts, __ATOMIC_ACQUIRE);
     if (n != restarts) { restarts = n; osd_log_restart(ichnusa_dvr_base); }
-    int v = cfg->resolution_idx * 100 + cfg->fps_idx * 10 + cfg->format_4_3;
+    int v = ichnusa_rec_resolution_idx(cfg) * 1000 + cfg->resolution_idx * 100 + cfg->fps_idx * 10 + cfg->format_4_3;
     if (!menu_is_open() && v != video) {
         if (video >= 0 && !ichnusa_rec_vrx(cfg)) osd_log_restart(NULL);
         video = v;

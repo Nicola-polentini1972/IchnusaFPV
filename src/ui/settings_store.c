@@ -52,6 +52,16 @@ static void load_resolution(ichnusa_settings_t *s, const char *v)
         if (ICHNUSA_RESOLUTIONS[i].width == w && ICHNUSA_RESOLUTIONS[i].height == h) s->resolution_idx = i;
 }
 
+/* "video" = come il video trasmesso, oppure 1920x1080 */
+static void load_rec_resolution(ichnusa_settings_t *s, const char *v)
+{
+    int w, h;
+    if (strcmp(v, "video") == 0) s->rec_res = 0;
+    if (sscanf(v, "%dx%d", &w, &h) != 2) return;
+    for (int i = 0; i < ICHNUSA_RESOLUTION_COUNT; i++)
+        if (ICHNUSA_RESOLUTIONS[i].width == w && ICHNUSA_RESOLUTIONS[i].height == h) s->rec_res = i + 1;
+}
+
 static void load_fps(ichnusa_settings_t *s, const char *v)
 {
     int fps;
@@ -228,6 +238,7 @@ bool settings_load(ichnusa_settings_t *s, const char *path)
         else if (strcmp(key, "osd_size") == 0) osd_old = load_osd_size(val);
         else if (strcmp(key, "record") == 0) load_rec_mode(s, val);
         else if (strcmp(key, "record_start") == 0) load_rec_start(s, val);
+        else if (strcmp(key, "record_resolution") == 0) load_rec_resolution(s, val);
         else if (strcmp(key, "record_bitrate") == 0) load_rec_bitrate(s, val);
         else if (strcmp(key, "record_split") == 0) {
             for (int i = 0; i < REC_SPLIT_COUNT; i++)
@@ -310,6 +321,9 @@ bool settings_save(const ichnusa_settings_t *s, const char *path)
     else fprintf(f, "signal_warn=%d\n", s->warn_lq);
     fprintf(f, "record=%s\n", ICHNUSA_REC_MODE_KEYS[s->rec_mode]);
     fprintf(f, "record_start=%s\n", ICHNUSA_REC_START_KEYS[s->rec_start]);
+    if (s->rec_res > 0)
+        fprintf(f, "record_resolution=%dx%d\n", ICHNUSA_RESOLUTIONS[s->rec_res - 1].width, ICHNUSA_RESOLUTIONS[s->rec_res - 1].height);
+    else fprintf(f, "record_resolution=video\n");
     fprintf(f, "record_bitrate=%d\n", ICHNUSA_REC_BITRATES[s->rec_bitrate_idx]);
     fprintf(f, "record_split=%s\n", ICHNUSA_REC_SPLIT_KEYS[s->rec_split]);
     fprintf(f, "record_osd_file=%d\n", s->rec_osd_file ? 1 : 0);

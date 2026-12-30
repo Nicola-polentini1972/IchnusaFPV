@@ -226,6 +226,22 @@ static void rec_change(int dir) { cfg->rec_mode = wrap(cfg->rec_mode + dir, REC_
 static void rec_text(char *b, int n) { snprintf(b, n, "%s", T(ICHNUSA_REC_MODE_NAMES[cfg->rec_mode])); }
 static void rs_change(int dir) { cfg->rec_start = wrap(cfg->rec_start + dir, REC_START_COUNT); }
 static void rs_text(char *b, int n) { snprintf(b, n, "%s", T(ICHNUSA_REC_START_NAMES[cfg->rec_start])); }
+/* RISOLUZIONE SD ARIA: come il video trasmesso, o sua. Si saltano quelle che
+ * agli fps scelti la camera non fa; se gli fps cambiano dopo, si mostra quella usata */
+static void rrs_change(int dir)
+{
+    int v = cfg->rec_res;
+    do v = wrap(v + dir, ICHNUSA_RESOLUTION_COUNT + 1);
+    while (v > 0 && ICHNUSA_FPS[cfg->fps_idx] > ICHNUSA_RESOLUTIONS[v - 1].max_fps);
+    cfg->rec_res = v;
+}
+static void rrs_text(char *b, int n)
+{
+    int r = ichnusa_rec_resolution_idx(cfg);
+    if (cfg->rec_res == 0) snprintf(b, n, "%s", T("COME VIDEO"));
+    else if (r != cfg->rec_res - 1) snprintf(b, n, "%s (%d FPS)", ICHNUSA_RESOLUTIONS[r].name, ICHNUSA_FPS[cfg->fps_idx]);
+    else snprintf(b, n, "%s", ICHNUSA_RESOLUTIONS[r].name);
+}
 /* bitrate della SD aria: si ferma agli estremi */
 static void rbr_change(int dir)
 {
@@ -1356,6 +1372,7 @@ static const menu_item_t record_items[] = {
     {"REGISTRA SU",     rec_change, rec_text,     NULL,      -1},
     {"AVVIO",           rs_change,  rs_text,      NULL,      -1},
     {"SD UNITA ARIA",   NULL,       rec_air_text, NULL,      -1},
+    {"RISOLUZIONE SD",  rrs_change, rrs_text,     rbr_color, -1},
     {"BITRATE SD ARIA", rbr_change, rbr_text,     rbr_color, -1},
     {"DIVIDI FILE SD",  rsp_change, rsp_text,     rbr_color, -1},
     {"FILE OSD",        osdf_change, osdf_text,   NULL,      -1},
