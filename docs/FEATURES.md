@@ -112,6 +112,8 @@ horizon disappears. The flight time keeps running, because the VRX counts it.
 - **Air SD resolution**: same as the transmitted video, or its own 720p or 1080p. For
   example 720p over the air, which is lighter, and 1080p on the SD for editing. Fps and
   aspect ratio are those of the video; at 120 fps the SD records at 720p.
+  At 90 fps in 16:9 the camera cannot handle two 1080p videos: if you record on the
+  SD at 1080p, the transmitted video drops to 720p by itself (the menu shows it).
 - **Air SD bitrate**: 12, 16, 20, 25, 30, 40 Mbps. It is a stream separate from the transmitted
   one: the adaptive link does not lower its quality.
 - **Split SD files**: a new file every minute, every ~1 GB or every ~2 GB. The camera

@@ -110,6 +110,8 @@ sparisce. Il tempo di volo continua, perché lo conta il VRX.
 - **Risoluzione della SD aria**: come il video trasmesso, oppure 720p o 1080p per conto suo.
   Per esempio 720p via radio, più leggero, e 1080p sulla SD per il montaggio. Fps e formato
   sono quelli del video; a 120 fps la SD registra a 720p.
+  A 90 fps in 16:9 la camera non regge due video a 1080p: se registri sulla SD a
+  1080p, il video trasmesso scende da solo a 720p (il menu lo mostra).
 - **Bitrate della SD aria**: 12, 16, 20, 25, 30, 40 Mbps. È un flusso separato da quello
   trasmesso: il link adattivo non ne abbassa la qualità.
 - **Dividi file SD**: un file nuovo ogni minuto, ogni ~1 GB o ogni ~2 GB. La camera

@@ -225,6 +225,25 @@ static inline bool ichnusa_mic_active(const ichnusa_settings_t *s, bool armed)
 static inline bool ichnusa_rec_air(const ichnusa_settings_t *s) { return ichnusa_rec_where(s) == REC_AIR || ichnusa_rec_where(s) == REC_BOTH; }
 static inline bool ichnusa_rec_vrx(const ichnusa_settings_t *s) { return ichnusa_rec_where(s) == REC_VRX || ichnusa_rec_where(s) == REC_BOTH; }
 
+/* Risoluzione del video trasmesso (indice in ICHNUSA_RESOLUTIONS). Se si registra
+ * anche sulla SD aria la camera comprime due video, e insieme non passa circa
+ * 300 milioni di punti al secondo: con due 1080p a 90 fps in 16:9 ne escono
+ * solo 70-75 (misurato il 1/1/2027). Allora la SD tiene la sua risoluzione e
+ * scende il video trasmesso, senza perdere la scelta. */
+#define ICHNUSA_ENC_MAX_MPIX 290
+static inline int ichnusa_video_resolution_idx(const ichnusa_settings_t *s)
+{
+    int r = s->resolution_idx;
+    if (!ichnusa_rec_air(s)) return r;
+    const ichnusa_resolution_t *sd = &ICHNUSA_RESOLUTIONS[ichnusa_rec_resolution_idx(s)];
+    for (; r > 0; r--) {
+        long long px = (long long)sd->width * sd->height + (long long)ICHNUSA_RESOLUTIONS[r].width * ICHNUSA_RESOLUTIONS[r].height;
+        if (s->format_4_3) px = px * 3 / 4;
+        if (px * ICHNUSA_FPS[s->fps_idx] <= ICHNUSA_ENC_MAX_MPIX * 1000000LL) break;
+    }
+    return r;
+}
+
 /* Nomi dei riquadri (menu e file impostazioni), nello stesso ordine di osd_element_t */
 static const char *const ICHNUSA_OSD_ELEMENT_NAMES[OSD_EL_COUNT] = {
     "SEGNALE", "TEMPO VOLO", "BITRATE E CANALE", "BATTERIA", "NAVIGAZIONE", "CASA", "REC E MIC", "MODO VOLO",

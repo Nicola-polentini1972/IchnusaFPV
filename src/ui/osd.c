@@ -1281,11 +1281,11 @@ void osd_update(const ichnusa_data_t *d)
     bool bars = bars_mode();   /* nelle barre lo spazio è poco: testi più corti */
     if (bars)
         label_printf(channel_lbl, "%s%d   CH %d",
-                     ICHNUSA_RESOLUTIONS[cfg->resolution_idx].name, ICHNUSA_FPS[cfg->fps_idx],
+                     ICHNUSA_RESOLUTIONS[ichnusa_video_resolution_idx(cfg)].name, ICHNUSA_FPS[cfg->fps_idx],
                      ICHNUSA_CHANNELS[cfg->channel_idx][0]);
     else
         label_printf(channel_lbl, "%s%d   CH %d  -  %d MHz",
-                     ICHNUSA_RESOLUTIONS[cfg->resolution_idx].name, ICHNUSA_FPS[cfg->fps_idx],
+                     ICHNUSA_RESOLUTIONS[ichnusa_video_resolution_idx(cfg)].name, ICHNUSA_FPS[cfg->fps_idx],
                      ICHNUSA_CHANNELS[cfg->channel_idx][0], ICHNUSA_CHANNELS[cfg->channel_idx][1]);
     label_printf(pkts_lbl, T("FEC %lu   PERSI %lu"),
                  (unsigned long)d->pkts_fec_recovered, (unsigned long)d->pkts_lost);

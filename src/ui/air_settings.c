@@ -20,7 +20,7 @@ void air_settings_line(char *buf, int n, const ichnusa_settings_t *cfg,
 
     bool pit;
     link_power_target_mw(&sent, d, &pit);
-    const ichnusa_resolution_t *r = &ICHNUSA_RESOLUTIONS[sent.resolution_idx];
+    const ichnusa_resolution_t *r = &ICHNUSA_RESOLUTIONS[ichnusa_video_resolution_idx(&sent)];
     const ichnusa_resolution_t *rr = &ICHNUSA_RESOLUTIONS[ichnusa_rec_resolution_idx(&sent)];
     int exp_ms = ichnusa_max_exposure_us(&sent) / 1000;   /* majestic: millisecondi interi */
     bool rec_air = ichnusa_rec_air(&sent);

@@ -177,8 +177,11 @@ static void res_change(int dir)
 }
 static void res_text(char *b, int n)
 {
-    const ichnusa_resolution_t *r = &ICHNUSA_RESOLUTIONS[cfg->resolution_idx];
-    snprintf(b, n, "%dx%d", r->width, r->height);
+    int v = ichnusa_video_resolution_idx(cfg);
+    const ichnusa_resolution_t *r = &ICHNUSA_RESOLUTIONS[v];
+    /* ridotta: la camera non regge anche la SD a questi fps */
+    if (v != cfg->resolution_idx) snprintf(b, n, "%s (SD %s)", r->name, ICHNUSA_RESOLUTIONS[ichnusa_rec_resolution_idx(cfg)].name);
+    else snprintf(b, n, "%dx%d", r->width, r->height);
 }
 
 static void fps_change(int dir) { cfg->fps_idx = wrap(cfg->fps_idx + dir, fps_allowed()); }
@@ -238,7 +241,7 @@ static void rrs_change(int dir)
 static void rrs_text(char *b, int n)
 {
     int r = ichnusa_rec_resolution_idx(cfg);
-    if (cfg->rec_res == 0) snprintf(b, n, "%s", T("COME VIDEO"));
+    if (cfg->rec_res == 0 && r == ichnusa_video_resolution_idx(cfg)) snprintf(b, n, "%s", T("COME VIDEO"));
     else if (r != cfg->rec_res - 1) snprintf(b, n, "%s (%d FPS)", ICHNUSA_RESOLUTIONS[r].name, ICHNUSA_FPS[cfg->fps_idx]);
     else snprintf(b, n, "%s", ICHNUSA_RESOLUTIONS[r].name);
 }
