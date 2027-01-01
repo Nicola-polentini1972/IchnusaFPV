@@ -147,7 +147,7 @@ static int connect_air(int port)
     return s;
 }
 
-/* Manda all'unità aria la riga di stato ogni secondo. L'unità aria risponde
+/* Manda all'unità aria la riga di stato ogni secondo, o appena cambia. L'unità aria risponde
  * "OK" a ogni riga che ha applicato: se gli OK smettono di arrivare per 8 s la
  * connessione è morta (per esempio dopo un cambio di canale: il TCP non se ne
  * accorge da solo) e se ne apre una nuova. Se la connessione cade l'unità aria
@@ -183,7 +183,15 @@ static void *cmd_thread(void *arg)
             }
             if (n == 0) break;                           /* chiusa dall'unità aria */
             if (now_ms() - alive_ms > CMD_DEAD_MS) break;
-            sleep(1);
+            /* la prossima tra 1 s, o subito se cambia qualcosa (potenza, armo) */
+            line[strcspn(line, "\n")] = 0;
+            for (int i = 0; i < 10; i++) {
+                usleep(100000);
+                pthread_mutex_lock(&lock);
+                bool same = strcmp(line, state_line) == 0;
+                pthread_mutex_unlock(&lock);
+                if (!same) break;
+            }
         }
         close(s);
         sleep(2);

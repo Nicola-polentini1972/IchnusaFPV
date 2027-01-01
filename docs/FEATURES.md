@@ -44,6 +44,11 @@ RKDevTool: [VRX-IMAGE.md](VRX-IMAGE.md).
 - **Video bitrate**: 4, 8, 12, 16, 20, 25 Mbps.
 - **Output power in milliwatts**: 25, 50, 100, 200, 350, 500 mW. Above 25 mW, the legal
   limit in Europe, the menu shows a `!`.
+- **Auto power**: the radio uses less power when the signal is strong and goes straight back
+  to the maximum you chose when it weakens. It looks at the received signal, not at the
+  distance, so it works without GPS too. If the drone stops hearing the VRX it goes to the
+  maximum by itself. It does not increase range: it is meant to disturb others less when you
+  fly close.
 - **PIT mode**: with the motors disarmed the air unit transmits at minimum power, so it does
   not disturb others in the pits. On arming it goes back to the chosen power by itself.
 - **The menu controls the air unit**: channel, video, power, adaptive link, recording and
@@ -203,7 +208,7 @@ Telemetry read directly from the flight controller, detected automatically:
 
 ```
 SETTINGS
-├── AIR UNIT   video, link (channel, find channel, power, pit, adaptive link, MCS, bitrate), microphone
+├── AIR UNIT   video, link (channel, find channel, power, auto power, pit, adaptive link, MCS, bitrate), microphone
 ├── VRX        OSD (look, visible elements, positions), alarms, audio on HDMI,
 │              HDMI resolution (1080p / 720p)
 ├── LAST POSITION  where the drone was: distance, direction, Google Maps code, QR

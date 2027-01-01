@@ -129,8 +129,12 @@ static void pwr_text(char *b, int n)
     int mw = ICHNUSA_TXPOWERS_MW[cfg->txpower_idx];
     /* "!" = sopra il limite di legge UE per i 5,8 GHz. Potenza fissa anche con
      * il link adattivo: sull'unità aria alink non la tocca (allow_set_power=0) */
-    snprintf(b, n, "%d mW%s", mw, mw > ICHNUSA_TXPOWER_LEGAL_MW ? "  !" : "");
+    snprintf(b, n, "%s%d mW%s", cfg->txpower_auto ? "MAX " : "", mw, mw > ICHNUSA_TXPOWER_LEGAL_MW ? "  !" : "");
 }
+
+/* potenza automatica: segue il segnale ricevuto, POTENZA è il massimo (link_power.h) */
+static void pauto_change(int dir) { (void)dir; cfg->txpower_auto = !cfg->txpower_auto; }
+static void pauto_text(char *b, int n) { snprintf(b, n, "%s", cfg->txpower_auto ? T("SI") : "NO"); }
 
 /* modalità pit: potenza minima con i motori disarmati */
 static void pit_change(int dir) { (void)dir; cfg->pit_mode = !cfg->pit_mode; }
@@ -1341,6 +1345,7 @@ static const menu_item_t link_items[] = {
     {"CANALE",          ch_change,  ch_text,  NULL, -1},
     {"CERCA CANALE",    NULL,       NULL,     NULL, PAGE_SCAN},
     {"POTENZA",         pwr_change, pwr_text, NULL, -1},
+    {"POTENZA AUTO",    pauto_change, pauto_text, NULL, -1},
     {"MODALITA PIT",    pit_change, pit_text, NULL, -1},
     {"LINK ADATTIVO",   al_change,  al_text,  NULL, -1},
     {"MCS",             mcs_change, mcs_text, NULL, -1},

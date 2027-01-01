@@ -43,6 +43,10 @@ Installazione: [INSTALLAZIONE.md](INSTALLAZIONE.md). VRX pronto con RKDevTool:
 - **Bitrate video**: 4, 8, 12, 16, 20, 25 Mbps.
 - **Potenza di uscita in milliwatt**: 25, 50, 100, 200, 350, 500 mW. Sopra i 25 mW, il
   limite di legge in Europa, il menu mostra un `!`.
+- **Potenza auto**: la radio usa meno potenza quando il segnale è forte e torna subito al
+  massimo che hai scelto quando si indebolisce. Guarda il segnale ricevuto, non la distanza,
+  quindi funziona anche senza GPS. Se il drone non sente più il VRX va da solo al massimo.
+  Non aumenta la portata: serve a disturbare meno gli altri quando voli vicino.
 - **Modalità PIT**: con i motori disarmati l'unità aria trasmette alla potenza minima, per non
   disturbare ai box. All'armo torna da sola alla potenza scelta.
 - **Il menu comanda l'unità aria**: canale, video, potenza, link adattivo, registrazione e
@@ -201,7 +205,7 @@ Telemetria letta direttamente dal flight controller, riconosciuta da sola:
 
 ```
 IMPOSTAZIONI
-├── UNITA ARIA   video, collegamento (canale, cerca canale, potenza, pit, link adattivo, MCS, bitrate), microfono
+├── UNITA ARIA   video, collegamento (canale, cerca canale, potenza, potenza auto, pit, link adattivo, MCS, bitrate), microfono
 ├── VRX          OSD (aspetto, elementi visibili, posizioni), allarmi, audio su HDMI,
 │                risoluzione HDMI (1080p / 720p)
 ├── ULTIMA POSIZIONE  dove si trovava il drone: distanza, direzione, codice Google Maps, QR

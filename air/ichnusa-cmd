@@ -18,6 +18,9 @@
 # Sicurezza:
 #  - modalità pit: se il VRX tace per 10 s o la connessione cade, la pit si
 #    toglie subito e torna la potenza di volo (mai potenza minima in volo);
+#  - potenza automatica (pwr, facoltativa): potenza da usare adesso, mai più di
+#    txmbm e mai salvata. Se il VRX tace per 3 s o la connessione cade torna
+#    subito quella di volo (txmbm);
 #  - canale: se dopo il cambio non arriva niente dal VRX sul canale nuovo per
 #    30 s, si torna al canale di prima (il VRX fa lo stesso dopo 40 s);
 #  - risoluzione/fps: se dopo il cambio majestic non gira più, si torna ai
@@ -93,6 +96,15 @@ pit_off() {
         log "pit tolta: potenza di volo $p mBm"
     fi
 }
+# Potenza automatica: senza ordini dal VRX si torna alla potenza di volo. I
+# valori si leggono dai file: un'altra copia dello script può averli cambiati.
+auto_off() {
+    a= ; b= ; c=
+    read -r a 2>/dev/null < "$ST/pit_on"; read -r b 2>/dev/null < "$ST/power"; read -r c 2>/dev/null < "$ST/txmbm"
+    [ "$a" = 0 ] && [ -n "$c" ] && [ "$b" != "$c" ] || return
+    set_power "$c"
+    mark power "$c"
+}
 # Lucchetto: una sola copia dello script alla volta applica le impostazioni.
 # Mentre la camera si riavvia lo script non risponde per più di 8 s, il VRX
 # pensa che la connessione sia caduta e ne apre un'altra (nuova copia).
@@ -106,7 +118,7 @@ lock() {
     return 1
 }
 unlock() { read -r p 2>/dev/null < "$ST/lock/pid"; [ "$p" = $$ ] && rm -rf "$ST/lock"; }
-trap 'pit_off; unlock; exit 0' EXIT INT TERM HUP
+trap 'pit_off; auto_off; unlock; exit 0' EXIT INT TERM HUP
 
 # pausa della registrazione SD; vero se majestic l'ha accettata
 rec_pause() {
@@ -296,7 +308,11 @@ apply_power() {
         mark txmbm "$txmbm"
         log "potenza di volo $txmbm mBm"
     fi
-    if [ "$pit" = 1 ]; then want=$PIT_MBM; else want=$txmbm; fi
+    want=$txmbm
+    [ "$pwr" -ge "$PIT_MBM" ] 2>/dev/null && [ "$pwr" -lt "$txmbm" ] && want=$pwr
+    [ "$pit" = 1 ] && want=$PIT_MBM
+    # una copia che si chiude può aver rimesso la potenza di volo
+    read -r O_power 2>/dev/null < "$ST/power"
     if [ "$want" != "$O_power" ]; then
         set_power "$want"
         mark power "$want"
@@ -389,7 +405,7 @@ apply_channel() {
 
 valid() {   # $1 chiave, $2 valore
     case "$1" in
-        size|fps|exp|bitrate|txmbm|pit|mcs|alink|recair|rec|recbr|split|mic|vol|ch|dis|rot|fmt|recsize) ;;
+        size|fps|exp|bitrate|txmbm|pwr|pit|mcs|alink|recair|rec|recbr|split|mic|vol|ch|dis|rot|fmt|recsize) ;;
         *) return 1 ;;
     esac
     case "$2" in
@@ -407,7 +423,12 @@ load_state
 [ -n "$O_fmt" ] || mark fmt "$(read_fmt)"                    # idem
 [ -n "$O_recsize" ] || mark recsize "$(cli -g .video1.size)" # idem
 while :; do
-    if ! read -t 10 line; then break; fi     # 10 s senza notizie o connessione chiusa (il tunnel a volte si ferma qualche secondo)
+    # 10 s senza notizie o connessione chiusa: fine (il tunnel a volte si ferma
+    # qualche secondo). Dopo 3 s la potenza automatica è già tornata al massimo
+    if ! read -t 3 line; then
+        auto_off
+        read -t 7 line || break
+    fi
     # se nel frattempo ne sono arrivate altre conta solo l'ultima (lo stato è sempre completo)
     while read -t 0.05 next; do line=$next; done
     case "$line" in S\ *) ;; *) continue ;; esac
@@ -418,7 +439,7 @@ while :; do
     size=$O_size; fps=$O_fps; exp=$O_exp; dis=$O_dis; rot=$O_rot; fmt=$O_fmt; bitrate=$O_bitrate
     txmbm=$O_txmbm; pit=$O_pit_on; mcs=$O_mcs; alink=$O_alink
     recair=$O_recair; rec=$O_rec; recbr=$O_recbr; split=$O_split; mic=$O_mic; vol=$O_vol; ch=$(cat "$ST/ch" 2>/dev/null)
-    recsize=""
+    recsize=""; pwr=""          # pwr vale solo per questa riga: se manca, potenza di volo
     for kv in ${line#S }; do
         k=${kv%%=*}; v=${kv#*=}
         valid "$k" "$v" && eval "$k=\$v"
@@ -435,6 +456,9 @@ while :; do
     case "$rot" in 0|1) ;; *) rot=$O_rot ;; esac
     case "$fmt" in 43|169) ;; *) fmt=$O_fmt ;; esac
     [ "$split" -ge 1 ] 2>/dev/null && [ "$split" -le 30 ] || split=$O_split   # VRX vecchi non lo mandano
+    # cambi che fermano lo script per qualche secondo (la camera riparte, nuovo
+    # canale): intanto non può ricevere ordini, quindi potenza di volo
+    [ "$size $fps $rot $fmt $alink $ch" = "$O_size $O_fps $O_rot $O_fmt $O_alink $O_ch" ] || pwr=""
     apply_power          # per prima: la potenza è la più importante
     apply_bitrate        # prima del radio: col link adattivo che si accende prepara i profili
     apply_radio

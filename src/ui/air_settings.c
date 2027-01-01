@@ -4,6 +4,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 int air_mw_to_mbm(int mw)
 {
@@ -12,7 +13,7 @@ int air_mw_to_mbm(int mw)
 }
 
 void air_settings_line(char *buf, int n, const ichnusa_settings_t *cfg,
-                       const ichnusa_data_t *d, bool menu_open, int channel)
+                       const ichnusa_data_t *d, bool menu_open, int channel, uint32_t now_ms)
 {
     static ichnusa_settings_t sent;   /* ultime impostazioni confermate (menu chiuso) */
     static bool have_sent;
@@ -39,4 +40,8 @@ void air_settings_line(char *buf, int n, const ichnusa_settings_t *cfg,
              ichnusa_rec_split_min(sent.rec_split, ICHNUSA_REC_BITRATES[sent.rec_bitrate_idx]),
              sent.mic_enabled ? 1 : 0, sent.mic_volume, channel,
              sent.rotate180 ? 1 : 0, sent.format_4_3 ? 43 : 169, rr->width, rr->height);
+
+    int now_mw = link_power_auto_mw(&sent, d, now_ms);   /* sempre: tiene il conto del segnale */
+    size_t len = strlen(buf);
+    if (sent.txpower_auto) snprintf(buf + len, (size_t)n - len, " pwr=%d", air_mw_to_mbm(now_mw));
 }

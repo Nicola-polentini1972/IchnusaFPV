@@ -47,6 +47,7 @@ static ichnusa_settings_t settings = {
     .adaptive_link = true,
     .mcs = 3,
     .txpower_idx = 0,     /* 25 mW */
+    .txpower_auto = false,
     .pit_mode = true,     /* potenza minima ai box */
     .mic_enabled = false,
     .mic_volume = 70,

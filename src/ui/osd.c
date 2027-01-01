@@ -1296,7 +1296,7 @@ void osd_update(const ichnusa_data_t *d)
     (void)mw;
     if (pit) label_printf(power_lbl, "%s", bars ? "PIT" : T("PIT  -  POTENZA MINIMA"));
     else if (d->txpower_ok)   /* potenza vera che la radio sta usando adesso */
-        label_printf(power_lbl, bars ? "%d mW" : T("POTENZA %d mW"),
+        label_printf(power_lbl, bars ? "%d mW" : T(cfg->txpower_auto ? "POTENZA %d mW  -  AUTO" : "POTENZA %d mW"),
                      (int)lroundf(powf(10.0f, d->txpower_dbm / 10.0f)));
     else label_printf(power_lbl, "%s", bars ? "-- mW" : T("POTENZA --"));
     lv_obj_set_style_text_color(power_lbl, pit ? COL_WARN : COL_DIM, 0);

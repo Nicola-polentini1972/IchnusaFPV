@@ -246,6 +246,7 @@ bool settings_load(ichnusa_settings_t *s, const char *path)
         }
         else if (strcmp(key, "adaptive_link") == 0) parse_bool(val, &s->adaptive_link);
         else if (strcmp(key, "txpower_mw") == 0) load_txpower(s, val);
+        else if (strcmp(key, "txpower_auto") == 0) parse_bool(val, &s->txpower_auto);
         else if (strcmp(key, "pit_mode") == 0) parse_bool(val, &s->pit_mode);
         else if (strcmp(key, "mcs") == 0) {
             int m = atoi(val);
@@ -330,6 +331,7 @@ bool settings_save(const ichnusa_settings_t *s, const char *path)
     fprintf(f, "adaptive_link=%d\n", s->adaptive_link ? 1 : 0);
     fprintf(f, "mcs=%d\n", s->mcs);
     fprintf(f, "txpower_mw=%d\n", ICHNUSA_TXPOWERS_MW[s->txpower_idx]);
+    fprintf(f, "txpower_auto=%d\n", s->txpower_auto ? 1 : 0);
     fprintf(f, "pit_mode=%d\n", s->pit_mode ? 1 : 0);
     fprintf(f, "mic=%d\n", s->mic_enabled ? 1 : 0);
     fprintf(f, "mic_volume=%d\n", s->mic_volume);

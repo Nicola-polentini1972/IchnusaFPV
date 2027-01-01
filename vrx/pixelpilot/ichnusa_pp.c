@@ -548,7 +548,7 @@ static void data_timer_cb(lv_timer_t *t)
     /* impostazioni del menu verso l'unità aria */
     update_channel(ui_settings(), menu_is_open(), data.link_ok);   /* prima: decide tell_ch */
     char line[256];
-    air_settings_line(line, sizeof(line), ui_settings(), &data, menu_is_open(), tell_ch);
+    air_settings_line(line, sizeof(line), ui_settings(), &data, menu_is_open(), tell_ch, lv_tick_get());
     air_source_set_state(line);
 
     update_vrx_record(ui_settings());

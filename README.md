@@ -398,6 +398,7 @@ Provato: video `_zero` e OSD durano uguale, 2029 fotogrammi tutti e due.
       | FORMATO | 4:3 = `video0.crop` di majestic, al volo: la camera taglia i lati (1440x1080 o 960x720 al centro, in alto e in basso si vede come prima). Vale per il video trasmesso (e la registrazione sul VRX) e, con `video1.crop`, per la SD aria. Se si sta registrando, SD e VRX chiudono il file e ne cominciano uno nuovo, con il suo file OSD |
       | BITRATE VIDEO | fisso (`video0.bitrate`, al volo) o, con il link adattivo, massimo nei profili di alink (colonna 8 di `/etc/txprofiles.conf`, originale in `.ichnusa-orig`) |
       | POTENZA | `iw set txpower fixed` in mBm (= 1000·log10 mW) e `wfb.yaml` (`txpower` = mBm/50) |
+      | POTENZA AUTO | `pwr=` nella riga del VRX: potenza di adesso in mBm, mai sopra `txmbm` e mai salvata. Decide il VRX sul segnale (`link_power_auto_mw`): sotto -58 dBm, pacchetti persi o collegamento perso = subito il massimo; 5 s sempre sopra -50 dBm = un gradino in meno. Se il VRX tace 3 s, o cambia qualcosa che ferma lo script (camera, canale), l'unità aria torna al massimo da sola |
       | MODALITA PIT | 50 mBm (0,5 dBm) da disarmato, non salvata. Se il VRX tace 10 s o la connessione cade torna la potenza di volo |
       | LINK ADATTIVO, MCS | avvia/ferma `alink_drone` (anche in `/etc/rc.local`); MCS fisso con `wfb_tx_cmd 8000 set_radio` e `mcs_index`. alink non tocca più la potenza (`allow_set_power=0`) |
       | REGISTRA SU (SD ARIA), AVVIO | `records.enabled`; all'armo `records/resume` (nuovo file), al disarmo `records/standdown` (rinnovata ogni 5 min: majestic la toglie dopo 10) |
@@ -436,6 +437,10 @@ Provato: video `_zero` e OSD durano uguale, 2029 fotogrammi tutti e due.
       non è stata misurata con strumenti: la potenza vera all'antenna può essere diversa.
 
       ![Potenza di uscita in mW nel menu COLLEGAMENTO](docs/potenza.png)
+- [x] **Potenza auto** (COLLEGAMENTO → POTENZA AUTO, predefinita NO, salvata per modello come
+      `txpower_auto=`): POTENZA diventa il massimo ("MAX 200 mW") e l'OSD scrive "POTENZA 50 mW
+      - AUTO". Regola provata sulle registrazioni dei voli del 29 e 31/12: sotto -60 dBm senza
+      essere al massimo per meno di mezzo secondo a volo. **Da provare in volo.**
 - [x] **Modalità PIT** (COLLEGAMENTO → MODALITA PIT, predefinita SI, salvata per modello come
       `pit_mode=`): con i motori disarmati la radio va alla potenza minima, per non disturbare
       ai box; appena il FC dice ARMATO torna alla potenza scelta. Nell'OSD, sotto le statistiche,
